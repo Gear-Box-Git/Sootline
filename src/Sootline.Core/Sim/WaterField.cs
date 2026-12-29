@@ -56,7 +56,7 @@ public sealed class WaterField
             float dx = x - w.Pos.X, dz = z - w.Pos.Y;
             float along = dx * w.Dir.X + dz * w.Dir.Y, across = dx * -w.Dir.Y + dz * w.Dir.X, th = WallThick(w);
             if (MathF.Abs(along) > th * 3 || MathF.Abs(across) > Tuning.WallHalfWidth * 1.5f) continue;
-            h = MathF.Max(h, WallAmp(w) * MathF.Exp(-along * along / (th * th)) * (1 - MathX.SmoothStep(Tuning.WallHalfWidth * .6f, Tuning.WallHalfWidth * 1.5f, MathF.Abs(across))));
+            h = MathF.Max(h, WallAmp(w) * Crest(w, across) * MathF.Exp(-along * along / (th * th)) * (1 - MathX.SmoothStep(Tuning.WallHalfWidth * .6f, Tuning.WallHalfWidth * 1.5f, MathF.Abs(across))));
         }
         return h;
     }
@@ -64,6 +64,8 @@ public sealed class WaterField
     public static float WallAmp(in Wall w) => MathX.Lerp(Tuning.WallHeight, Tuning.RampHeight, Sag(w)) * MathX.SmoothStep(0, .28f, w.Age) * (1 - MathX.SmoothStep(Tuning.WallLife * .55f, Tuning.WallLife, w.Age));
     /// <summary>Current half thickness along the direction of travel. It spreads as the wall sags, which makes the ramp gentle.</summary>
     public static float WallThick(in Wall w) => MathX.Lerp(Tuning.WallThickness, Tuning.RampThickness, Sag(w));
+    /// <summary>Uneven crest line, so a wall reads as water. Differs for each wall and matches the shader.</summary>
+    static float Crest(in Wall w, float across) => 1 + .1f * MathF.Sin(across * .47f + w.Pos.X) + .05f * MathF.Sin(across * 1.13f + w.Pos.Y);
     static float Sag(in Wall w) => w.Spent ? MathX.SmoothStep(0, .3f, w.SpentAge) : 0;
 
     public float Grid(float x, float z)
@@ -112,7 +114,7 @@ public sealed class WaterField
         if (sp < 12) return;
         var d = v / sp; const float R = 4.6f, R2 = R * R * 2.6f, ReachA = 11f, Side = 5.2f, V2 = 9f, Wide2 = R2 * 3f, ReachC = 17f, Reach = 20f;
         // Total depth of one pass is spread over the splat's own length along the path.
-        float amt = MathF.Min(1.25f, sp / 70f) * sp * dt / MathF.Sqrt(MathF.PI * R2), foam = MathF.Min(1f, sp / 60f) * sp * dt * .22f;
+        float amt = MathF.Min(1.25f, sp / 70f) * sp * dt / MathF.Sqrt(MathF.PI * R2), foam = MathF.Min(1f, sp / 60f) * sp * dt * .075f;
         float roll = Roller(phase) * set, deep = amt * roll * Tuning.WakeDeep, fresh = amt * roll * Tuning.WakeFresh, vee = amt * Tuning.WakeVee;
         var c = new Vector2(pos.X, pos.Z) - d * 4f;
         int x0 = Math.Max(0, (int)((c.X - Reach - Origin.X) / Cell)), x1 = Math.Min(N - 1, (int)((c.X + Reach - Origin.X) / Cell) + 1);
@@ -128,7 +130,7 @@ public sealed class WaterField
                 _deep[i] = Add(_deep[i], deep * wide, Tuning.DeepCap);
                 _fresh[i] = Add(_fresh[i], fresh * wide + vee * (ridge - .8f * keel), Tuning.FreshCap);
                 Total[i] = _fresh[i] + _keep[i];
-                Foam[i] = MathF.Min(1, Foam[i] + foam * (ridge * .8f + keel * .5f));
+                Foam[i] += (.85f - Foam[i]) * MathF.Min(1, foam * (MathF.Exp(-e * e / 3.5f) * ga + keel * .55f));
             }
         // Growth slows as it nears the cap, so a hundred passes are no taller than the rules allow.
         static float Add(float now, float a, float cap) => now + a * Math.Clamp(1 - MathF.Sign(a) * now / cap, 0, 1);
