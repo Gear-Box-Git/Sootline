@@ -97,7 +97,7 @@
 | 2026-12-29 | After a party duel one race passes without one. Then the largest debt of two or more duels, as before | A duel after nearly every race wore thin. Letting debts of three skip the rest gave 69 to 98%, because most debts reach three. |
 | 2026-12-29 | On the grid and beside the goal card the radio card keeps left. The finish card stands at the top right, or at the top of a split pane without the best lap | Both hid what the player should look at. |
 | 2026-12-29 | With subtitles off the radio card shrinks to face and name | It was a large empty box. |
-| 2026-12-29 | In the air over the Sump the music, engines and hits all fall by 25 dB or more. Only a thread of wind, one high tone and the warnings stay | The brief says everything drops out. The old mix fell by 5 dB and nobody would have noticed. |
+| 2026-12-29 | In the air over the Sump the music, engines and hits all drop out and the whole mix falls by about 17 dB. Only a thread of wind, one high tone and the warnings stay | The brief says everything drops out. The old mix fell by 5 dB and nobody would have noticed. |
 | 2026-12-29 | A warning makes the rest of the mix step back while it sounds, a little less with three or four players | With four players the hits hid most warnings. |
 | 2026-12-29 | "Rocket about to hit you" and "your lock has a new target" are two sounds | They shared one, and they ask for opposite things. |
 | 2026-12-29 | Every last lap carries Seven's theme from the Yard, slow and in the minor, over the place's own riff | Each place had its own tune and nothing tied the game together. |
