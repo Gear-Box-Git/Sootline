@@ -77,9 +77,12 @@ public partial class FxDirector : Node3D
     {
         float gap = _sim.Time - _lastFlash;
         if (gap is >= 0 and < .02f) return Settings.ReducedFlash ? .3f : 1; // parts of one event
-        if (gap is >= 0 and < .5f) return Settings.ReducedFlash ? .04f : .08f;
+        if (gap is >= 0 and < .62f) return Settings.ReducedFlash ? .04f : .08f;
         _lastFlash = _sim.Time; return Settings.ReducedFlash ? .3f : 1;
     }
+
+    /// <summary>For the parts of a big effect that stay to show what happened: bolts, fire and scorch light. Dimmer between flashes, and soft when asked.</summary>
+    static float Lit(float fl) => Settings.ReducedFlash ? fl > .1f ? .45f : .18f : .35f + .65f * MathF.Min(1, fl);
 
     // ground under the emitter, so particles land on the road or water
     Vector3 _gp, _gn = Vector3.Up; bool _water;

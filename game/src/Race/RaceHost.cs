@@ -142,7 +142,7 @@ public partial class RaceHost(RaceRequest request) : Node
     void Opening()
     {
         if (Config.Mode != RaceMode.Duel) return;
-        string rival = Request.Campaign?.Data.Duel?.Rival is { } r ? Pilots.Get(r).Short : ""; _top.Banner("Settle it", Request.PartyDuel ? "Winner borrows a part" : rival != "" ? "One lap. Loser hands over a part" : "One lap", Config.Countdown + (Request.PartyDuel ? 9 : -.35f)); Sound.Sting("duel_sting");
+        string rival = Request.Campaign?.Data.Duel?.Rival is { } r ? Pilots.Get(r).Short : ""; _top.Banner("Settle it", Request.PartyDuel ? "Winner borrows a part" : rival != "" ? "One lap. Loser hands over a part" : "One lap", Config.Countdown - .35f); Sound.Sting("duel_sting");
     }
 
     // ---------------------------------------------------------------- running

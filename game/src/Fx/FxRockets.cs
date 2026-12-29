@@ -87,10 +87,10 @@ public partial class FxDirector
         if (!Near(p, 900)) return;
         var warm = sooty ? new Color(3.2f, 1.1f, .4f) : new Color(3.4f, 2.0f, .9f);
         AddCard(6, -1, new(Basis.Identity, p + v * .03f), 3f * big, 5.5f * big, .14f, A(warm, .8f * fl)); Light(-1, p + Vector3.Up * 1.5f, new(1, .62f, .3f), 6 * fl * big, 24 + 8 * big, .4f);
-        var q = p - _gn * (p - _gp).Dot(_gn);
-        if (!_water) { AddDecal(0, q, _gn, 9 * big, .5f, A(new(1.5f, .95f, .55f), .85f)); AddDecal(2, q, _gn, 3.6f * big, 7, new(1, 1, 1, .9f)); }
+        var q = p - _gn * (p - _gp).Dot(_gn); float lit = Lit(fl);
+        if (!_water) { AddDecal(0, q, _gn, 9 * big, .5f, A(new(1.5f, .95f, .55f), .85f * lit)); AddDecal(2, q, _gn, 3.6f * big, 7, new(1, 1, 1, .9f)); }
         AddDecal(1, q, _gn, 13 * big, .35f, A(warm, .25f * fl), 2);
-        for (int i = N(11 * big); i > 0; i--) { var d = Dir(); d.Y = Mathf.Abs(d.Y) * .8f; Fire(p + d * R(.2f, 1.0f) * big, v * R(.6f, .85f) + d * R(5, 15) * big, R(.3f, .62f), R(.9f, 1.7f) * big, 1.1f, Colors.White, R(0, .05f)); }
+        for (int i = N(11 * big); i > 0; i--) { var d = Dir(); d.Y = Mathf.Abs(d.Y) * .8f; Fire(p + d * R(.2f, 1.0f) * big, v * R(.6f, .85f) + d * R(5, 15) * big, R(.3f, .62f), R(.9f, 1.7f) * big, 1.1f, Mul(Colors.White, lit), R(0, .05f)); }
         for (int i = N((sooty ? 15 : 9) * big); i > 0; i--) { var d = Dir(); d.Y = Mathf.Abs(d.Y); Smoke(p + d * big, v * R(.4f, .8f) + d * R(4, 11) * big + Vector3.Up * 2, R(1.0f, 2.1f), R(1.0f, 1.7f) * big, 1.9f, A(sooty ? Soot * 1.5f : Grey * .55f, .85f), 1.1f, R(.05f, .16f), 3); }
         for (int i = N(52 * big); i > 0; i--) { var d = Dir(); d.Y = Mathf.Abs(d.Y) * .9f; Spark(p + d * .5f, v * R(.45f, .9f) + d * R(12, 44) * Mathf.Sqrt(big), R(.3f, .95f), R(.05f, .085f), .055f, sooty ? new(3.6f, 1.5f, .5f) : Hot); }
         for (int i = N(11 * big); i > 0; i--) { var d = Dir(); d.Y = Mathf.Abs(d.Y); Shard(p, v * R(.5f, .8f) + d * R(8, 24), R(.8f, 1.7f), R(.16f, .5f), new(.09f, .08f, .075f), R(.3f, 1)); }

@@ -62,7 +62,7 @@ public partial class FxDirector
 
     void OnStrike(in RaceEvent e)
     {
-        var c = _sim.Craft[e.B]; Ground(c); var v = c.Vel.G(); float fl = Flash(), side = R() < .5f ? -1 : 1, life = Settings.ReducedFlash ? 1.1f : .75f, lit = Settings.ReducedFlash ? 1 : .35f + .65f * fl; var tipW = TipOffset(c);
+        var c = _sim.Craft[e.B]; Ground(c); var v = c.Vel.G(); float fl = Flash(), side = R() < .5f ? -1 : 1, life = Settings.ReducedFlash ? 1.1f : .75f, lit = Lit(fl); var tipW = TipOffset(c);
         // Big kinks are joints we choose; the shader adds the small ones. Branches leave from the joints.
         _joint[0] = SkyPoint(c, side * 1.6f);
         for (int i = 1; i < 4; i++) _joint[i] = _joint[0].Lerp(tipW, i / 4f + R(-.04f, .04f)) + c.Right.G() * R(8, 14) * side * (i % 2 == 0 ? 1 : -1) * (1.2f - i * .27f);
@@ -75,7 +75,7 @@ public partial class FxDirector
         }
         HullArcs(e.B, 5, life, .06f); SkyFlash?.Invoke(.8f * fl);
         AddCard(6, e.B, new(Basis.Identity, MastTip(e.B)), 2.4f, 4.2f, Settings.ReducedFlash ? .8f : .26f, A(new(1.5f, 1.45f, 2.6f), .8f * fl)); Light(e.B, MastTip(e.B) + Vector3.Up * 3, new(.80f, .80f, 1), 8 * fl, 70, Settings.ReducedFlash ? 1f : .6f);
-        AddDecal(1, _gp, _gn, 22, .5f, A(new(.8f, .8f, 1.6f), .5f * fl), 6); AddDecal(0, _gp, _gn, 10, .5f, A(new(.9f, .9f, 1.8f), .8f));
+        AddDecal(1, _gp, _gn, 22, .5f, A(new(.8f, .8f, 1.6f), .5f * fl), 6); AddDecal(0, _gp, _gn, 10, .5f, A(new(.9f, .9f, 1.8f), .8f * lit));
         for (int i = N(46); i > 0; i--) Spark(c.Pos.G() + tipW, v * R(.8f, .98f) + Dir() * R(4, 18), R(.3f, .9f), .03f, .05f, new(2.4f, 2.4f, 4.2f), 20);
     }
     /// <summary>Arcs from the mast down onto the hull.</summary>
@@ -86,7 +86,7 @@ public partial class FxDirector
 
     void OnPassed(in RaceEvent e)
     {
-        var a = _sim.Craft[e.A]; var b = _sim.Craft[e.B]; Ground(b); float fl = Flash(); var mid = ((a.Pos + b.Pos) * .5f).G() + Vector3.Up * 2.4f; var col = A(Mul(Violet, 1.5f), 1);
+        var a = _sim.Craft[e.A]; var b = _sim.Craft[e.B]; Ground(b); float fl = Flash(), lit = Lit(fl); var mid = ((a.Pos + b.Pos) * .5f).G() + Vector3.Up * 2.4f; var col = A(Mul(Violet, 1.5f), lit);
         for (int i = 0; i < 4; i++) AddBolt(new() { Ca = e.A, Cb = e.B, A = MastTip(e.A), B = MastTip(e.B), Life = .62f - i * .07f, Width = i == 0 ? .26f : .08f, Jitter = i == 0 ? .7f : 1.5f, Core = 2.4f, Rate = i == 0 ? 0 : 6, C = col, Bow = new(R(-1, 1) * i, i * .7f, 0) });
         // Loose ends thrown off both masts.
         for (int i = 0; i < 6; i++) { int c = i % 2 == 0 ? e.A : e.B; AddBolt(new() { Ca = c, Cb = c, A = MastTip(c), B = MastTip(c) + new Vector3(R(-3.4f, 3.4f), R(-1.2f, 3.2f), R(-2, 2)), Life = .45f, Width = .07f, Jitter = .6f, Taper = 1, Core = 2.2f, C = col }); }
@@ -105,15 +105,15 @@ public partial class FxDirector
             float a = i * Mathf.Tau / 9 + R(-.2f, .2f), r = R(5, 9); var foot = new Vector3(Mathf.Cos(a) * r, -c.Height + .1f, Mathf.Sin(a) * r);
             AddBolt(new() { Ca = e.A, Cb = e.A, A = i < 3 ? MastTip(e.A) : new(foot.X * .2f, 0, foot.Z * .25f), B = foot, Life = .5f, Width = .09f, Jitter = .7f, Taper = .7f, Core = 2, Rate = 5, C = A(Mul(Violet, 1.4f), 1) });
         }
-        AddDecal(0, _gp, _gn, 13, .55f, A(new(1.1f, 1.1f, 2.4f), 1)); AddDecal(1, _gp, _gn, 14, .5f, A(new(1, 1, 2.1f), .8f * fl), 1.5f); Light(e.A, Vector3.Up, new(.8f, .82f, 1), 14 * fl, 26, .4f);
+        AddDecal(0, _gp, _gn, 13, .55f, A(new(1.1f, 1.1f, 2.4f), Lit(fl))); AddDecal(1, _gp, _gn, 14, .5f, A(new(1, 1, 2.1f), .8f * fl), 1.5f); Light(e.A, Vector3.Up, new(.8f, .82f, 1), 14 * fl, 26, .4f);
         for (int i = N(30); i > 0; i--) { var d = Dir(); d.Y = Mathf.Abs(d.Y) * .4f; Spark(_gp + (c.Pos.G() - _gp) * .9f + d, v * R(.5f, .9f) + d * R(8, 26), R(.3f, .7f), .045f, .05f, new(2.2f, 2.3f, 4), 20); }
     }
     void OnBurst(in RaceEvent e)
     {
-        var c = _sim.Craft[e.B]; Ground(c); var p = c.Pos.G() + c.Up.G() * 1.4f; var v = c.Vel.G(); float fl = Flash();
+        var c = _sim.Craft[e.B]; Ground(c); var p = c.Pos.G() + c.Up.G() * 1.4f; var v = c.Vel.G(); float fl = Flash(), lit = Lit(fl);
         Explode(p, v, .55f, true, fl * .5f); Flecks(e.B, p, v, 14); HullArcs(e.B, 8, 1.4f, .06f);
-        for (int i = 0; i < 12; i++) { var d = Dir(); d.Y = Mathf.Abs(d.Y); AddBolt(new() { Ca = e.B, Cb = e.B, A = new(0, 1, 0), B = d * R(7, 13), Life = .6f, Width = .15f, Jitter = 1.1f, Taper = 1, Core = 2.4f, C = A(Mul(Violet, 1.6f), 1) }); }
-        AddCard(6, e.B, Off(0, 1.4f, 0), 3.4f, 6, Settings.ReducedFlash ? .9f : .3f, A(new(2.2f, 2, 3.6f), fl)); Light(e.B, Vector3.Up * 3, new(.82f, .8f, 1), 10 * fl, 50, .55f); AddDecal(0, _gp, _gn, 17, .7f, A(new(1.2f, 1.1f, 2.6f), 1));
+        for (int i = 0; i < 12; i++) { var d = Dir(); d.Y = Mathf.Abs(d.Y); AddBolt(new() { Ca = e.B, Cb = e.B, A = new(0, 1, 0), B = d * R(7, 13), Life = .6f, Width = .15f, Jitter = 1.1f, Taper = 1, Core = 2.4f * lit, C = A(Mul(Violet, 1.6f), lit) }); }
+        AddCard(6, e.B, Off(0, 1.4f, 0), 3.4f, 6, Settings.ReducedFlash ? .9f : .3f, A(new(2.2f, 2, 3.6f), fl)); Light(e.B, Vector3.Up * 3, new(.82f, .8f, 1), 10 * fl, 50, .55f); AddDecal(0, _gp, _gn, 17, .7f, A(new(1.2f, 1.1f, 2.6f), lit));
         for (int i = N(60); i > 0; i--) { var d = Dir(); d.Y = Mathf.Abs(d.Y); Spark(p, v * R(.6f, .95f) + d * R(10, 40), R(.4f, 1.1f), .06f, .06f, new(2.4f, 2.2f, 4.4f), 18); }
     }
 
