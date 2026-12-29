@@ -79,6 +79,8 @@ public sealed partial class RaceSim
         }
         return best;
     }
+    /// <summary>Party payback pays in turbo. The rules layer calls this right after Tick, so races stay deterministic.</summary>
+    public void GiftTurbo(int craft, float seconds) { var c = Craft[craft]; if (c.Active) c.TurboTank = MathF.Min(c.TurboCapacity, c.TurboTank + seconds); }
     static bool SameTeam(Craft a, Craft b) => a.Team >= 0 && a.Team == b.Team;
 
     void StepRockets(float dt)
