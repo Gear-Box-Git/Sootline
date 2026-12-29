@@ -4,7 +4,7 @@ namespace Sootline.Core;
 public sealed partial class RivalPilot
 {
     float _nextShot = 5, _aimErr, _aimAt, _loadedAt; int _loaded;
-    float _slamDwell, _slamNext, _shieldTo = -1;
+    float _slamDwell, _slamNext, _shieldTo = -1, _wallSeen = float.NaN;
     // Rockets already judged: id, when to raise by time-to-impact, and whether the pilot reacts at all.
     readonly int[] _rkId = [-1, -1, -1, -1, -1, -1]; readonly float[] _rkSeen = new float[6], _rkRaise = new float[6]; readonly bool[] _rkCare = new bool[6]; int _rkAt;
     // Storm charge
@@ -26,7 +26,7 @@ public sealed partial class RivalPilot
         for (int j = 0; j < _n; j++)
         {
             if (j == _i || _out[j] || _down[j] || Friend(j) || !_board.Open(_i, j)) continue;
-            float d = _ds[j], feud = Feud(j), want = Profile.Vengeance * feud * .8f;
+            float d = _ds[j], feud = Feud(j), want = Profile.Vengeance * feud * 1.1f;
             if (armed && d is > 6 and < 260) want += Profile.Aggression * (1 - d / 300) + (_sim.Craft[j].Place == 1 ? .12f : 0);
             else if (slammer && MathF.Abs(d) < 25) want += Profile.Slam * .7f;
             else continue;
@@ -80,7 +80,7 @@ public sealed partial class RivalPilot
         if (_shaken[q] || _down[q] || d < fair) return false;
         float left = (float)(_sim.RaceLength - me.Progress) / MathF.Max(30, me.Speed); bool last = left < 14;
         // A feud is worth waiting for: hold the shot while its target is still in reach ahead.
-        float patience = MathX.Lerp(2, 16, Profile.Vengeance);
+        float patience = MathX.Lerp(1, 26, Profile.Vengeance);
         if (Feud(q) < 1 && !last && _now - _loadedAt < patience)
             for (int j = 0; j < _n; j++)
                 if (j != _i && j != q && !_out[j] && Feud(j) >= 1 && _ds[j] is > 0 and < 500) return false;
@@ -110,11 +110,13 @@ public sealed partial class RivalPilot
     /// <summary>The lock is taken as the shot leaves. If someone else could slip into it, wait: shots go to the chosen quarry or nobody.</summary>
     bool OnlyOneInLine(int q, float d, PadKind kind)
     {
-        float reach = Vector3.Distance(_sim.Craft[q].Pos, _me.Pos) + 5;
+        // A quarry at the very edge of the sights may slip out as the shot leaves, and then whoever is beyond it gets the lock.
+        var at = _sim.Craft[q].Pos - _me.Pos; float qa = Vector3.Dot(at, _me.Fwd);
+        float reach = MathF.Abs(Vector3.Dot(at, _me.Right)) < 2.5f + qa * .03f ? at.Length() + 5 : 270;
         for (int j = 0; j < _n; j++)
         {
             if (j == _i || j == q || !_sim.Craft[j].Active) continue;
-            if (kind == PadKind.Hound) { if (_ds[j] > 0 && MathF.Abs(_ds[j] - d) < 3) return false; continue; }
+            if (kind == PadKind.Hound) { if (_ds[j] > 0 && (MathF.Abs(_ds[j] - d) < 3 || (_ds[j] < 9 && !_board.Open(_i, j)))) return false; continue; } // level with the quarry, or just drawing ahead of us
             // A slug goes for the nearest craft in its path, so nobody protected may be near that path.
             var to = _sim.Craft[j].Pos - _me.Pos; float a = Vector3.Dot(to, _me.Fwd);
             if (a > 0 && a < reach && !_board.Open(_i, j) && MathF.Abs(Vector3.Dot(to, _me.Right)) < 6 + a * .05f) return false;
@@ -157,6 +159,7 @@ public sealed partial class RivalPilot
         }
         if (near < 0 && water && _skill.Water > .4f) return GoodWall();
         if (near < 0) { _slamDwell = 0; return false; }
+        if (Profile.Vengeance > .7f && Feud(near) < 1) want -= .2f; // not worth the paint
         if (crowd > 2) return false;
         if (crowd > 1) want -= (1.3f - Profile.Slam) * .4f; // catching bystanders only makes enemies
         _slamDwell += .05f;
@@ -202,6 +205,15 @@ public sealed partial class RivalPilot
         if (_tick % 6 == 0 && Profile.Caution > .6f && _shieldTo < _now && me.ShieldTank > 1.6f && !me.Charged)
             for (int j = 0; j < _n; j++)
                 if (j != _i && !_out[j] && !Friend(j) && MathF.Abs(_ds[j]) < 9 && MathF.Abs(_lat[j] - me.Lat) < 10 && _rng.Chance((Profile.Caution - .55f) * .012f * (1 + Feud(j)))) { _shieldTo = _now + .6f; break; }
+        // Too late to steer round a wall of water: meet it behind the shield.
+        if (_tick % 6 == 0 && _sim.Water is { } sea && !me.Airborne && me.ShieldTank > .9f)
+            for (int k = 0; k < sea.Walls.Count; k++)
+            {
+                var w = sea.Walls[k]; if (w.Owner == _i || w.Spent || w.Age < _lag * Tuning.Dt || w.Age > Tuning.WallLife * .8f || w.Pos.X == _wallSeen) continue;
+                float dx = w.Pos.X - me.Pos.X, dz = w.Pos.Y - me.Pos.Z, d = dx * me.Fwd.X + dz * me.Fwd.Z; var right = me.Right;
+                if (d < 4 || d > me.Speed * .55f || MathF.Abs(dx * right.X + dz * right.Z) > Tuning.WallHalfWidth) continue;
+                _wallSeen = w.Pos.X; if (_rng.Chance(MathX.Lerp(.15f, .85f, _skill.Shield))) _shieldTo = _now + d / MathF.Max(20, me.Speed) + .25f;
+            }
         inp.Shield = _shieldTo >= _now;
         if (inp.Shield) inp.Fire = false;
     }

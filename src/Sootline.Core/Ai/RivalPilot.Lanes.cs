@@ -165,7 +165,7 @@ public sealed partial class RivalPilot
     {
         var w = _sim.Water!; float cost = 0;
         float s = _me.S + v * .75f; int i = line.Index(s, out _); ref var f = ref line.Route.Samples[i]; ref var p = ref line.Points[i];
-        float lat = Math.Clamp(p.Y * _blend + o, p.Lo, p.Hi); var at = f.Pos + f.Right * lat;
+        float lat = Math.Clamp(p.Y * _blend + o, p.Lo, p.Hi); 
         for (int k = 0; k < w.Walls.Count; k++)
         {
             var wall = w.Walls[k]; if (wall.Owner == _i) continue;
@@ -180,9 +180,15 @@ public sealed partial class RivalPilot
         ref readonly var next = ref line.Near(_me.S + v * 1.5f);
         if (read > 0 && p.Bend < .006f && next.Hi - next.Lo > 16 && p.Hi - p.Lo > 16)
         {
-            float t = _sim.Time + .75f; const float e = 9;
-            float h0 = w.Height(at.X - f.Fwd.X * e, at.Z - f.Fwd.Z * e, t), h1 = w.Height(at.X, at.Z, t), h2 = w.Height(at.X + f.Fwd.X * e, at.Z + f.Fwd.Z * e, t);
-            cost -= MathF.Max(0, 2 * h1 - h0 - h2) * 2.4f * read;
+            // Two looks along the lane. A steep face with a drop behind it is a ramp; a face with another behind it only slows.
+            for (int look = 0; look < 2; look++)
+            {
+                float ahead = .85f + look * .55f, t = _sim.Time + ahead, gap = v * ahead; const float e = 10;
+                int m = line.Index(_me.S + gap, out _); ref var g = ref line.Route.Samples[m]; ref var q = ref line.Points[m];
+                var c = g.Pos + g.Right * Math.Clamp(q.Y * _blend + o, q.Lo, q.Hi);
+                float h0 = w.Height(c.X - g.Fwd.X * e, c.Z - g.Fwd.Z * e, t), h1 = w.Height(c.X, c.Z, t), h2 = w.Height(c.X + g.Fwd.X * e, c.Z + g.Fwd.Z * e, t);
+                cost -= MathF.Max(0, h1 - h0) * MathF.Min(1, MathF.Max(0, h1 - h2)) * 12 * read;
+            }
         }
         return cost;
     }

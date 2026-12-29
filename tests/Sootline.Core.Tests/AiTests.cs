@@ -84,14 +84,17 @@ public class AiTests
 
     [Fact] public void AlliesHoldFireAndFeudsDoNot()
     {
-        int[] Count(float grudge) => Many(10, k =>
+        // Shots and slams only. Charges go to whoever is near when they must go, and would drown the difference.
+        int Attacks(string course, int races, float grudge) => Many(races, k =>
         {
-            var (sim, f) = Setup(k % 2 == 0 ? "stacks1" : "t-works", (ulong)k + 70, turn: k); int seven = Slot(sim, "seven"), n = 0; foreach (var p in f) if (p.Profile.Id != "seven") p.Mind.Grudge[seven] = grudge;
-            Run(sim, f, () => { foreach (var e in sim.Events) if (e.B == seven && e.A != seven && e.Kind is Ev.Fired or Ev.SlamHit or Ev.ChargePassed && e.B == seven) n++; });
+            var (sim, f) = Setup(course, (ulong)k + 70, turn: k); int seven = Slot(sim, "seven"), n = 0; foreach (var p in f) if (p.Profile.Id != "seven") p.Mind.Grudge[seven] = grudge;
+            Run(sim, f, () => { foreach (var e in sim.Events) if (e.B == seven && e.A != seven && (e.Kind is Ev.Fired or Ev.SlamHit)) n++; });
             return n;
-        });
-        int friends = Count(-3).Sum(), foes = Count(5).Sum(), strangers = Count(0).Sum();
+        }).Sum();
+        int friends = Attacks("stacks1", 40, -3), strangers = Attacks("stacks1", 40, 0), foes = Attacks("stacks1", 40, 5);
         Assert.True(friends * 8 < strangers, $"allies {friends}, strangers {strangers}"); Assert.True(foes > strangers, $"feud {foes}, strangers {strangers}");
+        int stormFriends = Attacks("t-works", 60, -3), stormStrangers = Attacks("t-works", 60, 0);
+        Assert.True(stormFriends * 4 < stormStrangers, $"in the storm: allies {stormFriends}, strangers {stormStrangers}");
     }
 
     [Fact] public void DifficultyDecidesWhereAnAverageSevenFinishes()

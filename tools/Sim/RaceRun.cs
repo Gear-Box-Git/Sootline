@@ -7,7 +7,7 @@ namespace Sootline.Sim;
 public sealed class CraftLog
 {
     public string Pilot = ""; public int Place, Grid; public float Time, BestLap; public bool Finished;
-    public int Hits, HitsTaken, HitsOnSeven, Fired, Slams, SlamHits, Shields, Blocks, Perfects, Covers, WallHits, Wrecks, Resets, Bumps, Launches, Branches, Pads, GatesMissed, WaterWalls, WaterWallHits;
+    public int Hits, HitsTaken, HitsOnSeven, HitsOnFeuds, HitsOnAllies, Fired, Slams, SlamHits, Shields, Blocks, Perfects, Covers, WallHits, Wrecks, Resets, Bumps, Launches, Branches, Pads, GatesMissed, WaterWalls, WaterWallHits;
     public int Strikes, Passed, Grounded, Burst; public bool ChargedFinish;
     public float Stuck, Air, Lead;
 }
@@ -41,6 +41,7 @@ public static class RaceRun
         // A mid-season mood: a few feuds and one or two friendships.
         var minds = new RivalMind[n];
         for (int i = 0; i < n; i++) { minds[i] = new RivalMind(n, o.Difficulty); if (o.Grudges) for (int j = 0; j < n; j++) if (j != i) minds[i].Grudge[j] = rng.Chance(.18f) ? rng.Range(2, 5) : rng.Chance(.12f) ? -2 : rng.Range(-1, 1); }
+        var feud = new int[n, n]; for (int i = 0; i < n; i++) for (int j = 0; j < n; j++) feud[i, j] = minds[i].Grudge[j] >= 2 ? 1 : minds[i].Ally(j) ? -1 : 0;
         var pilots = Rivals.Field(sim, o.Difficulty, i => minds[i], i => grid[i] == "seven" && o.Seven == "good" ? RivalProfile.Get("seven-good") : null);
         var inp = new CraftInput[n]; var c = log.Craft = [.. grid.Select((p, i) => new CraftLog { Pilot = p, Grid = i + 1 })];
         int leader = -1; var place = new int[n]; var route = new int[n]; var by = new HashSet<int>(); long think = 0;
@@ -50,7 +51,11 @@ public static class RaceRun
             for (int i = 0; i < n; i++) inp[i] = pilots[i].Think(sim, sim.Craft[i]);
             think += Stopwatch.GetTimestamp() - t0; log.ThinkBytes += GC.GetAllocatedBytesForCurrentThread() - mem;
             sim.Tick(inp); log.Ticks++; each?.Invoke(sim);
-            foreach (var e in sim.Events) Count(c, e, grid);
+            foreach (var e in sim.Events)
+            {
+                Count(c, e, grid);
+                if (e.A >= 0 && e.A != e.B && e.Kind is Ev.RocketHit or Ev.SlamHit or Ev.WaterWallHit) { if (feud[e.A, e.B] > 0) c[e.A].HitsOnFeuds++; else if (feud[e.A, e.B] < 0) c[e.A].HitsOnAllies++; }
+            }
             if (sim.Clock > 3)
             {
                 if (sim.Order[0] != leader) { if (leader >= 0) log.LeadChanges++; leader = sim.Order[0]; }

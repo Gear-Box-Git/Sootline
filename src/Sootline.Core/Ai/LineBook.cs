@@ -94,8 +94,23 @@ public sealed class LineBook
         {
             var r = course.Routes[i]; float step = course.Main.SampleStep;
             for (float s = r.MainStart; s < r.MainEnd; s += step) main[i] += PointTime(lines[0], lines[0].Index(s, out _), top);
+            main[i] -= ExitToll(course, r);
         }
         return new LineBook { Lines = lines, MainTime = main };
+    }
+
+    /// <summary>Seconds lost to a buoy gate so close after a branch rejoins that it cannot be reached from there.</summary>
+    static float ExitToll(Course course, Route r)
+    {
+        var m = course.Main; var f = m.At(r.MainEnd); float lat = Vector3.Dot(r.Samples[^1].Pos - f.Pos, f.Right), toll = 0;
+        for (int e = 0; e < course.Gates.Length;)
+        {
+            float at = course.Gates[e].S, d = m.Closed ? MathX.Wrap(at - r.MainEnd, m.Length) : at - r.MainEnd, miss = float.MaxValue;
+            for (; e < course.Gates.Length && course.Gates[e].S - at < 1; e++) miss = MathF.Min(miss, MathF.Abs(lat - course.Gates[e].Lat) - course.Gates[e].HalfGap);
+            // Slowed to the cap for a while, then the long climb back to speed.
+            if (d is > 0 and < 200 && miss > .16f * d) toll += (1 - Tuning.MissedGateCap) * (Tuning.MissedGateSlow + .8f);
+        }
+        return toll;
     }
 
     static float PointTime(RouteLine l, int i, float top)
@@ -254,11 +269,12 @@ public sealed class LineBook
 
     /// <summary>
     /// Finds which side of every obstacle and which opening of every gate to take, all together, by dynamic programming
-    /// over a one-metre grid. Only the topology matters; Relax then finds the real line.
+    /// over a fine grid. Only the topology matters; Relax then finds the real line.
     /// </summary>
     static float[] Thread(Course course, Route r, float[] free, float[] lo, float[] hi)
     {
-        int n = lo.Length; float h = r.SampleStep, min = lo.Min(), cell = 1f; int m = (int)MathF.Ceiling((hi.Max() - min) / cell) + 1;
+        int n = lo.Length; float h = r.SampleStep, min = lo.Min(), cell = MathF.Min(1, .14f * h); // one cell a step: never steeper than the funnel below allows
+        int m = (int)MathF.Ceiling((hi.Max() - min) / cell) + 1;
         var pen = new float[n * m];
         for (int i = 0; i < n; i++) for (int j = 0; j < m; j++) { float y = min + j * cell; pen[i * m + j] = y < lo[i] - .5f || y > hi[i] + .5f ? 500 : .0015f * (y - free[i]) * (y - free[i]); }
         foreach (var o in course.Obstacles)

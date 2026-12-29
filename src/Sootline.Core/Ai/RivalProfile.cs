@@ -55,19 +55,19 @@ public sealed record RivalProfile
     static readonly Dictionary<string, RivalProfile> All = new RivalProfile[]
     {
         // Proud, precise, saves everything for whoever wronged them.
-        new() { Id = "vex", Edge = new(.02f, .2f, .05f, 0, .05f, .1f), Aggression = .55f, Vengeance = 1, Slam = .3f, Defend = .55f, Loyalty = .2f, Daring = .45f, Showman = .3f, Caution = .35f, Panic = .15f, Sloppy = .2f, Impulse = .05f, Greed = .6f, ChargeNerve = .65f },
+        new() { Id = "vex", Edge = new(.06f, .2f, .05f, 0, .05f, .1f), Aggression = .4f, Vengeance = 1, Slam = .3f, Defend = .55f, Loyalty = .2f, Daring = .45f, Showman = .3f, Caution = .35f, Panic = .15f, Sloppy = .2f, Impulse = .05f, Greed = .6f, ChargeNerve = .65f },
         // Calm: rarely errs, rarely attacks, always has shield left for a friend.
-        new() { Id = "doc", Edge = new(.08f, -.1f, .28f, .02f, .05f, .3f), Aggression = .2f, Vengeance = .15f, Slam = .1f, Defend = .1f, Loyalty = .9f, Daring = .2f, Showman = .1f, Caution = .95f, Panic = 0, Sloppy = .05f, Impulse = 0, Greed = .35f, ChargeNerve = .4f },
+        new() { Id = "doc", Edge = new(.05f, -.1f, .28f, .02f, .05f, .3f), Aggression = .2f, Vengeance = .15f, Slam = .1f, Defend = .1f, Loyalty = .9f, Daring = .2f, Showman = .1f, Caution = .95f, Panic = 0, Sloppy = .05f, Impulse = 0, Greed = .35f, ChargeNerve = .4f },
         // Quick when left alone. Falls apart with someone behind.
-        new() { Id = "hob", Edge = new(.12f, -.05f, -.05f, 0, -.35f, -.3f), Aggression = .35f, Vengeance = .2f, Slam = .15f, Defend = .15f, Loyalty = 1, Daring = .15f, Showman = 0, Caution = .8f, Panic = 1, Sloppy = .45f, Impulse = .45f, Greed = .5f, ChargeNerve = 0 },
+        new() { Id = "hob", Edge = new(.14f, -.05f, -.05f, 0, -.35f, -.3f), Aggression = .35f, Vengeance = .2f, Slam = .15f, Defend = .15f, Loyalty = 1, Daring = .15f, Showman = 0, Caution = .8f, Panic = 1, Sloppy = .45f, Impulse = .45f, Greed = .5f, ChargeNerve = 0 },
         // Takes the jump because the crowd is watching.
-        new() { Id = "silas", Edge = new(-.03f, 0, .12f, .03f, 0, .15f), Aggression = .5f, Vengeance = .25f, Slam = .25f, Defend = .3f, Loyalty = .3f, Daring = 1, Showman = 1, Caution = .1f, Panic = .2f, Sloppy = .4f, Impulse = .35f, Greed = .45f, ChargeNerve = .85f },
+        new() { Id = "silas", Edge = new(.03f, 0, .12f, .03f, 0, .15f), Aggression = .5f, Vengeance = .25f, Slam = .25f, Defend = .3f, Loyalty = .3f, Daring = 1, Showman = 1, Caution = .1f, Panic = .2f, Sloppy = .4f, Impulse = .35f, Greed = .45f, ChargeNerve = .85f },
         // Fast, rude and often in a wall.
-        new() { Id = "latch", Edge = new(.03f, -.1f, -.2f, 0, -.1f, .1f), Aggression = 1, Vengeance = .4f, Slam = 1, Defend = .5f, Loyalty = .15f, Daring = .75f, Showman = .15f, Caution = .05f, Panic = .35f, Sloppy = .9f, Impulse = .9f, Greed = .8f, ChargeNerve = .7f },
+        new() { Id = "latch", Edge = new(.07f, -.1f, -.2f, 0, -.1f, .1f), Aggression = 1, Vengeance = .4f, Slam = 1, Defend = .5f, Loyalty = .15f, Daring = .75f, Showman = .15f, Caution = .05f, Panic = .35f, Sloppy = .9f, Impulse = .9f, Greed = .8f, ChargeNerve = .7f },
         // Ordinary elsewhere. In the storm, a master.
-        new() { Id = "quill", Edge = new(.02f, .05f, .05f, -.08f, .4f, .2f), Home = Place.Works, HomeEdge = .13f, Aggression = .4f, Vengeance = .3f, Slam = .2f, Defend = .3f, Loyalty = .4f, Daring = .4f, Showman = .2f, Caution = .45f, Panic = .1f, Sloppy = .25f, Impulse = .1f, Greed = .4f, ChargeNerve = 1 },
+        new() { Id = "quill", Edge = new(0, .05f, .05f, -.08f, .4f, .2f), Home = Place.Works, HomeEdge = .16f, Aggression = .4f, Vengeance = .3f, Slam = .2f, Defend = .3f, Loyalty = .4f, Daring = .4f, Showman = .2f, Caution = .45f, Panic = .1f, Sloppy = .25f, Impulse = .1f, Greed = .4f, ChargeNerve = 1 },
         // Ordinary on dry land. Reads water like print.
-        new() { Id = "nan", Edge = new(.04f, .05f, .08f, .4f, -.05f, .25f), Home = Place.Sump, HomeEdge = .13f, Aggression = .45f, Vengeance = .35f, Slam = .45f, Defend = .25f, Loyalty = .5f, Daring = .5f, Showman = .15f, Caution = .4f, Panic = .1f, Sloppy = .25f, Impulse = .1f, Greed = .45f, ChargeNerve = .5f },
+        new() { Id = "nan", Edge = new(.04f, .05f, .08f, .4f, -.05f, .25f), Home = Place.Sump, HomeEdge = .17f, Aggression = .45f, Vengeance = .35f, Slam = .45f, Defend = .25f, Loyalty = .5f, Daring = .5f, Showman = .15f, Caution = .4f, Panic = .1f, Sloppy = .25f, Impulse = .1f, Greed = .45f, ChargeNerve = .5f },
         // Stand-ins for a person at the pad. Difficulty does not touch them.
         SevenAverage(), SevenGood(),
     }.ToDictionary(p => p.Id);
@@ -81,7 +81,7 @@ public sealed record RivalProfile
     public static RivalProfile Get(string id) => All.TryGetValue(id, out var p) ? p : All["seven"];
 
     /// <summary>Base skill of a rival at each difficulty.</summary>
-    public static float Level(Difficulty d) => d switch { Difficulty.Easy => .36f, Difficulty.Normal => .6f, _ => .88f };
+    public static float Level(Difficulty d) => d switch { Difficulty.Easy => .36f, Difficulty.Normal => .58f, _ => .84f };
 
     public PilotSkill SkillAt(Difficulty d, Place place)
     {

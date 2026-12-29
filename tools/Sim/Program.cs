@@ -8,8 +8,8 @@ CultureInfo.DefaultThreadCurrentCulture = CultureInfo.CurrentCulture = CultureIn
 const string Usage = """
 sootsim race  [course] [class] [--seed S] [--difficulty easy|normal|hard] [--seven average|good] [--grudges] [--laps N] [--no-weapons] [--log]
 sootsim batch [--races N] [--courses all|test|id,id] [--class all|rated,..] [--seed S] [--difficulty ..] [--seven ..] [--grudges] [--threads N] [--out folder]
-sootsim line  [course] [class]    racing line, corners, jumps and branches
-sootsim solo  [course] [class] [--races N]   lone lap pace by skill level
+sootsim line  [course] [class] [--step n]   racing line, corners, jumps and branches
+sootsim solo  [course] [class] [--races N] [--log] [--trace]   lone pace by skill level, with wall hits or a full trace
 Races is per course and class. Courses starting with t- are small test courses.
 """;
 if (args.Length == 0) { Console.WriteLine(Usage); return 0; }

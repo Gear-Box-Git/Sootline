@@ -182,6 +182,12 @@ public sealed partial class RivalPilot : IPilot
         float grip = Tuning.Grip * me.Stats.Grip * (line.Route.Samples[i].Kind == SurfaceKind.Water ? .8f : 1);
         float err = want - (me.Lat + vy * Lead);
         float course = slope + Math.Clamp(err / (v * .8f), -.3f, .3f);
+        if (_forkOpen == 0)
+        {
+            // Will this sideways speed still fit when we get there? If not, start checking it now.
+            const float See = .4f; ref readonly var w4 = ref line.Near(me.S + v * See); float then = me.Lat + vy * See;
+            if (then > w4.Hi) course -= MathF.Min(.35f, (then - w4.Hi) / (v * See) * 1.6f); else if (then < w4.Lo) course += MathF.Min(.35f, (w4.Lo - then) / (v * See) * 1.6f);
+        }
         float nose = me.Airborne ? course : course + k * v / grip;
         float auth = MathX.Lerp(Tuning.YawLow, Tuning.YawHigh, MathX.Clamp01(me.Speed / Tuning.ClassSpeed[3])) * MathF.Sqrt(me.Stats.Grip);
         float yaw = k * v + 4.6f * (nose - psi);
