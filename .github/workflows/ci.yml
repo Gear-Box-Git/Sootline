@@ -10,9 +10,13 @@ jobs:
     steps:
       - name: Get the code (this repository uses SHA-256 object names, which the checkout action cannot fetch)
         shell: bash
+        env: { TOKEN: "${{ github.token }}" }
         run: |
-          git clone -q --depth 1 --no-checkout "https://github.com/$GITHUB_REPOSITORY" .
-          git fetch -q --depth 1 origin "$GITHUB_REF" && git checkout -q FETCH_HEAD
+          git init -q --object-format=sha256 .
+          git remote add origin "https://github.com/$GITHUB_REPOSITORY"
+          auth="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$TOKEN" | base64 | tr -d '\n')"
+          for i in 1 2 3 4; do git -c http.extraheader="$auth" fetch -q --depth 1 origin "$GITHUB_REF" && break; sleep $((i * 10)); done
+          git checkout -q FETCH_HEAD
       - uses: actions/setup-dotnet@v4
         with: { dotnet-version: 10.0.x }
       - run: dotnet test tests/Sootline.Core.Tests -c Release --nologo
@@ -21,9 +25,13 @@ jobs:
     steps:
       - name: Get the code (this repository uses SHA-256 object names, which the checkout action cannot fetch)
         shell: bash
+        env: { TOKEN: "${{ github.token }}" }
         run: |
-          git clone -q --depth 1 --no-checkout "https://github.com/$GITHUB_REPOSITORY" .
-          git fetch -q --depth 1 origin "$GITHUB_REF" && git checkout -q FETCH_HEAD
+          git init -q --object-format=sha256 .
+          git remote add origin "https://github.com/$GITHUB_REPOSITORY"
+          auth="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$TOKEN" | base64 | tr -d '\n')"
+          for i in 1 2 3 4; do git -c http.extraheader="$auth" fetch -q --depth 1 origin "$GITHUB_REF" && break; sleep $((i * 10)); done
+          git checkout -q FETCH_HEAD
       - uses: actions/setup-dotnet@v4
         with: { dotnet-version: 10.0.x }
       - run: tools/setup.sh
@@ -37,9 +45,13 @@ jobs:
     steps:
       - name: Get the code (this repository uses SHA-256 object names, which the checkout action cannot fetch)
         shell: bash
+        env: { TOKEN: "${{ github.token }}" }
         run: |
-          git clone -q --depth 1 --no-checkout "https://github.com/$GITHUB_REPOSITORY" .
-          git fetch -q --depth 1 origin "$GITHUB_REF" && git checkout -q FETCH_HEAD
+          git init -q --object-format=sha256 .
+          git remote add origin "https://github.com/$GITHUB_REPOSITORY"
+          auth="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$TOKEN" | base64 | tr -d '\n')"
+          for i in 1 2 3 4; do git -c http.extraheader="$auth" fetch -q --depth 1 origin "$GITHUB_REF" && break; sleep $((i * 10)); done
+          git checkout -q FETCH_HEAD
       - uses: actions/download-artifact@v4
         with: { name: sootline-windows, path: download }
       - name: Run the download on clean Windows
