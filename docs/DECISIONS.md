@@ -97,3 +97,9 @@
 | 2026-12-29 | After a party duel one race passes without one. Then the largest debt of two or more duels, as before | A duel after nearly every race wore thin. Letting debts of three skip the rest gave 69 to 98%, because most debts reach three. |
 | 2026-12-29 | On the grid and beside the goal card the radio card keeps left. The finish card stands at the top right, or at the top of a split pane without the best lap | Both hid what the player should look at. |
 | 2026-12-29 | With subtitles off the radio card shrinks to face and name | It was a large empty box. |
+| 2026-12-29 | No screen-space reflections | They took 29% of the picture in software rendering, and side by side nobody could tell. |
+| 2026-12-29 | World textures stay uncompressed | It saves about 8 MB and made every software picture four times slower. |
+| 2026-12-29 | Each course has a fixed hour and weather of its own | Three courses in one place looked like one course. |
+| 2026-12-29 | Resolution drops in one step and comes back slowly | Many small changes can be seen. One cannot swing back and forth. |
+| 2026-12-29 | The Last Light moved behind the finish of The Long Haul | It stood beside the spiral and was out of view at the end. |
+| 2026-12-29 | After the finish the camera goes round on the open side of the road | On the other side the barrier passed right in front of the lens. |

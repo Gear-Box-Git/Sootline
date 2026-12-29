@@ -3,6 +3,15 @@
 Read this first when resuming. Newest at the top.
 
 ## 2026-12-29
+- Each course has its own hour, haze, rain, lamp and sign colour, set in `game/src/World/Mood.cs`. The Long Haul changes along the way and ends at sunrise.
+- The Works has yards of plant beside the road (`WorksYards.cs`): transformers, coils, control houses, switchgear, spill lights.
+- Every course has a grand finish gate (`FinishGate.cs`). The Last Light now stands beyond the finish of The Long Haul, in line with it.
+- Render cost, card memory and how to measure them: `docs/RENDER_COST.md`. Still no numbers from a real graphics card.
+- First launch picks the quality by itself, and "Hold the speed" in the settings adapts the resolution. Try them in a staged race with `--live`.
+- Scenery grows in at the edge of its reach instead of popping up.
+- Fixed: the cream blob low in the picture was the road's reflection of the craft's own flame. The yellow smear after the finish was a barrier right at the lens.
+- The road check in `--stats` finds nothing in the way on all ten courses.
+- Open: full-rate shimmer was not judged. Motion was looked at in strips at 4 to 10 pictures a second. The side roads were not filmed again after the yards went in.
 - Party review. `tools/walk.sh party2 party3 party4 controls` plays whole nights with made-up pads, keys and the mouse. They pull cables out, play the duel and compare the solo save files byte for byte. `controls` covers rebinding, one hand, full driving help and a mouse tour. Without names `tools/walk.sh` runs all 22.
 - Party duels: `sootsim nights --cases 12 --races 8` plays 36 whole evenings. A duel follows 49 to 50% of races. The old number, 319 of 360, came from first races only.
 - Count flashes with `--mode race --flash 3`. `--storm` adds a hit, burst or strike four times a second, `--calm` reduces flashes. Large flashes in the worst second, limit 3: one player 2, reduced 1. Four players: storm 0.
