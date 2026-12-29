@@ -6,7 +6,7 @@ using Sootline.Sim;
 CultureInfo.DefaultThreadCurrentCulture = CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
 
 const string Usage = """
-sootsim race  [course] [class] [--seed S] [--difficulty easy|normal|hard] [--seven average|good] [--grudges] [--laps N] [--no-weapons] [--mode race|teams|..] [--log]
+sootsim race  [course] [class] [--seed S] [--difficulty easy|normal|hard] [--seven average|good] [--grudges] [--laps N] [--no-weapons] [--mode race|teams|..] [--log] [--follow pilot --from s --to s]
 sootsim batch [--races N] [--courses all|test|id,id] [--class all|rated,..] [--seed S] [--difficulty ..] [--seven ..] [--grudges] [--mode all|race,teams,elimination,party,duel,timetrial] [--threads N] [--out folder]
              --difficulty also takes a list or all. --races is per course, class, difficulty and mode
 sootsim line  [course] [class] [--step n]   racing line, corners, jumps and branches
@@ -36,12 +36,14 @@ switch (args[0])
     case "race":
         {
             var names = Array.Empty<string>();
-            var log = RaceRun.Run(plain.ElementAtOrDefault(0) ?? "stacks1", Class(plain.ElementAtOrDefault(1) ?? "rated"), seed, opt, !Flag("log") ? null : sim =>
+            var follow = Opt("follow"); float from = float.Parse(Opt("from") ?? "0"), to = float.Parse(Opt("to") ?? "999");
+            var log = RaceRun.Run(plain.ElementAtOrDefault(0) ?? "stacks1", Class(plain.ElementAtOrDefault(1) ?? "rated"), seed, opt, !Flag("log") && follow == null ? null : (Action<RaceSim>)(sim =>
             {
+                if (follow != null) { if (sim.Clock >= from && sim.Clock <= to && (int)(sim.Clock * 60) % 6 == 0) { var c = Array.Find(sim.Craft, c => c.PilotId == follow)!; Console.WriteLine($"{sim.Clock,7:F1} {follow} P{c.Place} road {c.RouteId} s {c.S:F0} lat {c.Lat:F1} v {c.Speed:F0} across {System.Numerics.Vector3.Dot(c.Vel, sim.Course.Routes[c.RouteId].At(c.S).Right):F0} {(c.Airborne ? "air" : "")} slow {c.HitSlow:F1} {string.Join(' ', sim.Craft.Where(o => o != c && MathF.Abs(o.S - c.S) < 40).Select(o => $"{o.PilotId} {o.S - c.S:F0}/{o.Lat - c.Lat:F0}"))}"); } if (!Flag("log")) return; }
                 foreach (var e in sim.Events)
                     if (e.Kind is not (Ev.CountdownBeep or Ev.TurboOn or Ev.TurboEmpty or Ev.Launched or Ev.Landed or Ev.ChargeTick or Ev.GatePassed))
                         Console.WriteLine($"{sim.Clock,7:F2} {e.Kind,-15} {(e.A >= 0 ? sim.Craft[e.A].PilotId : "-"),-6} {(e.B >= 0 ? sim.Craft[e.B].PilotId : ""),-6} {e.Value:F2} {(e.Kind == Ev.Reset ? $"at {sim.Craft[e.A].S:F0} on road {sim.Craft[e.A].RouteId}" : "")}");
-            });
+            }));
             foreach (var c in log.Craft.OrderBy(c => c.Place)) Console.WriteLine($"{c.Place} {c.Pilot,-6} grid {c.Grid} {c.Time:F2} best {c.BestLap:F2} hits {c.Hits}/{c.HitsTaken} slams {c.SlamHits}/{c.Slams} shields {c.Shields} walls {c.WallHits} resets {c.Resets} wrecks {c.Wrecks} branches {c.Branches} air {c.Air:F1} charge {c.Strikes}s {c.Passed}p {c.Grounded}g {c.Burst}b gates missed {c.GatesMissed}");
             Console.WriteLine($"lead changes {log.LeadChanges}, overtakes {log.Overtakes}, {log.ThinkMicros:F2} us per craft per tick, {log.ThinkBytes} bytes, max hunters {log.MaxHunters}. {log.Failure ?? "ok"}");
             return log.Failure == null ? 0 : 1;

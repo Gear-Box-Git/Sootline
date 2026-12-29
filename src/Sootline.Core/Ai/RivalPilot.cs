@@ -69,21 +69,23 @@ public sealed partial class RivalPilot : IPilot
     }
 
     /// <summary>True when a wreck or a rig leg stands between this craft and its line, too near to cross in front. lat is then the way past on the near side.</summary>
-    bool Pass(RouteLine line, float vx, out float lat)
+    bool Pass(RouteLine line, float vx, float vy, out float lat)
     {
-        lat = 0; var me = _me; float see = MathF.Max(30, vx * 1.3f);
+        lat = 0; float see = MathF.Max(30, vx * 1.3f), at = _me.Lat + vy * .25f; var me = _me; // sideways speed left over from a jump counts
         foreach (var b in line.Blocks)
         {
             float d = line.Route.Closed ? MathX.LoopDelta(me.S, b.S, line.Route.Length) : b.S - me.S;
             if (d < -4 || d > see) continue;
-            ref readonly var p = ref line.Near(b.S); float side = p.Y * _blend < b.Lat ? -1 : 1, over = (b.Lat - me.Lat) * side + b.Need;
-            if (over <= 0 || over < (d - b.Need) * .3f) continue; // clear of it already, or time enough
+            ref readonly var p = ref line.Near(b.S); float side = p.Y * _blend < b.Lat ? -1 : 1, over = (b.Lat - at) * side + b.Need;
+            if (over <= 0 || over < (d - b.Need) * PassSlope) continue; // clear of it already, or time enough
             // Which way is shorter, if the course is wide enough there?
             float edge = line.Route.Samples[line.Index(b.S, out _)].Half - Tuning.CraftRadius, back = b.Lat - side * b.Need;
             bool near = over > b.Need && MathF.Abs(back) < edge; lat = near ? back : b.Lat + side * b.Need; return true;
         }
         return false;
     }
+
+    const float PassSlope = .12f;
 
     /// <summary>One line of inner state for tools.</summary>
     public string Trace() => $"s {_me.S:F0} lat {_me.Lat:F1} goal {_goal:F1} off {_off:F1} slip {_slip:F1} wander {_wander:F1} fork {_fork} open {_forkOpen} quarry {_board.Quarry(_i)} pressure {_pressure:F2} h {_me.Height:F1} v {_me.Speed:F0} air {_me.Airborne}";
@@ -218,12 +220,13 @@ public sealed partial class RivalPilot : IPilot
         float grip = Tuning.Grip * me.Stats.Grip * (line.Route.Samples[i].Kind == SurfaceKind.Water ? .8f : 1);
         float err = want - (me.Lat + vy * Lead);
         float course = slope + Math.Clamp(err / (v * .8f), -.3f, .3f);
-        if (line.Blocks.Length > 0 && Pass(line, vx, out float round))
+        bool passing = false;
+        if (line.Blocks.Length > 0 && (passing = Pass(line, vx, vy, out float round)))
         {
             // The line runs on the far side of something solid and there is no room left to cross in front of it. Go round on this side.
             err = round - (me.Lat + vy * Lead); course = Math.Clamp(err / (v * .5f), -.8f, .8f); k = kc;
         }
-        if (_forkOpen == 0)
+        if (_forkOpen == 0 && !passing)
         {
             // Will this sideways speed still fit when we get there? If not, start checking it now. The fastest craft takes half a second to answer the stick.
             const float See = .65f; ref readonly var w4 = ref line.Near(me.S + v * See); float then = me.Lat + vy * See;
