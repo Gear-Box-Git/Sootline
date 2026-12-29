@@ -4,7 +4,7 @@ render_mode cull_disabled;
 #include "world_common.gdshaderinc"
 uniform sampler2D atlas : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
 varying vec3 wp; varying flat vec4 cu; varying flat vec4 zn;
-void vertex() { wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; cu = INSTANCE_CUSTOM; zn = soot_view_zone[soot_view(CAMERA_POSITION_WORLD)]; }
+void vertex() { VERTEX *= grown(MODEL_MATRIX[3].xyz, CAMERA_POSITION_WORLD); wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; cu = INSTANCE_CUSTOM; zn = soot_view_zone[soot_view(CAMERA_POSITION_WORLD)]; }
 void fragment() {
 	vec2 u = UV; if (cu.z > 0.5) u.x = 1.0 - u.x;
 	float c = floor(cu.x + 0.5);

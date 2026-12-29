@@ -37,8 +37,22 @@ public partial class WorldBench(LaunchArgs args) : Node
             if (g is MeshInstance3D { Mesh: { } m }) for (int i = 0; i < m.GetSurfaceCount(); i++) if (m.SurfaceGetMaterial(i) is ShaderMaterial b && ShaderOf(b) == shader && got.Add(b)) yield return b;
         }
     }
+    /// <summary>--bench --pace: runs the frame governor for ten made-up minutes against several made-up graphics cards and prints every change it makes.</summary>
+    static void Pace()
+    {
+        (string, Func<double, float, float>)[] cards = [
+            ("fits easily", (t, s) => 3 + 6 * s * s), ("just over", (t, s) => 2 + 15.5f * s * s), ("just under", (t, s) => 2 + 13.6f * s * s), ("far too slow", (t, s) => 4 + 40 * s * s),
+            ("heavy for 40 s in each 120", (t, s) => 2 + (t % 120 < 40 ? 19 : 9) * s * s), ("swings each 6 s", (t, s) => 2 + (t % 12 < 6 ? 17 : 11) * s * s), ("hitch each 3 s", (t, s) => (t % 3 < .02 ? 60 : 0) + 2 + 10 * s * s)];
+        foreach (var (name, ms) in cards)
+        {
+            var g = new FrameGovernor(); var rng = new Random(5); double t = 0, over = 0; int frames = 0; var log = new List<string>(); int up = 0;
+            while (t < 600) { float m = ms(t, g.Scale) * (.95f + .1f * rng.NextSingle()), dt = MathF.Max(1 / 60f, m / 1000), was = g.Scale; t += dt; frames++; if (m > 16.67f) over++; if (g.Frame(dt, m, 16.2f)) { if (g.Scale > was) up++; log.Add($"{t:0}s {g.Scale:0.00}"); } }
+            GD.Print($"STATS pace {name,-28} {log.Count,3} changes ({up} up), {over / frames * 100,5:0.0} % slow frames, ends at {g.Scale:0.00}: {string.Join(", ", log.Take(12))}{(log.Count > 12 ? " ..." : "")}");
+        }
+    }
     async Task Go()
     {
+        if (args.Has("pace")) { Pace(); return; }
         int players = (int)args.Num("players", 1); string[] who = ["seven", "vex", "doc", "hob", "silas", "latch", "quill", "nan"];
         _v = new RaceView(new RaceConfig { Course = CourseLibrary.Get(args.Get("race", "stacks1")), Class = SpeedClass.Rated, Entrants = [.. who.Select((p, i) => new Entrant { PilotId = p, Player = i < players ? i : -1 })] }, true) { Manual = true };
         Settings.RenderScale = args.Num("scale", 1); AddChild(_v); float at = args.Num("at", 12); _v.FastForward(at - 1.5f); _v.Advance(1.5f); await Draw(6); Walk(_v, n => { if (n is GeometryInstance3D g) _all.Add(g); });

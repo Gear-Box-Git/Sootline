@@ -7,7 +7,7 @@ void vertex() {
 	vec3 c = MODEL_MATRIX[3].xyz; float s = length(MODEL_MATRIX[0].xyz); float d = distance(c, CAMERA_POSITION_WORLD); s = max(s, d * INSTANCE_CUSTOM.w);
 	vec4 v = VIEW_MATRIX * vec4(c, 1.0); v.xy += VERTEX.xy * s; v.xyz *= 1.0 - min(1.2 / d, 0.3); VERTEX = v.xyz;
 	cu = INSTANCE_CUSTOM; vec4 z = soot_view_zone[soot_view(CAMERA_POSITION_WORLD)];
-	fade = (1.0 - smog_amount(CAMERA_POSITION_WORLD, c, z) * 0.80) * smoothstep(1.5, 9.0, d);
+	fade = (1.0 - smog_amount(CAMERA_POSITION_WORLD, c, z) * 0.80) * smoothstep(1.5, 9.0, d) * grown(c, CAMERA_POSITION_WORLD);
 	if (cu.y > 0.0) fade *= smoothstep(0.35, 0.65, 0.5 + 0.5 * sin(soot_time * cu.y * 6.283 + cu.z * 6.283));
 }
 void fragment() {

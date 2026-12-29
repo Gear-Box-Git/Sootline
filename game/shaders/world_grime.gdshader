@@ -6,6 +6,7 @@ render_mode cull_back;
 uniform sampler2D grunge : filter_linear_mipmap_anisotropic, repeat_enable;
 varying vec3 wp; varying vec3 wn; varying flat vec4 cu; varying flat vec4 zn;
 void vertex() {
+	if (!IN_SHADOW_PASS) VERTEX *= grown(MODEL_MATRIX[3].xyz, CAMERA_POSITION_WORLD);
 	wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; wn = normalize(MODEL_NORMAL_MATRIX * NORMAL);
 	cu = INSTANCE_CUSTOM; zn = soot_view_zone[soot_view(CAMERA_POSITION_WORLD)];
 }

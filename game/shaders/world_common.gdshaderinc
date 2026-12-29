@@ -17,6 +17,10 @@ global uniform mat4 soot_craft_b;
 global uniform mat4 soot_hue_a;
 global uniform mat4 soot_hue_b;
 
+// Parts grow in from nothing over the last sixth of their reach, so nothing pops up. 0 = always there. Kit sets the reach.
+uniform float part_reach = 0.0;
+float grown(vec3 at, vec3 cam) { return part_reach > 0.0 ? 1.0 - smoothstep(part_reach * 0.83, part_reach, distance(at, cam)) : 1.0; }
+
 int soot_view(vec3 cam) {
 	int b = 0; float bd = 1e20;
 	for (int i = 0; i < 4; i++) { vec3 d = soot_view_pos[i].xyz - cam; float q = dot(d, d); if (q < bd) { bd = q; b = i; } }
