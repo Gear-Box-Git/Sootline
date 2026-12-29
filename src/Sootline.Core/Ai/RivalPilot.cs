@@ -134,6 +134,8 @@ public sealed partial class RivalPilot : IPilot
         _wander = MathX.Damp(_wander, _wanderTo, 1.4f, dt);
         _slipTime -= dt; if (_slipTime <= 0) _slip = MathX.Damp(_slip, 0, 2f, dt);
 
+        if (Profile.Showman > .8f) Wave();
+
         // Each corner is one chance to get it wrong.
         var line = _book.Lines[_me.RouteId]; ref readonly var p = ref line.Near(_me.S + _me.Speed * .45f);
         if (p.Corner == _corner) return;
@@ -151,6 +153,14 @@ public sealed partial class RivalPilot : IPilot
                 default: _brakeSlip = _rng.Range(.3f, .8f); break;                                            // stabs the brake
             }
         }
+    }
+
+    float _wave; int _wavePlace = 99, _waveBacks;
+    /// <summary>The showman swings his tail at the crowd after a pass or a rocket thrown back, where the road is straight enough to afford it.</summary>
+    void Wave()
+    {
+        int backs = _board.Backs[_i]; bool cause = _me.Place < _wavePlace && _now > 8 || backs != _waveBacks; _waveBacks = backs; _wavePlace = _me.Place;
+        if (cause && _wave <= 0 && _me.State == CraftState.Racing && _me.HitSlow <= 0 && _book.Lines[_me.RouteId].Near(_me.S).Bend < .003f) _wave = 1.5f;
     }
 
     void SwitchRoute()
@@ -177,14 +187,14 @@ public sealed partial class RivalPilot : IPilot
         const float Lead = .17f; float s2 = me.S + v * Lead;
         line.Path(s2, out float y, out float dy, out float k);
         int i2 = line.Index(s2, out _); ref var p2 = ref line.Points[i2]; float kc = line.Route.Samples[i2].Curvature;
-        float want = y * _blend + _off + _wander + _slip;
+        if (_wave > 0) { _wave -= dt; } float show = _wave > 0 ? MathF.Sin(_wave * MathX.Tau / .75f) * 2.4f : 0, want = y * _blend + _off + _wander + _slip + show;
         float slope = dy * _blend + _offV / v;
         if (_forkOpen == 0)
         {
             // No wind-up: the lane never asks for more than the road has.
             float roomL = p2.Lo - .4f - y * _blend, roomR = p2.Hi + .4f - y * _blend;
             if (_off > roomR) { _off = roomR; _offV = MathF.Min(_offV, 0); } else if (_off < roomL) { _off = roomL; _offV = MathF.Max(_offV, 0); }
-            want = y * _blend + _off + _wander + _slip; slope = dy * _blend + _offV / v;
+            want = y * _blend + _off + _wander + _slip + show; slope = dy * _blend + _offV / v;
             // At the edge of the safe corridor, follow the edge.
             ref var p3 = ref line.Points[line.Next(i2)]; float step = line.Route.SampleStep;
             if (want > p2.Hi) { want = p2.Hi; slope = MathF.Min(slope, (p3.Hi - p2.Hi) / step); } else if (want < p2.Lo) { want = p2.Lo; slope = MathF.Max(slope, (p3.Lo - p2.Lo) / step); }

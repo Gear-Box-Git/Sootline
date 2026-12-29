@@ -25,6 +25,8 @@ public sealed class HuntBoard
     readonly float _breather;
     /// <summary>Running totals per craft, so pilots notice hits without keeping event lists.</summary>
     public int[] HitCount { get; } public int[] LastHitBy { get; }
+    /// <summary>Rockets each craft has thrown back.</summary>
+    public int[] Backs { get; }
     /// <summary>Hits landed by [attacker * n + victim].</summary>
     public int[] Landed { get; }
 
@@ -32,7 +34,7 @@ public sealed class HuntBoard
     {
         _sim = sim; _n = sim.Craft.Length; _seen = new Sighting[_n * Memory];
         _quarry = new int[_n]; Array.Fill(_quarry, -1); _until = new float[_n]; _calm = new float[_n];
-        HitCount = new int[_n]; LastHitBy = new int[_n]; Landed = new int[_n * _n];
+        HitCount = new int[_n]; LastHitBy = new int[_n]; Landed = new int[_n * _n]; Backs = new int[_n];
         _breather = difficulty switch { Difficulty.Easy => 9f, Difficulty.Normal => 5f, _ => 4f };
     }
 
@@ -43,6 +45,7 @@ public sealed class HuntBoard
         _at = _sim.Time; float now = _at;
         foreach (var e in _sim.Events)
         {
+            if (e.Kind == Ev.RocketReflected) Backs[e.A]++;
             int victim = e.Kind switch
             {
                 Ev.RocketHit or Ev.SlamHit or Ev.WaterWallHit or Ev.ChargeBurst or Ev.Wrecked => e.B,

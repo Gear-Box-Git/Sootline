@@ -7,18 +7,18 @@ public static class Personality
 {
     static readonly string[] Ids = [.. RaceRun.Pilots.Where(p => p != "seven")];
     /// <summary>What can be seen, per three minutes of racing unless it says otherwise.</summary>
-    static readonly string[] Seen = ["rockets fired", "rocket carried s", "rocket shot from m", "slams that hit", "slams", "shield raised", "shield seconds", "raised before impact s", "thrown back", "covered others", "wall hits", "turn-offs taken", "turbo bursts", "turbo burst s", "in someone's way s", "beside someone s", "charge kept s", "charge passed", "charge grounded", "air s", "hits on whoever hit them", "eased off with someone behind s"];
+    static readonly string[] Seen = ["rockets fired", "rocket carried s", "rocket shot from m", "slams that hit", "slams", "shield raised", "shield seconds", "raised before impact s", "thrown back", "covered others", "wall hits", "turn-offs taken", "turbo bursts", "turbo burst s", "in someone's way s", "beside someone s", "charge kept s", "charge passed", "charge grounded", "air s", "hits on whoever hit them", "eased off with someone behind s", "swings of the tail"];
 
     public static void Run(string[] courses, SpeedClass cls, int races, ulong seed, RunOptions o, int threads)
     {
         var rows = new List<(string course, int n, string who, double[] v)>(); int metrics = Seen.Length;
         Parallel.For(0, courses.Length * races, new ParallelOptions { MaxDegreeOfParallelism = threads }, job =>
         {
-            var id = courses[job / races]; double[][]? sum = null, many = null; float[] loaded = [], shield = [], turbo = [], charged = []; int[] lastBy = []; double clock = 0; string[] who = [];
+            var id = courses[job / races]; double[][]? sum = null, many = null; float[] loaded = [], shield = [], turbo = [], charged = [], swung = []; int[] lastBy = [], swing = []; double clock = 0; string[] who = [];
             RaceRun.Run(id, cls, seed + (ulong)job, o, sim =>
             {
                 int n = sim.Craft.Length;
-                if (sum == null) { who = [.. sim.Craft.Select(c => c.PilotId)]; sum = [.. who.Select(_ => new double[metrics])]; many = [.. who.Select(_ => new double[metrics])]; loaded = new float[n]; shield = new float[n]; turbo = new float[n]; charged = new float[n]; lastBy = new int[n]; Array.Fill(lastBy, -1); }
+                if (sum == null) { who = [.. sim.Craft.Select(c => c.PilotId)]; sum = [.. who.Select(_ => new double[metrics])]; many = [.. who.Select(_ => new double[metrics])]; loaded = new float[n]; shield = new float[n]; turbo = new float[n]; charged = new float[n]; swung = new float[n]; swing = new int[n]; lastBy = new int[n]; Array.Fill(lastBy, -1); }
                 void Add(int c, int k, double v) { sum![c][k] += v; many![c][k]++; }
                 foreach (var e in sim.Events)
                     switch (e.Kind)
@@ -45,6 +45,7 @@ public static class Personality
                     if (c.Charged) charged[i] += Tuning.Dt; else if (charged[i] > 0) { Add(i, 16, charged[i]); charged[i] = 0; }
                     if (c.Airborne) s[19] += Tuning.Dt;
                     int road = (int)shield[i]; if (road != c.RouteId) { if (c.RouteId != 0) Add(i, 11, 1); shield[i] = c.RouteId; }
+                    float vl = Vector3.Dot(c.Vel, sim.Course.Routes[c.RouteId].At(c.S).Right); if (MathF.Abs(vl) > 4 && MathF.Sign(vl) != swing[i]) { if (sim.Clock - swung[i] < .6f) Add(i, 22, 1); swing[i] = MathF.Sign(vl); swung[i] = sim.Clock; }
                     bool way = false, beside = false, chased = false;
                     foreach (var q in sim.Craft)
                     {

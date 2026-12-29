@@ -28,7 +28,7 @@ public sealed partial class RivalPilot
         if (l.MinSpeed > reach) return -99;
         float gain = _book.MainTime[id] - l.Time;
         float danger = .35f + l.Gaps.Length * .5f + MathF.Max(0, l.MinSpeed - _top * .93f) * .06f + MathF.Max(0, 9 - r.Samples[r.Samples.Length / 2].Half) * .1f;
-        gain += (Profile.Daring - .5f) * 2.6f * danger - danger * (1 - _drive) * .7f;
+        gain += (Profile.Daring > .9f ? .6f : 0) + (Profile.Daring - .5f) * 2.6f * danger - danger * (1 - _drive) * .7f;
         // A clear road is worth something when the main one is full.
         for (int j = 0; j < _n; j++) if (j != _i && _ds[j] is > 5 and < 90 && !_out[j]) gain += .08f;
         return gain + _routeTaste[id] + _rng.Gauss() * (.12f + (1 - _drive) * .4f);

@@ -78,10 +78,12 @@ public sealed partial class RivalPilot
         // Nobody respects a shot that cannot be answered, except the reckless. Judge the seconds it leaves, not the metres: a shooter on turbo closes much faster.
         float gain = MathF.Max(me.ForwardSpeed, _sim.TopSpeed * .5f) - _spd[q], full = (kind == PadKind.Hound ? Tuning.HoundSpeed : Tuning.SlugSpeed) * me.Stats.Rockets;
         float answer = Sootline.Core.Flight.Time(d - 7, MathF.Max(4, gain + Tuning.RocketDrop), MathF.Max(40, gain + full), kind == PadKind.Hound ? Tuning.HoundBurn : Tuning.SlugBurn);
-        if (_shaken[q] || _down[q] || d < 12 || answer < MathX.Lerp(.95f, .72f, Profile.Slam) || AboutToJump(q)) return false;
+        if (_shaken[q] || _down[q] || d < 12 || answer < MathX.Lerp(.95f, .72f, Profile.Slam) + MathF.Max(0, Profile.Range - .5f) * .5f || AboutToJump(q)) return false;
         float left = (float)(_sim.RaceLength - me.Progress) / MathF.Max(30, me.Speed); bool last = left < 14;
         // A feud is worth waiting for: hold the shot while its target is still in reach ahead.
-        float patience = MathX.Lerp(1, 26, Profile.Vengeance);
+        float patience = Profile.Vengeance > .9f ? 90 : MathX.Lerp(1, 26, Profile.Vengeance), far = 1 + MathF.Max(0, Profile.Range - .5f) * .8f;
+        // The proud do not waste a rocket on someone who has done them nothing, unless it is the leader or the rack is filling up.
+        if (Profile.Vengeance > .9f && Feud(q) < 1 && !last && me.ShotCount < 2 && _sim.Craft[q].Place != 1) return false;
         if (Feud(q) < 1 && !last && _now - _loadedAt < patience)
             for (int j = 0; j < _n; j++)
                 if (j != _i && j != q && !_out[j] && Feud(j) >= 1 && _ds[j] is > 0 and < 500) return false;
@@ -89,12 +91,12 @@ public sealed partial class RivalPilot
         if (kind == PadKind.Hound)
         {
             // Hounds are the good ones: use them where they will arrive and matter.
-            float reach = MathX.Lerp(90, 170, _skill.Aim); bool worth = Feud(q) >= 1 || me.ShotCount >= 2 || _now - _loadedAt > 5 + 6 * _skill.Aim || last;
+            float reach = MathX.Lerp(90, 170, _skill.Aim) * far; bool worth = Feud(q) >= 1 || me.ShotCount >= 2 || _now - _loadedAt > 5 + 6 * _skill.Aim || last;
             if (d > reach || !worth || FriendInLine(d)) return false;
         }
         else
         {
-            if (d > MathX.Lerp(85, 150, _skill.Aim)) return false;
+            if (d > MathX.Lerp(85, 150, _skill.Aim) * far) return false;
             if (_now - _aimAt > .35f) { _aimAt = _now; _aimErr = _rng.Gauss() * MathX.Lerp(6.5f, .5f, _skill.Aim) * MathF.Max(.35f, d / 80); }
             // Lead: where will it be when the slug gets there, bend included?
             ref readonly var o = ref _board.See(q, _lag); float late = _lag * Tuning.Dt, from = MathF.Max(me.ForwardSpeed, _sim.TopSpeed * .5f) - o.Speed;

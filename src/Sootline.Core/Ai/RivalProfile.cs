@@ -49,6 +49,8 @@ public sealed record RivalProfile
     public float Impulse { get; init; } = .2f;
     /// <summary>Appetite for pick-ups off the line.</summary>
     public float Greed { get; init; } = .5f;
+    /// <summary>Where this pilot likes to shoot from. .5 takes what comes, 1 waits for the long clean shot.</summary>
+    public float Range { get; init; } = .5f;
     /// <summary>How far this pilot trusts the air brakes. 0 lifts instead.</summary>
     public float AirBrake { get; init; } = 1;
     /// <summary>Holds a storm charge late for the boost and the pass.</summary>
@@ -56,14 +58,14 @@ public sealed record RivalProfile
 
     static readonly Dictionary<string, RivalProfile> All = new RivalProfile[]
     {
-        // Proud, precise, saves everything for whoever wronged them.
-        new() { Id = "vex", Edge = new(.06f, .2f, .05f, 0, .05f, .1f), Aggression = .4f, Vengeance = 1, Slam = .3f, Defend = .55f, Loyalty = .2f, Daring = .45f, Showman = .3f, Caution = .35f, Panic = .15f, Sloppy = .2f, Impulse = .05f, Greed = .6f, ChargeNerve = .65f },
+        // Proud and precise. Shoots from far off, saves everything for whoever wronged them, and lets nobody by.
+        new() { Id = "vex", Edge = new(.06f, .2f, .05f, 0, .05f, .1f), Aggression = .4f, Vengeance = 1, Slam = .3f, Defend = 1, Range = 1, Loyalty = .2f, Daring = .45f, Showman = .3f, Caution = .35f, Panic = .15f, Sloppy = .2f, Impulse = .05f, Greed = .6f, ChargeNerve = .65f },
         // Calm: rarely errs, rarely attacks, always has shield left for a friend.
         new() { Id = "doc", Edge = new(.05f, -.1f, .28f, .02f, .05f, .3f), Aggression = .2f, Vengeance = .15f, Slam = .1f, Defend = .1f, Loyalty = .9f, Daring = .2f, Showman = .1f, Caution = .95f, Panic = 0, Sloppy = .05f, Impulse = 0, Greed = .35f, ChargeNerve = .4f },
         // Quick when left alone. Falls apart with someone behind.
         new() { Id = "hob", Edge = new(.14f, -.05f, -.05f, 0, -.35f, -.3f), Aggression = .35f, Vengeance = .2f, Slam = .15f, Defend = .15f, Loyalty = 1, Daring = .15f, Showman = 0, Caution = .8f, Panic = 1, Sloppy = .45f, Impulse = .45f, Greed = .5f, ChargeNerve = 0 },
-        // Takes the jump because the crowd is watching.
-        new() { Id = "silas", Edge = new(.06f, 0, .12f, .03f, 0, .15f), Aggression = .5f, Vengeance = .25f, Slam = .25f, Defend = .3f, Loyalty = .3f, Daring = 1, Showman = 1, Caution = .1f, Panic = .2f, Sloppy = .4f, Impulse = .35f, Greed = .45f, ChargeNerve = .85f },
+        // Takes the jump because the crowd is watching, and waves at it after every pass.
+        new() { Id = "silas", Edge = new(.06f, 0, .12f, .03f, 0, .15f), Aggression = .5f, Vengeance = .25f, Slam = .25f, Defend = .3f, Loyalty = .3f, Daring = 1, Showman = 1, Caution = .1f, Panic = .2f, Sloppy = .4f, Impulse = .35f, Greed = .45f, ChargeNerve = .95f },
         // Fast, rude and often in a wall.
         new() { Id = "latch", Edge = new(.07f, -.1f, -.2f, 0, -.1f, .1f), Aggression = 1, Vengeance = .4f, Slam = 1, Defend = .5f, Loyalty = .15f, Daring = .75f, Showman = .15f, Caution = .05f, Panic = .35f, Sloppy = .9f, Impulse = .9f, Greed = .8f, ChargeNerve = .7f },
         // Ordinary elsewhere. In the storm, a master.
