@@ -97,3 +97,11 @@
 | 2026-12-29 | After a party duel one race passes without one. Then the largest debt of two or more duels, as before | A duel after nearly every race wore thin. Letting debts of three skip the rest gave 69 to 98%, because most debts reach three. |
 | 2026-12-29 | On the grid and beside the goal card the radio card keeps left. The finish card stands at the top right, or at the top of a split pane without the best lap | Both hid what the player should look at. |
 | 2026-12-29 | With subtitles off the radio card shrinks to face and name | It was a large empty box. |
+| 2026-12-29 | Rockets drop 9 m/s behind the shooter and burn slower. Rivals judge the seconds a shot leaves, not the metres | Four in ten still arrived in under .8 s, because a shooter on turbo closes fast. Now about one in eight does. |
+| 2026-12-29 | One or two bends per road course are tight enough to need a lift at Unsafe and Unlicensed | Never lifting was faster nearly everywhere, so half of the handling had no use. Rated stays friendly. |
+| 2026-12-29 | Pilots go round a wreck on the side they are on when there is no room to cross | They pressed into it until the rescue. |
+| 2026-12-29 | Vex holds her rockets for a feud or the leader and shoots from far off. Silas swings his tail after a pass. Nan throws up more than twice the water she did | In a blind test Vex and Silas were the hardest to tell from the others. |
+| 2026-12-29 | Rivals slam a little over half as often | An average player took nearly four hits a race. Three is lively, four is a pile-on. |
+| 2026-12-29 | Good parts of acts 2 to 4 cost more, and the Collier twin-ring waits until act 4 | A clean driver had bought everything useful by event 12 and ended with 1,752 scrap. Purses did not change, so nobody has to grind. |
+| 2026-12-29 | A rival's skill in a duel is set by act and falls, `MetaRules.DuelSkill` | Their craft gains a part each act and the classes get faster. With the race skill an average player won 83% of early duels and 42% of late ones. |
+| 2026-12-29 | Rival skill from event 8 on is .03 to .16 lower | Rivals drive better lines now, so the same number had become harder. |

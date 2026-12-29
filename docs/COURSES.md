@@ -4,24 +4,35 @@ Ten finished courses. Maps and numbers come from `tools/CourseMap`. Times are th
 
 | Course | Place | Character | Length | Times |
 |---|---|---|---|---|
-| [Flare Row](#flare-row) `stacks1` | Stacks | fast | 4,819 m | 58.0 / 51.0 / 45.7 / 41.5 |
+| [Flare Row](#flare-row) `stacks1` | Stacks | fast | 4,840 m | 58.3 / 51.8 / 47.1 / 43.4 |
 | [Hopper Lane](#hopper-lane) `stacks2` | Stacks | tight | 4,709 m | 57.3 / 52.0 / 49.2 / 47.5 |
-| [High Main](#high-main) `stacks3` | Stacks | vertical | 4,775 m | 57.6 / 50.8 / 45.5 / 41.8 |
-| [Long Acre](#long-acre) `works1` | Works | sweeping | 5,084 m | 61.4 / 53.7 / 48.2 / 43.5 |
-| [The Coil](#the-coil) `works2` | Works | claustrophobic | 4,835 m | 58.6 / 51.6 / 46.0 / 41.9 |
-| [Spillway](#spillway) `works3` | Works | big drop | 4,865 m | 58.5 / 51.4 / 46.2 / 42.2 |
+| [High Main](#high-main) `stacks3` | Stacks | vertical | 4,789 m | 58.1 / 51.5 / 46.8 / 43.3 |
+| [Long Acre](#long-acre) `works1` | Works | sweeping | 5,127 m | 61.7 / 54.5 / 49.3 / 44.8 |
+| [The Coil](#the-coil) `works2` | Works | claustrophobic | 4,898 m | 59.2 / 52.5 / 47.7 / 43.9 |
+| [Spillway](#spillway) `works3` | Works | big drop | 4,876 m | 58.8 / 52.1 / 47.3 / 43.7 |
 | [Slick Field](#slick-field) `sump1` | Sump | open | 4,823 m | 59.0 / 52.2 / 47.0 / 43.1 |
 | [Dead Fleet](#dead-fleet) `sump2` | Sump | slalom | 4,676 m | 59.2 / 53.2 / 48.4 / 46.1 |
 | [Burnoff](#burnoff) `sump3` | Sump | rough | 4,492 m | 55.1 / 49.8 / 45.8 / 41.7 |
 | [The Long Haul](#the-long-haul) `haul` | Haul | the last race | 37,699 m | 456 / 401 / 359 / 323 |
 
+**Signature bends.** Each road course has one or two bends that ask for the air brake at Rated and for a lift as well from Unsafe up. Lifting everywhere else costs time. Keep these when you change a course.
+
+| Course | Bends: S, radius |
+|---|---|
+| Flare Row | 932, 88 m, the first right. 3,232, 78 m, onto the flare straight |
+| Hopper Lane | two corners of about 70 m either side of Cough Alley, unchanged |
+| High Main | 1,312, 80 m and 1,844, 78 m, both on the climb |
+| Long Acre | 3,490, 86 m, the far tip |
+| The Coil | 1,280, 90 m, on the way up. 2,473, 70 m, at the top |
+| Spillway | 3,240, 100 m, onto the back leg. 4,416, 66 m, the last corner |
+
 ## Flare Row
-Four long esses over a ridge, then a 1.5 km straight along the flare stacks. Turbo decides it, but a hump sits 430 m past the line and throws anyone still boosting. **Pipe Rack** leaves right at 1,575 and crosses over the main road on the pipe bridges. It is shorter, but it misses the turbo and hound in the dips. **Flare Walk** (Overdue) hops the second dip past a turbo pad. **Meter Cut** (Unsafe) slices the last corner and drops you onto the straight.
+Four long esses over a ridge, then a 1.5 km straight along the flare stacks. Turbo decides it, but a hump sits 430 m past the line and throws anyone still boosting. **Pipe Rack** leaves right at 1,598 and crosses over the main road on the pipe bridges. It is shorter, but it misses the turbo and hound in the dips. **Flare Walk** (Overdue) hops the second dip past a turbo pad. **Meter Cut** (Unsafe) slices the last corner and drops you onto the straight.
 
 ![Map of Flare Row](courses/stacks1.svg)
 
 ## Hopper Lane
-Left-handed, blind and stepped up and down 30 m between silos. Two air-brake corners of about 70 m radius sit either side of Cough Alley. **Silo Gallery** climbs over the last left and carries a turbo pad. **Weighbridge** (Overdue) and **Hopper Drop** (Unsafe) are 7 to 8 m half-width: quick if clean, slower if you touch.
+Left-handed, blind and stepped up and down 30 m between silos. Two air-brake corners of about 70 m radius sit either side of Cough Alley. **Silo Gallery** climbs 22 m over the last left and carries a turbo pad. **Weighbridge** (Overdue) and **Hopper Drop** (Unsafe) are 7 to 8 m half-width: quick if clean, slower if you touch.
 
 ![Map of Hopper Lane](courses/stacks2.svg)
 
@@ -82,7 +93,7 @@ A dog-bone in heavy swell (1.35). The two lanes run 190 m apart through the pinc
 - `trussbridge` "The Missing Span" on High Main carries the road and has the gap in it.
 
 ## Notes for renderers
-- `SurfaceKind.Gap` has no road: High Main 2,392 to 2,436, Penstock, and the end of both Burnoff decks.
+- `SurfaceKind.Gap` has no road: High Main 2,405 to 2,449, Penstock, and the end of both Burnoff decks.
 - Burnoff's decks are stretches of kind Road on branches of a water course. They need a hull and a ramp under them.
 - A branch lies in the main road's surface up to `Route.JoinIn` and again from `Route.JoinOut`. Skip its mesh where it overlaps the main road, and open the main barrier between `MainStart` and `MainIn`, and between `MainOut` and `MainEnd`.
 - Gates at the same S are alternatives. Passing any one counts.
