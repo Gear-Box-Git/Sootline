@@ -133,7 +133,7 @@ public static class RoadBuilder
             var f = r.At(i * step); bool works = ZoneOf(f.Zone) != Place.Stacks; float sg = i % 2 == 0 ? 1 : -1; var no = new LampSlot(default, 0);
             var foot = f.Pos + f.Right * (sg * (f.Half + 1.5f)); var up = (f.Up.G() + Vector3.Up * .5f).Normalized(); var bs = Tilted(f);
             if (f.Kind != SurfaceKind.Road || (works && i % 3 != 0) || Corridor.Inside(c.Course, SpeedClass.Unlicensed, r.Id, foot, -1.4f, out _) || !c.Roads.Clear(new System.Numerics.Vector2(foot.X, foot.Z), System.Numerics.Vector2.UnitX, .2f, .2f, foot.Y + 5.2f, foot.Y + 11, .4f)) { c.Lamps[r.Id].Add(no); continue; }
-            var p = foot.G(); float hgt = 9.6f; var arm = -bs.X * sg; var head = p + up * hgt + arm * 4.4f; var lit = works ? Cold : Warm;
+            var p = foot.G(); float hgt = 9.6f; var arm = -bs.X * sg; var head = p + up * hgt + arm * 4.4f; var lit = Mood.Tint(works ? Cold : Warm, Mood.Of(c.Course, i * step / r.Length).Lamp);
             c.Kit.Beam(p - up * 2, p + up * hgt, .26f, Steel, .5f, Reach.Mid, true); c.Kit.Beam(p + up * hgt, head + up * .15f, .16f, Steel, .5f, Reach.Mid, true); c.Kit.Beam(p + up * (hgt - 1.6f), p + up * hgt + arm * 1.6f, .10f, Steel);
             c.Kit.Block(head + up * .14f, bs, new(2.7f, .22f, 1.0f), Steel, .5f, Reach.Mid, true); c.Kit.Lamp(head - up * .02f, bs, new(2.5f, .12f, .84f), lit, works ? 2.6f : 5f);
             c.Kit.Glow(head - up * .3f, works ? 5 : 8.5f, new(lit.R, lit.G * .9f, lit.B * .8f), works ? .26f : .40f, minShare: .0045f, reach: Reach.Far);

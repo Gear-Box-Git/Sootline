@@ -18,7 +18,7 @@ public static class WorksField
         var r = c.Rng;
         foreach (var route in c.Course.Routes) foreach (float sg in new[] { -1f, 1f }) Line(c, route, sg);
         foreach (var route in c.Course.Routes) Over(c, route);
-        Mounds(c);
+        WorksYards.Build(c); Mounds(c);
         for (float s = 60; s < c.Course.Main.Length; s += r.Range(70, 150))
         {
             var f = c.Course.Main.At(s); if (ZoneOf(f.Zone) != Place.Works || f.Kind == SurfaceKind.Water) continue; float sg = r.Chance(.5f) ? 1 : -1; int k = r.Int(9); bool big = k >= 6; float size = big ? r.Range(80, 125) : r.Range(18, 30), lat = sg * (big ? r.Range(190, 420) : f.Half + r.Range(16, 60)), foot = big ? size * .42f : size * .55f;

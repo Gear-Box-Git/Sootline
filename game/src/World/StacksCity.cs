@@ -17,6 +17,9 @@ public static class StacksCity
         foreach (var r in c.Course.Routes) foreach (float sg in new[] { -1f, 1f }) Street(c, r, sg);
         Fill(c);
     }
+    /// <summary>How far along the course a place stands. Only the last race asks, because only there the hour changes on the way.</summary>
+    static float Share(WorldContext c, Vector3 p) { if (!Mood.Changes(c.Course)) return 0; var n = c.Roads.Nearest(p.X, p.Z, out _); var r = c.Course.Routes[n.Route]; return r.ToMain(n.Index * r.SampleStep) / c.Course.Main.Length; }
+    static int Cell(WorldContext c, Vector3 at) { var l = Mood.Of(c.Course, Share(c, at)).Cells; return l[c.Rng.Int(l.Length)]; }
     static float Wave(float s, float seed) => .5f + .5f * MathF.Sin(s * .0071f + seed) * MathF.Cos(s * .0029f + seed * 2.3f);
 
     static void Street(WorldContext c, Route r, float sg)
@@ -44,9 +47,10 @@ public static class StacksCity
         // Tall things a little way back, seen over the roofs.
         for (float s = rnd.Range(10, 80); s < r.Length; s += rnd.Range(58, 110))
         {
-            var f = r.At(s); if (ZoneOf(f.Zone) != Place.Stacks || f.Kind == SurfaceKind.Water) continue; var p = f.Pos + f.Right * (sg * (f.Half + rnd.Range(24, 74))); float g = c.Land.Height(p.X, p.Z); int k = rnd.Int(10); float foot = k < 7 ? 4 : 13;
+            var f = r.At(s); if (ZoneOf(f.Zone) != Place.Stacks || f.Kind == SurfaceKind.Water) continue; var p = f.Pos + f.Right * (sg * (f.Half + rnd.Range(24, 74))); float g = c.Land.Height(p.X, p.Z); int k = rnd.Int(10); var marks = Mood.Of(c.Course, r.ToMain(s) / c.Course.Main.Length).Marks; string? own = marks.Length > 0 && rnd.Chance(.62f) ? marks[rnd.Int(marks.Length)] : null; float foot = own is "silo" or "watertower" ? 12 : own != null ? 4 : k < 7 ? 4 : 13;
             if (!c.Roads.Clear(p, foot, g, 1e5f) || !c.Roads.Claim(new(p.X, p.Z), V2.UnitX, foot, foot)) continue; var o = new Vector3(p.X, g, p.Z); var b = Upright(f);
-            if (k < 6) Landmarks.Chimney(c, o, f.Pos.Y - g + rnd.Range(44, 92), rnd.Range(1.6f, 3.0f), k < 5); else if (k == 6) Landmarks.Make(c, "crane", o, b, f.Pos.Y - g + rnd.Range(48, 70), f.Pos.Y);
+            if (own != null) { if (own == "tower") Tower(c, o, b, new(rnd.Range(9, 13), f.Pos.Y - g + rnd.Range(62, 105), rnd.Range(9, 13)), f.Pos.Y - g, false); else Landmarks.Make(c, own, o, b, own switch { "silo" => rnd.Range(34, 46), "watertower" => 26, _ => f.Pos.Y - g + rnd.Range(46, 84) }, f.Pos.Y); }
+            else if (k < 6) Landmarks.Chimney(c, o, f.Pos.Y - g + rnd.Range(44, 92), rnd.Range(1.6f, 3.0f), k < 5); else if (k == 6) Landmarks.Make(c, "crane", o, b, f.Pos.Y - g + rnd.Range(48, 70), f.Pos.Y);
             else Landmarks.Make(c, k == 7 ? "tank" : k == 8 ? "sphere" : "watertower", o, b, 24, f.Pos.Y);
         }
     }
@@ -54,7 +58,7 @@ public static class StacksCity
     /// <summary>One block with the clutter that breaks its outline. b.Z faces the street.</summary>
     static void Tower(WorldContext c, Vector3 foot, Basis b, Vector3 size, float deck, bool front)
     {
-        var q = c.Kit; var r = c.Rng; var up = Vector3.Up; var col = Paint[r.Int(Paint.Length)]; float v = r.Range(.8f, 1.2f); col = new(col.R * v, col.G * v, col.B * v); float style = r.Next() < .56f ? 0 : r.Next() < .72f ? 1 : 2, h = size.Y;
+        var q = c.Kit; var r = c.Rng; var up = Vector3.Up; var col = Paint[r.Int(Paint.Length)]; float v = r.Range(.8f, 1.2f); var wall = Mood.Of(c.Course, Share(c, foot)).Wall; col = new(col.R * v * wall.X, col.G * v * wall.Y, col.B * v * wall.Z); float style = r.Next() < .56f ? 0 : r.Next() < .72f ? 1 : 2, h = size.Y;
         q.Tower(foot, b, size, col, r.Next(), r.Range(.14f, .34f), style, deck);
         // A block tucked under a deck gets nothing on its roof.
         if (!c.Roads.Clear(new(foot.X, foot.Z), new(b.X.X, b.X.Z), size.X / 2, size.Z / 2, foot.Y, foot.Y + h + 18)) return;
@@ -77,7 +81,7 @@ public static class StacksCity
         if (r.Chance(.30f))
         {
             // Sign flat on the wall, or a blade sign sticking out over the kerb.
-            int cell = r.Int(3) == 0 ? 24 + r.Int(4) : r.Int(12); float y = MathF.Min(h - 3, deck + r.Range(6, 15));
+            int cell = Cell(c, foot); float y = MathF.Min(h - 3, deck + r.Range(6, 15));
             if (r.Chance(.5f)) { float w = MathF.Min(size.X * .7f, r.Range(6, 11)); q.SignBoard(face + up * y + b.Z * 1.45f, b, new(w, w / 2), cell, .55f); q.Block(face + up * y + b.Z * .9f, b, new(w + .3f, w / 2 + .3f, .9f), Steel, .6f); }
             else if (y > deck + 4) { var a = face + up * y + b.Z * 2.4f + b.X * r.Range(-hx, hx) * .7f; var bb = new Basis(-b.Z, up, b.X); q.Block(a, bb, new(3.9f, 2.1f, .28f), Steel, .6f); q.SignBoard(a + bb.Z * .16f, bb, new(3.7f, 1.9f), cell, .6f); q.SignBoard(a - bb.Z * .16f, new(-bb.X, up, -bb.Z), new(3.7f, 1.9f), cell, .6f); }
         }
@@ -154,7 +158,7 @@ public static class StacksCity
         // The girder runs on into the buildings either side. Its solid deck throws a shadow across the road.
         Furniture.Truss(c, a - d * 7, b + d * 7, tall, 3.0f, col, Reach.Far); c.Kit.Block((a + b) / 2 - Vector3.Up * .3f, bs, new(a.DistanceTo(b) + 14, .5f, 3.4f), col, .7f, Reach.Far, true);
         Feet(c, a, .55f, Steel, bs); Feet(c, b, .55f, Steel, bs); if (c.Rng.Chance(.6f)) for (int i = 0; i < 2; i++) c.Kit.Pipe(a - d * 7 + Vector3.Up * (.4f + i * .9f), b + d * 7 + Vector3.Up * (.4f + i * .9f), .35f, Pipe, .5f, Reach.Mid);
-        if (c.Rng.Chance(.55f)) { var m = (a + b) / 2 + d * c.Rng.Range(-5, 5) + Vector3.Up * tall * .5f; bool fwd = bs.Z.Dot(f.Fwd.G()) < 0; var sb = fwd ? bs : new Basis(-bs.X, bs.Y, -bs.Z); c.Kit.SignBoard(m + sb.Z * 1.8f, sb, new(tall * 2.4f, tall * 1.2f), c.Rng.Int(12), .6f, false, Reach.Mid); c.Kit.Block(m + sb.Z * 1.65f, sb, new(tall * 2.5f, tall * 1.28f, .2f), Steel, .6f); }
+        if (c.Rng.Chance(.55f)) { var m = (a + b) / 2 + d * c.Rng.Range(-5, 5) + Vector3.Up * tall * .5f; bool fwd = bs.Z.Dot(f.Fwd.G()) < 0; var sb = fwd ? bs : new Basis(-bs.X, bs.Y, -bs.Z); c.Kit.SignBoard(m + sb.Z * 1.8f, sb, new(tall * 2.4f, tall * 1.2f), Cell(c, m), .6f, false, Reach.Mid); c.Kit.Block(m + sb.Z * 1.65f, sb, new(tall * 2.5f, tall * 1.28f, .2f), Steel, .6f); }
         for (int i = -1; i <= 1; i += 2) c.Kit.Glow((a + b) / 2 + d * (i * f.Half * .8f) - Vector3.Up * .9f + bs.Z * 1.8f, 3.5f, new(1, .3f, .1f), .9f, 0, 0, .004f);
     }
     public static void PipeBridge(WorldContext c, in TrackFrame f, float h)
@@ -167,7 +171,7 @@ public static class StacksCity
     public static void Arch(WorldContext c, in TrackFrame f, float h, float tilt)
     {
         if (!Ends(c, f, h, tilt, out var a, out var b)) return; var d = (b - a).Normalized(); var bs = Upright(f); Furniture.Truss(c, a, b, 1.8f, 1.6f, Rust, Reach.Mid); var x = d.Cross(Vector3.Up); var fb = new Basis(d, Vector3.Up, x); Feet(c, a, .5f, Rust, fb); Feet(c, b, .5f, Rust, fb);
-        var m = (a + b) / 2 + Vector3.Up * .6f; int cell = c.Rng.Chance(.4f) ? 0 : c.Rng.Int(12); var roll = bs * new Basis(Vector3.Back, c.Rng.Range(-.05f, .05f)); c.Kit.Block(m + bs.Z * 1.1f, roll, new(11.6f, 5.6f, .25f), Steel, .7f, Reach.Mid, true); c.Kit.SignBoard(m + bs.Z * 1.26f, roll, new(11, 5.2f), cell, .7f);
+        var m = (a + b) / 2 + Vector3.Up * .6f; int cell = Cell(c, m); var roll = bs * new Basis(Vector3.Back, c.Rng.Range(-.05f, .05f)); c.Kit.Block(m + bs.Z * 1.1f, roll, new(11.6f, 5.6f, .25f), Steel, .7f, Reach.Mid, true); c.Kit.SignBoard(m + bs.Z * 1.26f, roll, new(11, 5.2f), cell, .7f);
         for (int i = -1; i <= 1; i += 2) c.Kit.Lamp(m + bs.Z * 2.2f + bs.X * i * 3.4f + Vector3.Up * 3.3f, bs, new(1.6f, .25f, .5f), new(1, .75f, .4f), 4);
     }
 

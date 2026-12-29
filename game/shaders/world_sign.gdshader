@@ -10,6 +10,6 @@ void fragment() {
 	float c = floor(cu.x + 0.5);
 	vec3 t = texture(atlas, (vec2(mod(c, 4.0), floor(c / 4.0)) + clamp(u, 0.004, 0.996)) / vec2(4.0, 8.0)).rgb;
 	if (!FRONT_FACING) t = vec3(0.05, 0.042, 0.035);
-	ALBEDO = t; ROUGHNESS = 0.6; EMISSION = t * cu.y * (0.75 + 0.5 * u.y);
+	ALBEDO = t; ROUGHNESS = 0.6; EMISSION = t * cu.y * soot_lamp.w * (0.75 + 0.5 * u.y);
 	FOG = smog(CAMERA_POSITION_WORLD, wp, zn); FOG.a *= 1.0 - 0.3 * min(cu.y, 1.0);
 }

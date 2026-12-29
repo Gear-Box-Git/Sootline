@@ -46,9 +46,11 @@ void fragment() {
 	// Lamps: a pool of light on the deck and a long streak toward the eye.
 	vec3 pool = vec3(0.0), streak = vec3(0.0);
 	vec2 vh = normalize(V.xz); float gd = length(wp.xz - cam.xz), tanv = max(dot(cam - wp, N), 0.05) / max(gd, 0.1);
-	vec3 lc = zone_mix(zn, vec3(1.0, 0.60, 0.22), vec3(0.85, 0.92, 0.80), vec3(1.0, 0.7, 0.35));
+	vec3 lc = zone_mix(zn, vec3(1.0, 0.60, 0.22), vec3(0.85, 0.92, 0.80), vec3(1.0, 0.7, 0.35)) * soot_lamp.rgb;
 	float side = dot(vh, F.xz) > 0.0 ? 1.0 : -1.0; float i0 = floor(UV2.y + 0.5);
-	for (int k = -2; k < lamp_taps; k++) {
+	// Far off, only the nearest lamps still show in the wet.
+	int ahead = dist > 220.0 ? min(lamp_taps, 2) : dist > 110.0 ? min(lamp_taps, 4) : lamp_taps;
+	for (int k = dist > 110.0 ? -1 : -2; k < ahead; k++) {
 		float i = i0 + float(k) * side; if (lamp_loop) i = mod(i, lamp_count); else if (i < 0.0 || i >= lamp_count) continue;
 		vec4 L = texelFetch(lamps, ivec2(int(i), 0), 0); if (L.w <= 0.0) continue;
 		vec3 d = L.xyz - wp; float h = max(dot(d, N), 0.3); float d2 = dot(d, d);

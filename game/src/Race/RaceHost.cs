@@ -82,7 +82,7 @@ public partial class RaceHost(RaceRequest request) : Node
     {
         Sound.Init();
         View = new RaceView(Config, Auto, Field) { Look = Request.Look ?? (Request.Campaign is { } c ? i => RaceLooks.Season(c, Config.Entrants[i].PilotId) : null), NameOf = Request.Party is { } p ? PartyName : null, Strip = StripOf(Request), Manual = Manual, Rush = Rush };
-        View.Hold(PauseWhy.Intro, true); AddChild(View); MoveChild(View, 0); View.Ticked += OnTick; View.Presented += Frame; View.RaceOver += OnOver;
+        View.Hold(PauseWhy.Intro, true); AddChild(View); MoveChild(View, 0); View.Ticked += OnTick; View.Presented += Frame; View.RaceOver += OnOver; if (!Manual && WorldEnv.MayAdapt) WorldEnv.Current?.GoLive();
         if (StripOf(Request) > 0) { var strip = new CanvasLayer { Layer = 1, Name = "Strip" }; AddChild(strip); strip.AddChild(new DuelStrip(Request.Party!, StripShare)); }
         for (int i = 0; i < Request.Ghosts.Length; i++) { var g = new GhostCraft(View, Request.Ghosts[i], i); View.World.AddChild(g); _ghosts.Add(g); }
         if (View.Spare is { } sp && Request.Party is { } night) sp.Debts = () => Owed(night);
@@ -184,7 +184,7 @@ public partial class RaceHost(RaceRequest request) : Node
             case Phase.Warm:
                 // Six frames behind the curtain with one of everything in view.
                 foreach (var p in View.Panes) View.Fx.Warm(p.Camera);
-                if (++_frames >= 6 && (_jit?.IsCompleted ?? true)) { _top.Warming = null; if (Request.Intro && Rush == 0) StartIntro(); else ToGrid(); }
+                if (++_frames >= 6 && (_jit?.IsCompleted ?? true) && WorldEnv.Current is not { Probing: true }) { _top.Warming = null; if (Request.Intro && Rush == 0) StartIntro(); else ToGrid(); }
                 break;
             case Phase.Intro: if (_fly[0].Over) ToGrid(); break;
             case Phase.Race: Clock(); break;

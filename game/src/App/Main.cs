@@ -9,7 +9,10 @@ public partial class Main : Node
     public override void _Ready()
     {
         _args = new LaunchArgs(OS.GetCmdlineUserArgs()); GetTree().AutoAcceptQuit = false;
+        // Staged runs keep a fixed picture and leave the player's files alone. --live lets them measure and adapt like real play.
+        SettingsFile.ReadOnly = true; WorldEnv.MayAdapt = _args.Has("live");
         if (ClipStage.Wants(_args)) { AddChild(new ClipStage(_args)); return; }
+        if (WorldBench.Wants(_args)) { AddChild(new WorldBench(_args)); return; }
         if (RaceStage.Wants(_args)) { AddChild(new RaceStage(_args)); return; }
         if (_args.Has("screen") || _args.Has("walk") || !Developer.Any(_args.Has)) { Menus(); return; }
         int players = (int)_args.Num("players", 1);
@@ -33,7 +36,7 @@ public partial class Main : Node
     {
         // Tests start from known settings and touch nobody's files. --real plays them on the player's own files; tools/walk.sh gives each run a folder of its own.
         bool walk = _args.Has("walk"), real = !_args.Has("screen") && (!walk || _args.Has("real")); string folder = !real ? walk ? "user://walk-" + _args.Get("slot", "temp") : "user://shots" : "user://saves", screen = _args.Get("screen", "");
-        SettingsFile.ReadOnly = !real; string? note = real ? SettingsFile.Load() : null; if (!real) { Settings.Fullscreen = false; Settings.TextScale = _args.Num("textscale", 1); Settings.Difficulty = (int)_args.Num("level", 1); } if (_args.Has("quality")) Settings.Quality = (int)_args.Num("quality", 2);
+        SettingsFile.ReadOnly = !real; WorldEnv.MayAdapt |= real; string? note = real ? SettingsFile.Load() : null; if (!real) { Settings.Fullscreen = false; Settings.TextScale = _args.Num("textscale", 1); Settings.Difficulty = (int)_args.Num("level", 1); } if (_args.Has("quality")) Settings.Quality = (int)_args.Num("quality", 2);
         SettingsFile.Apply(GetWindow(), real); GetWindow().MinSize = new(960, 540); if (walk && !real) { string d = ProjectSettings.GlobalizePath(folder); if (Directory.Exists(d)) Directory.Delete(d, true); }
         var f = new Front { Name = "Front", SaveFolder = folder }; AddChild(f); f.Note(note);
         void First() { if (screen.Contains(',')) Album(f, screen.Split(',')); else if (screen != "") { ScreenDemo.Open(f, screen, _args); if (_args.Has("shot")) Picture(); } else if (SettingsFile.FirstRunDone) f.TellNotes(f.Title); else { f.ShowYard(YardShot.Title); f.TellNotes(() => f.Host.Reset(new FirstRunScreen(f.Title))); } }

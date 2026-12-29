@@ -33,8 +33,9 @@ public static class SettingRows
         return
         [
             Pick("Window", "Full screen or a window.", ["Window", "Full screen"], Settings.Fullscreen ? 1 : 0, i => { Settings.Fullscreen = i == 1; Do(true); }),
-            Pick("Quality", "Reflections, shadows and the depth of the city. Races use a change from the next start.", ["Low", "Medium", "High"], Settings.Quality, i => { Settings.Quality = i; Tune(); }),
-            Slide("Resolution", "Lower is faster. Text always stays sharp.", Settings.RenderScale, .5f, 1, .05f, v => { Settings.RenderScale = v; Tune(); }),
+            Pick("Quality", "Reflections, shadows and the depth of the city. Races use a change from the next start.", ["Low", "Medium", "High"], Settings.Quality, i => { Settings.Quality = i; Settings.Measured = true; Tune(); }),
+            Slide("Resolution", "Lower is faster. Text always stays sharp.", Settings.RenderScale, .5f, 1, .05f, v => { Settings.RenderScale = v; Settings.Measured = true; Tune(); }),
+            Flag("Hold the speed", "Softens the picture for a while when it would slow down, and sharpens it again when there is room.", () => Settings.AutoQuality, v => Settings.AutoQuality = v),
             Flag("Wait for the screen", "No torn frames. Turn it off for the quickest response.", () => Settings.VSync, v => { Settings.VSync = v; Do(false); }),
             Flag("Speed blur", "Smears the edges of the view at speed. The middle stays sharp.", () => Settings.MotionBlur, v => Settings.MotionBlur = v),
             Flag("Film grain", "A little dirt on the lens.", () => Settings.FilmGrain, v => { Settings.FilmGrain = v; Tune(); }),

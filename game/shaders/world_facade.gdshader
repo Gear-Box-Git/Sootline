@@ -39,7 +39,7 @@ void fragment() {
 		float hole = box(f, lo, hi, fw * 0.7);
 		float has = mix(step(h2, 0.72), step(h2, 0.92), panel); has = mix(has, step(h2, 0.16), sheet); hole *= has * step(uvm.y, dims.y - 1.2);
 		vec2 q = f + par * 0.42; float inner = box(q, lo, hi, fw * 0.7 + 0.03);
-		float litW = step(1.0 - cu.y, h);
+		float litW = step(1.0 - min(cu.y * soot_glow.w, 0.62), h);
 		float cool = step(0.80, fract(h * 37.0)), org = step(0.74, fract(h * 71.0)) * (1.0 - cool);
 		float slat = 0.5 + 0.5 * sin(q.x * 21.0); slat = mix(0.78, 0.55 + 0.45 * slat, clamp(1.0 - fw.x * 7.0, 0.0, 1.0));
 		float blind = step(fract(h * 13.0), 0.7); float bl = mix(1.0, slat, blind);
@@ -57,7 +57,7 @@ void fragment() {
 		col = mix(col, vec3(0.12, 0.046, 0.022) * (0.5 + g2.r), r * 0.75);
 		// Streets below the road are dark, and lamps warm the first floors above it.
 		float up = uvm.y - cu.w; col *= mix(0.30, 1.0, smoothstep(-14.0, 22.0, up));
-		em += col * vec3(1.0, 0.62, 0.28) * 0.55 * smoothstep(-3.0, 2.0, up) * exp(-max(up, 0.0) / 7.0) * zn.x;
+		em += col * vec3(1.0, 0.62, 0.28) * soot_lamp.rgb * 0.55 * smoothstep(-3.0, 2.0, up) * exp(-max(up, 0.0) / 7.0) * zn.x;
 	}
 	ALBEDO = col; EMISSION = em; ROUGHNESS = rough; SPECULAR = 0.3;
 	FOG = smog(CAMERA_POSITION_WORLD, wp, zn);
