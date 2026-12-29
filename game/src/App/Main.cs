@@ -11,21 +11,30 @@ public partial class Main : Node
         _args = new LaunchArgs(OS.GetCmdlineUserArgs());
         int players = (int)_args.Num("players", 1);
         string[] pilots = ["seven", "vex", "doc", "hob", "silas", "latch", "quill", "nan"];
+        string demo = _args.Get("fxdemo", "");
         var cfg = new RaceConfig
         {
-            Course = CourseLibrary.Get(_args.Get("race", "stacks1")), Class = Enum.Parse<SpeedClass>(_args.Get("class", "Rated"), true),
+            Course = demo != "" && !_args.Has("race") ? FxDemo.CourseFor(demo) : CourseLibrary.Get(_args.Get("race", "stacks1")), Class = Enum.Parse<SpeedClass>(_args.Get("class", "Rated"), true),
             Entrants = [.. pilots.Select((p, i) => new Entrant { PilotId = p, Player = i < players ? i : -1 })],
         };
         _race = new RaceView(cfg, _args.Has("auto") || _args.Has("shot"));
         AddChild(_race);
+        if (demo != "") { _race.Demo = new FxDemo(demo, _args); _race.Demo.Dress(_race); }
         if (_args.Has("shot")) Shoot();
     }
     /// <summary>Fast-forwards the simulation, renders a few frames, saves one picture and quits.</summary>
     async void Shoot()
     {
-        _race!.FastForward(_args.Num("at", 10));
-        for (int i = 0; i < 12; i++) await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
-        GetViewport().GetTexture().GetImage().SavePng(_args.Get("shot", "shot.png"));
+        // --frames n --every s saves a strip of pictures from one run: out_0.png, out_1.png ...
+        int frames = (int)_args.Num("frames", 1); float at = _args.Num("at", 10); string path = _args.Get("shot", "shot.png");
+        _race!.Manual = true; _race.FastForward(Mathf.Max(0, at - 1.5f)); _race.Advance(Mathf.Min(at, 1.5f));
+        for (int n = 0; n < frames; n++)
+        {
+            if (n > 0) _race.Advance(_args.Num("every", .1f));
+            for (int i = 0; i < (n == 0 ? 8 : 3); i++) await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
+            GetViewport().GetTexture().GetImage().SavePng(frames == 1 ? path : path.Replace(".png", $"_{n}.png"));
+            if (_args.Has("fxstats")) GD.PrintErr($"WARNING fx {n}: {_race.Fx.Stats} | draws {Performance.GetMonitor(Performance.Monitor.RenderTotalDrawCallsInFrame)}");
+        }
         GetTree().Quit();
     }
 }
