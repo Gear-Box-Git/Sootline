@@ -19,18 +19,30 @@ def little_radio(x, loop=True):
 
 
 def menu():
-    """Yard 9. 84 beats a minute, F, 32 bars. A tired electric piano, brushes and a string bass; a small radio plays along in the corner."""
+    """Yard 9. 84 beats a minute, F, 32 bars. A tired electric piano, brushes and a string bass; a small radio plays along in the corner.
+    The theme comes first and nearly alone, so the title says it at once. Then the band, then the theme with a second voice and strings, then the piano has a turn and it thins out."""
     s = Song(84, 32, 4, 43.6535, "menu", swing=.55); seq = PA + PB + PA + PB; tune = YARD + YARD_B
+    solo, full = R(0, 8), R(16, 24)
     for b, c in enumerate(seq):
-        lo, up = CH[c]; bar = s.bar / SR
-        for i, v in ((0, 1), (6.6, .55), (10, .72)) if b % 4 != 3 else ((0, 1), (7, .6)):
-            for j, k in enumerate(up): s.hit("ep", epiano(float(F4 / 2 * 2 ** (k / 12)), bar * (.42 if i else .55), .62 * v + .1), b, i + j * .09, .8, -.25 + .16 * j)
-        for i, k, v in ((0, 0, 1), (7, 0, .55), (10, 7 if b % 2 else 12, .8), (14, -1 if b % 4 == 1 else 2, .45)): s.hit("bs", lp(pluck(87.307 * 2 ** ((lo + k) / 12), n_(bar * .55), .16, .994, f"b{k}"), 1500), b, i, v)
-    s.pat("dr", kick(0, 52), R(0, 32), "X.........o.....|X......o..x.....", .8, 0, .004); s.pat("dr", lambda i: lp(ghost(i % 3), 5200), R(0, 32), "....x.......x...|....x..'....x..'", .7, .1, .006)
-    for b in R(0, 32):  # brushes: a slow sweep on two and four, light taps between
+        lo, up = CH[c]; bar = s.bar / SR; first = b in solo
+        for i, v in ((0, 1),) if b < 4 else ((0, 1), (10, .6)) if first else ((0, 1), (6.6, .55), (10, .72)) if b % 4 != 3 else ((0, 1), (7, .6)):
+            for j, k in enumerate(up): s.hit("ep", epiano(float(F4 / 2 * 2 ** (k / 12)), bar * (.42 if i else .9 if b < 4 else .55), .62 * v + .1), b, i + j * (.35 if b < 4 else .09), .8, -.25 + .16 * j)
+        for i, k, v in ((0, 0, 1),) if first else ((0, 0, 1), (7, 0, .55), (10, 7 if b % 2 else 12, .8), (14, -1 if b % 4 == 1 else 2, .45)): s.hit("bs", lp(pluck(87.307 * 2 ** ((lo + k) / 12), n_(bar * (.9 if first else .55)), .16, .994, f"b{k}"), 1500), b, i, v * (.75 if first else 1))
+        if b in full or b in (12, 13, 14, 15): [s.hit("str", bowed(k, bar * 1.02, F4 / 2, 1400, 5, .5, .7), b, 0, .8 if b in full else .5) for k in up[:3]]
+    s.pat("dr", kick(0, 52), R(8, 32), "X.........o.....|X......o..x.....", .8, 0, .004); s.pat("dr", lambda i: lp(ghost(i % 3), 5200), R(8, 32), "....x.......x...|....x..'....x..'", .7, .1, .006); s.pat("dr", lambda i: lp(ghost(i % 3), 4200), [15, 23], "..........o.xxox", .8, .1, .006)
+    for b in R(4, 32):  # brushes: a slow sweep on two and four, light taps between
         for i in (2, 10): m = n_(.62); u = np.linspace(0, 1, m); s.hit("br", bp(white(m, f"b{b}{i}"), 1500, 6500) * np.sin(np.pi * u) ** 2, b, i, .5, .3)
-    s.pat("br", hat(.03), R(0, 32), "o...o.o.o...o.oo", .35, .3, .005)
-    play(s, "mel", lambda f, d: horn(f, d, .55, .09), R(8, 16), YARD_B, F4, .9, .12, .9); play(s, "mel", lambda f, d: horn(f, d, .6, .09), R(16, 32), tune, F4, 1, .12, .92)
+    s.pat("br", hat(.03), R(8, 32), "o...o.o.o...o.oo", .35, .3, .005)
+    reed = lambda f, d: horn(f, d, .6, .09); under = lambda f, d: horn(f, d, .35, .1, "und")
+    def second(rows, cs):
+        """A second voice: for each note of the tune, the nearest note of the chord that lies a third to a sixth below."""
+        return [[(q[0], q[1], max(k for j in range(-3, 3) for k in (x + 12 * j for x in CH[c][1][:3] + [CH[c][0]]) if 3 <= q[2] - k <= 11)) for q in r] for r, c in zip(rows, cs)]
+    play(s, "mel", reed, R(0, 8), YARD, F4, 1, .08, .95); play(s, "mel", reed, R(8, 16), YARD_B, F4, .9, .12, .9); play(s, "mel", reed, full, YARD, F4, 1.05, .12, .92); play(s, "mel", under, full, second(YARD, PA), F4, .55, -.35, .92)
+    # The piano's turn: it plays around the second half of the song in broken chords, and only the end of it is sung.
+    for b in R(24, 30):
+        t = YARD_B[b - 24]; [s.hit("solo", epiano(float(F4 * 2 * 2 ** (q[2] / 12)), q[1] * s.step / SR + .3, .8), b, q[0], .9, .2) for q in t]
+        g = max(t, key=lambda q: q[1]); up = CH[seq[b]][1]; [s.hit("solo", epiano(float(F4 * 2 ** (up[(j * 2 + b) % 4] / 12)), .5, .55), b, i, .55, .3) for j, i in enumerate((1, 3, 7, 9, 13)) if abs(i - g[0]) > 1]
+    play(s, "mel", reed, R(30, 32), YARD_B[6:], F4, .8, .12, .92)
     for i, b in enumerate(R(0, 32, 4)): s.hit("shop", anvil(.5 + .1 * (i % 3), .5), b + 2, [5, 9, 13][i % 3], .5, .75)
     # The radio plays an older take of the same song: reedy organ, a banjo and brushes, half lost in the static.
     for b, c in enumerate(seq):
@@ -41,7 +53,8 @@ def menu():
     hiss_ = shaped_noise(s.n, band(900, 5000), "rh"); radio = little_radio(wow(s.x("rad"), .003, .9)) * fade + circ(lambda z: bp(z, 700, 5000), cr) * .35 + hiss_ * .022
     X = s.x; warm = lambda z: circ(lambda q: eq(q, ("hs", 6500, .7, -1.5), ("pk", 260, .8, -1.5)), z)
     air = np.stack([shaped_noise(s.n, band(2500, 9000, 1), "th1"), shaped_noise(s.n, band(2500, 9000, 1), "th2")])
-    band_ = lev(X("br"), -33) + lev(air, -44) + warm(wow(lev(rev(X("ep"), HALL, .3), -20) + lev(X("bs"), -20.5) + lev(rev(X("dr") + X("br") * .6, ROOM, .5), -25) + lev(rev(X("mel"), HALL, .4), -21) + lev(rev(X("shop"), TANK, .6), -38)))
+    band_ = lev(X("br"), -33) + lev(air, -44) + warm(wow(lev(rev(X("ep"), HALL, .3), -20) + lev(X("bs"), -20.5) + lev(rev(X("dr") + X("br") * .6, ROOM, .5), -25) + lev(rev(X("mel"), HALL, .4), -20.5) + lev(rev(X("solo"), HALL, .35), -29) + lev(rev(X("str"), HALL, .5), -29) + lev(rev(X("shop"), TANK, .6), -38)))
+    band_ = shape(s, {"b": band_}, [(0, -3), (7.8, -2), (8, -.5), (15.9, .5), (16, 1), (23.9, 1), (24, -.5), (30, -1), (31, -2.5), (32, -3)])["b"]
     o = master({"band": band_, "radio": lev(pan(radio, -.55) + conv(radio, ROOM, True) * .35, -26)}, ("band",), -17.0); return s, o
 
 
@@ -98,13 +111,15 @@ def ending_quiet():
     return finish(lev(air, -41) + wow(lev(rev(X("ep"), HALL, .35), -20) + lev(X("bs"), -20) + lev(rev(X("str"), HALL, .5), -25) + lev(rev(X("mel"), HALL, .45), -19.5) + lev(rev(X("dr"), ROOM, .5), -28) + lev(rev(X("bell"), TANK, .7), -38)), -17, 2.0)
 def ending_ash():
     """Every score still open. The stamping riff slows to a march and the city goes under it."""
-    s = Cue(70, 13, "ea"); pr = [0, 0, -4, -5, 0, 1, -4, -5, 0]
+    s = Cue(70, 15, "ea"); pr = [0, 0, -4, -5, 0, 1, -4, -5, 0]
     s.pat("dr", kick(2, 48), R(0, 8), "X.........x.....|X......x........", 1); s.pat("dr", snare(2), R(2, 8), "........X.......|........X.....oo", .9); s.pat("dr", lambda i: tom([64, 78][i % 2]), R(4, 8), "x..x..x.x..x.xxx", .8); s.hit("dr", kick(2), 8); s.hit("dr", press(), 8)
     for b in R(0, 9):
         c = pr[b]; L = s.bar / SR * (2.2 if b == 8 else 1); s.hit("gtr", power(c, L * .95), b, 0, 1, -.45); s.hit("gtr", power(c + .07, L * .95), b, .06, 1, .45); s.hit("bs", sub(np.full(n_(L), float(hz(c))), adsr(n_(L), .005, 9, 1, .4)), b); s.hit("fac", press(), b, 0, .8); s.hit("fac", anvil(.5, .9), b, 12, .6, .5)
         if b >= 2: [s.hit("str", bowed(c + k, L, 146.832, 1400 + 200 * b, 6, .3, .8), b, 0, .4 + .07 * b) for k in (0, 7, 12, 13 if b == 5 else 15 if c in (0, 1) else 16)]
-    play(s, "ld", lambda f, d: horn(f, d, 1.0, .04), R(2, 8), [[(0, 3, 7), (4, 3, 8), (8, 3, 7), (12, 4, 3)], [(0, 3, 5), (4, 3, 3), (8, 8, 0)], [(0, 3, 7), (4, 3, 8), (8, 3, 7), (12, 4, 12)], [(0, 3, 10), (4, 3, 8), (8, 8, 1)], [(0, 3, 12), (4, 3, 13), (8, 3, 12), (12, 4, 8)], [(0, 3, 7), (4, 3, 5), (8, 8, 4)]], 293.665, 1); play(s, "ld", lambda f, d: horn(f, d, .8, .04), [8], [[(0, 26, 0)]], 146.832, 1); s.hit("cr", crash(3.4), 4); s.hit("cr", crash(4), 8); X = s.x
-    m = lev(drums(X("dr"), .4), -19) + lev(circ(lambda z: hp(z, 120), X("gtr")), -22) + lev(X("bs"), -22) + lev(rev(X("fac"), TANK, .5), -24) + lev(rev(X("str"), HALL, .5), -22) + lev(rev(X("ld"), HALL, .5), -20.5) + lev(X("cr"), -29)
+    play(s, "ld", lambda f, d: horn(f, d, 1.0, .04), R(2, 8), [[(0, 3, 7), (4, 3, 8), (8, 3, 7), (12, 4, 3)], [(0, 3, 5), (4, 3, 3), (8, 8, 0)], [(0, 3, 7), (4, 3, 8), (8, 3, 7), (12, 4, 12)], [(0, 3, 10), (4, 3, 8), (8, 8, 1)], [(0, 3, 12), (4, 3, 13), (8, 3, 12), (12, 4, 8)], [(0, 3, 7), (4, 3, 5), (8, 8, 4)]], 293.665, 1); play(s, "ld", lambda f, d: horn(f, d, .8, .04), [8], [[(0, 16, 0)]], 146.832, 1)
+    # What is left of the Yard's four notes, over the wind. The last one never comes.
+    play(s, "alone", lambda f, d: horn(f, d, .45, .1), [9, 10, 11], [[(8, 7, -5)], [(0, 6, 0), (8, 8, 2)], [(0, 4, 2)]], 293.665, 1); s.hit("cr", crash(3.4), 4); s.hit("cr", crash(4), 8); X = s.x
+    m = lev(drums(X("dr"), .4), -19) + lev(circ(lambda z: hp(z, 120), X("gtr")), -22) + lev(X("bs"), -22) + lev(rev(X("fac"), TANK, .5), -24) + lev(rev(X("str"), HALL, .5), -22) + lev(rev(X("ld"), HALL, .5), -20.5) + lev(X("cr"), -29) + lev(rev(X("alone"), HALL, .9), -25)
     w = np.stack([shaped_noise(s.n, band(200, 900, 1.4), "ew1"), shaped_noise(s.n, band(200, 900, 1.4), "ew2")]) * curve([(0, 0), (s.bar * 7 / SR, .02), (s.bar * 9 / SR, .16), (s.bar * 10.5 / SR, .14), (s.bar * 12.5 / SR, 0)], s.n); return finish((m + lev(w, -30)) * db(curve([(0, -7), (s.bar * 4 / SR, -3), (s.bar * 7.9 / SR, 0), (s.n / SR, 0)], s.n)), -15.5, 2.5)
 def ending_road():
     """Leaving. The rising figure of the Works finally resolves, over the Sump's falling bass, into the Yard's tune."""

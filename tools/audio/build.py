@@ -9,17 +9,17 @@ ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), 
 OUT = os.path.join(ROOT, "game/assets/audio")
 TRACKS = ("stacks1", "stacks2", "works", "sump", "haul", "duel", "menu", "results"); CUES = ("victory", "defeat", "ending_quiet", "ending_ash", "ending_road", "duel_sting")
 KEYS = {"stacks1": 0, "stacks2": 2, "works": -5, "sump": -2, "haul": 0, "duel": 0, "menu": 3, "results": 0}
-Q = {"menu": 5, "results": 4}
+Q = {"menu": 4.5, "results": 4}  # race stems never play alone: each hides behind the others, the engines and the road, so they need less
 
 def track(name):
     import music_race, music_cues
     s, o = getattr(music_race if hasattr(music_race, name) else music_cues, name)()
     if "air" in o: write(f"{OUT}/music/air.ogg", o.pop("air"), 3)  # a drone, so it runs free of the beat and serves the Haul too
-    for k, x in o.items(): write(f"{OUT}/music/{name}_{k}.ogg", x, Q.get(name, 3.5))
+    for k, x in o.items(): write(f"{OUT}/music/{name}_{k}.ogg", x, Q.get(name, 2.5))
     return "tracks", {name: dict(bpm=s.bpm, n=s.n, stems=list(o))}
 def hums(_):
     import music_race
-    for k in ("low", "high"): write(f"{OUT}/music/hum_{k}.wav", music_race.hum(k))  # PCM: a bare tone shows up any seam
+    for k in ("low", "high"): write(f"{OUT}/music/hum_{k}.wav", music_race.hum(k), half=k == "low")  # PCM: a bare tone shows up any seam
     return "tracks", {}
 def cue(name):
     import music_cues; write(f"{OUT}/music/{name}.ogg", getattr(music_cues, name)(), 4.5); return "cues", {name: 1}
@@ -40,7 +40,7 @@ def one(name):
     return "sfx", {name: dict(variants=nv, loop=loop, tone=tone, ext=ext, n=ln)}
 def engines(pid):
     import sfx
-    for l, L in (("low", -20), ("mid", -21), ("high", -25)): x = sfx.engine(pid, l); write(f"{OUT}/engine/{pid}_{l}.wav", x * db(L - lufs(x)))
+    for l, L in (("low", -20), ("mid", -21), ("high", -25)): x = sfx.engine(pid, l); write(f"{OUT}/engine/{pid}_{l}.wav", x * db(L - lufs(x)), half=l == "low")  # the low layer stops at 1.1 kHz
     return "engines", {pid: 1}
 def radio(pid):
     import radio as r

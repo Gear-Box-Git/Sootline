@@ -208,14 +208,14 @@ def lufs(x):
     if not len(L): return -99.0
     e = lambda v: 10 * np.log10(np.mean(10 ** (v / 10))); g = e(L) - 10; return float(e(L[L > g]))
 def peak_short(x): return float(loud_blocks(x, .4, .05).max())
-def write(path, x, q=4.5):
-    """WAV for .wav, Vorbis for .ogg. Sample counts survive both."""
+def write(path, x, q=4.5, half=False):
+    """WAV for .wav, Vorbis for .ogg. Sample counts survive both. half stores a loop with nothing above 5 kHz at half the rate; it is resampled on the circle, so it still has no seam."""
     import os
     os.makedirs(os.path.dirname(path), exist_ok=True); ch = 1 if x.ndim == 1 else 2
-    x = np.clip(x, -.999, .999); raw = (x if ch == 1 else x.T).astype("<f4").tobytes()
+    x = sg.resample(x, x.shape[-1] // 2, axis=-1) if half else x; x = np.clip(x, -.999, .999); raw = (x if ch == 1 else x.T).astype("<f4").tobytes()
     codec = ["-c:a", "pcm_s16le"] if path.endswith(".wav") else ["-c:a", "libvorbis", "-q:a", str(q)]
-    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "f32le", "-ar", str(SR), "-ac", str(ch), "-i", "-", "-map_metadata", "-1", "-fflags", "+bitexact", "-flags:a", "+bitexact", *codec, path], input=raw, check=True)
+    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "f32le", "-ar", str(SR // 2 if half else SR), "-ac", str(ch), "-i", "-", "-map_metadata", "-1", "-fflags", "+bitexact", "-flags:a", "+bitexact", *codec, path], input=raw, check=True)
 def read(path):
-    ch = int(subprocess.run(["ffprobe", "-v", "error", "-show_entries", "stream=channels", "-of", "csv=p=0", path], capture_output=True, text=True).stdout.strip().split(",")[0])
+    rate, ch = map(int, subprocess.run(["ffprobe", "-v", "error", "-show_entries", "stream=sample_rate,channels", "-of", "csv=p=0", path], capture_output=True, text=True).stdout.strip().split(",")[:2])
     raw = subprocess.run(["ffmpeg", "-loglevel", "error", "-i", path, "-f", "f32le", "-"], capture_output=True, check=True).stdout
-    x = np.frombuffer(raw, "<f4").astype(float); return x if ch == 1 else x.reshape(-1, 2).T
+    x = np.frombuffer(raw, "<f4").astype(float); x = x if ch == 1 else x.reshape(-1, 2).T; return x if rate == SR else sg.resample(x, x.shape[-1] * (SR // rate), axis=-1)

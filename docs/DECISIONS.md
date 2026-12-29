@@ -109,3 +109,8 @@
 | 2026-12-29 | Whip, rod and ballast always show. The plain mast shows only where there are storms | A part you paid for must be seen |
 | 2026-12-29 | Borrowed engines burn our flame colour | You know a craft by its flame at a distance |
 | 2026-12-29 | Earned paints carry a pattern in the shader | Black, white and yellow pairs looked the same on the road |
+| 2026-12-29 | In the air over the Sump the music, engines and hits all drop out and the whole mix falls by about 17 dB. Only a thread of wind, one high tone and the warnings stay | The brief says everything drops out. The old mix fell by 5 dB and nobody would have noticed. |
+| 2026-12-29 | A warning makes the rest of the mix step back while it sounds, a little less with three or four players | With four players the hits hid most warnings. |
+| 2026-12-29 | "Rocket about to hit you" and "your lock has a new target" are two sounds | They shared one, and they ask for opposite things. |
+| 2026-12-29 | Every last lap carries Seven's theme from the Yard, slow and in the minor, over the place's own riff | Each place had its own tune and nothing tied the game together. |
+| 2026-12-29 | Race stems are stored at Vorbis quality 2.5 | They never play alone. It saves 15% and adds about 2 dB of noise that lies some 14 dB under the music. |

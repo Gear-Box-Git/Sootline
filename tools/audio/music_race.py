@@ -1,4 +1,5 @@
 """Race music. Three places, three motifs, written so that all of them fit together in The Long Haul.
+Seven's theme (a pickup of four notes, five-one-two-three, from the Yard's tune) rides over every last lap in the minor, twice as slow as the drums.
 Stacks: a stamping minor riff that leans on the flat second. Works: four rising notes that never resolve. Sump: a slow fall.
 Mixes are set by loudness: every part is levelled to a figure in LUFS, so balance is written down, not guessed."""
 from inst import *
@@ -16,6 +17,20 @@ R = lambda a, b, c=1: range(a, b, c)
 
 S_CALL = [[(0, 2, 7), (3, 2, 8), (6, 2, 7), (8, 5, 3)], [(0, 2, 5), (3, 2, 3), (6, 7, 0)], [(0, 2, 7), (3, 2, 8), (6, 2, 7), (8, 5, 3)], [(0, 2, 10), (3, 2, 8), (6, 9, 7)]]
 W_RISE = [[(0, 12, 0)], [(0, 12, 2)], [(0, 12, 3)], [(0, 14, 7)], [(0, 12, 0)], [(0, 12, 2)], [(0, 12, 3)], [(0, 15, 8)]]
+def third(c): return 3 if c in (0, 5) else 4
+def theme(ch):
+    """Seven's theme, broad, over any chord list (semitones per bar). It asks on one pair of bars and answers on the next; where the harmony moves it climbs again instead."""
+    o = []
+    for b in range(0, len(ch), 2):
+        c, d = ch[b], ch[b + 1]; q = b // 2 % 4; still = c == d == ch[b - 1] and b
+        if still and q == 1: o += [[(0, 7, c + 2), (8, 7, c)], [(0, 14, c - 5)]]
+        elif still and q == 3: o += [[(0, 7, c + 7), (8, 3, c + 5), (12, 3, c + third(c))], [(0, 14, c + 2)]]
+        else: o += [[(0, 7, c - 5), (8, 3, c), (12, 3, c + 2)], [(0, 14, d + third(d) if c == d else c + third(c))]]
+    return o
+def crown(s, ch, root, bars=None):
+    """The theme in the last lap's stem: brass on top, a hard lead an octave under it."""
+    rows = theme(ch); bars = bars or range(len(ch))
+    for b in bars: play(s, "th", lambda f, d: horn(f, d, 1.5, .02), [b], [rows[b]], root, 1, -.12, .97); play(s, "th", lead, [b], [rows[b]], root / 2, .5, .15, .97)
 U_FALL = [[(0, 13, 0)], [(0, 10, -2), (12, 3, -2, .7)], [(0, 13, -4)], [(0, 10, -5), (12, 4, -1, .8)]]
 
 
@@ -66,12 +81,14 @@ def stacks1():
     s.pat("fdr", crash(1.2), full, "X...............|................", .5); s.pat("fdr", hat(.02), full, "oooooooooooooooo", .55, -.3)
     for b in R(32, 40, 1): s.pat("fdr", lambda i: snare(1), [b], "o.o.o.o.o.o.o.o." if b < 36 else "oooooooooooooooo" if b < 38 else "xxxxxxxxxxxxxxxx", .5 + .06 * (b - 32))
     s.hit("fdr", riser(s.bar * 4 / SR), 36, 0, .9)
+    crown(s, [cz.get(b, 0) for b in R(0, 32)] + [D[i][0][2] for i in range(7)] + [1] + [0] * 8, 587.33)
+    for b in (7, 23, 43): s.pat("dr", lambda i: snare(i % 3), [b], "............o.xx", .7)
     X = s.x
     return s, master(shape(s, {
         "l1": lev(drums(X("dr")), -19) + lev(sb, -23) + lev(low, -25) + lev(rev(X("fac"), ROOM, .3), -25) + lev(drone, -34),
         "l2": lev(X("hat"), -28) + lev(drums(X("gh"), .3), -29) + lev(mid, -21.5) + lev(rev(X("scr"), PLATE, .25), -27),
         "l3": lev(rev(X("lead"), PLATE, .22) + echo(X("lead"), s.step * 3 / SR, .4, 4, loop=True) * .6, -22) + lev(rev(X("pipe"), TANK, .3), -25) + lev(circ(lambda z: hp(z, 160), X("gtr")), -23.5) + lev(X("cr"), -28) + lev(rev(X("pad"), HALL, .4), -27),
-        "final": lev(X("arp") + echo(X("arp"), s.step * 3 / SR, .4, 3, loop=True) * .5, -25) + lev(rev(X("sir"), HALL, .6), -28) + lev(drums(X("fdr"), .25), -23.5),
+        "final": lev(rev(X("th"), HALL, .35), -20.5) + lev(X("arp") + echo(X("arp"), s.step * 3 / SR, .4, 3, loop=True) * .5, -27) + lev(rev(X("sir"), HALL, .6), -31) + lev(drums(X("fdr"), .25), -24),
     }, [(0, -1.5), (8, -1.5), (8.01, 0), (31.9, 0), (32, -6), (36, -5), (39.9, -.5), (40, 1), (48, 1)], [(7, 14), (23, 12), (31, 12), (39, 12)]), ("l1", "l2", "l3"))
 
 
@@ -113,12 +130,13 @@ def stacks2():
     for b in R(0, 64, 16): s.hit("sir", siren(659, 988, s.bar * 5 / SR, .5), b + 10, 0, 1, .4)
     s.pat("fdr", lambda i: tom([74, 92, 110, 138][i % 4]), R(0, 64), "x..x..x..x..x.x.|x..x..x.xx.x.x.x", .8); s.pat("fdr", crash(1.2), full, "X...............|................", .5); s.pat("fdr", lambda i: snare(1), full, "..x....x.x....x.|..x..x...x.x..xx", .6)
     s.pat("fdr", lambda i: snare(1), br, "oooooooooooooooo", .55); s.hit("fdr", riser(s.bar * 8 / SR), 32, 0, 1)
+    crown(s, [ch[b % 8] if b in [*R(16, 32), *R(48, 56)] else 0 for b in R(0, 64)], 659.255)
     X = s.x
     return s, master(shape(s, {
         "l1": lev(drums(X("dr"), .2, 1.8), -18.5) + lev(sb, -23) + lev(lp(gr, 380), -26) + lev(rev(X("fac"), ROOM, .35), -26),
         "l2": lev(X("hat"), -28) + lev(drums(X("gh"), .3), -28.5) + lev(widen(hp(gr, 170), 8, .3), -21.5) + lev(rev(X("scr"), PLATE, .25), -27),
         "l3": lev(rev(X("lead"), PLATE, .2) + echo(X("lead"), s.step * 6 / SR, .42, 4, loop=True) * .7, -22) + lev(rev(X("pipe"), TANK, .28), -24) + lev(circ(lambda z: hp(z, 160), X("gtr")), -24) + lev(rev(X("pad"), HALL, .4), -27) + lev(X("cr"), -28),
-        "final": lev(X("arp") + echo(X("arp"), s.step * 3 / SR, .4, 3, loop=True) * .5, -25) + lev(rev(X("sir"), HALL, .6), -28) + lev(drums(X("fdr"), .25), -23.5),
+        "final": lev(rev(X("th"), HALL, .35), -20.5) + lev(X("arp") + echo(X("arp"), s.step * 3 / SR, .4, 3, loop=True) * .5, -27) + lev(rev(X("sir"), HALL, .6), -31) + lev(drums(X("fdr"), .25), -24),
     }, [(0, -2), (8, -1.5), (8.01, 0), (31.9, .3), (32, -6.5), (36, -5), (39.9, 0), (40, .5), (56, 1), (64, 1)], [(15, 12), (31, 8), (39, 12), (55, 14)]), ("l1", "l2", "l3"))
 
 
@@ -155,12 +173,13 @@ def works():
         for i in range(16): s.hit("trm", stab((c + minor[c][2], c + 12), .06, 440.0, 2600, "tr"), b, i, .5 + .5 * (i % 3 == 0) * (i < 15), .3 * (-1) ** i)
         s.hit("top", bowed(c + [12, 14, 15, 20][b % 4] if c in (0, 5) else c + 16, s.bar / SR, 440.0, 4200, 5, .05, .15), b, 0, 1)
     s.pat("fdr", lambda i: tom([66, 82, 99][i % 3]), R(0, 48), "x..x..x.x..x..x.|x..x..x.x.xx.xxx", .9); s.pat("fdr", crash(1.6), R(0, 48), "X...............|................|................|................", .7); s.pat("fdr", lambda i: snare(1), R(0, 48), "..o..o.x..o..o.x", .6); s.hit("fdr", riser(s.bar * 4 / SR), 36, 0, .9)
+    crown(s, chd, 440.0)
     X = s.x
     return s, master(shape(s, {
         "l1": lev(drums(X("dr"), .15, 1.3), -23) + lev(circ(lambda z: eq(z, ("pk", 170, 1, 4)), X("pul")) + echo(X("pul"), s.step * 3 / SR, .35, 3, 200, 1200, loop=True) * .5, -21.5) + lev(rev(X("tick") + X("gls"), HALL, .7), -29) + lev(drone, -30),
         "l2": lev(rev(X("coil"), HALL, .25) + echo(X("coil"), s.step * 3 / SR, .5, 6, 400, 4000, loop=True) * .8, -23) + lev(rev(X("tk2"), PLATE, .3), -28) + lev(mb, -23),
         "l3": lev(drums(X("sdr"), .25, 1.7), -19) + lev(rev(X("str"), HALL, .5), -21) + lev(rev(X("pad"), HALL, .5), -26) + lev(rev(X("sht"), TANK, .5), -28),
-        "final": lev(rev(X("trm"), HALL, .25), -25) + lev(rev(X("top"), HALL, .5), -26) + lev(drums(X("fdr"), .3), -23),
+        "final": lev(rev(X("th"), HALL, .4), -20.5) + lev(rev(X("trm"), HALL, .25), -27) + lev(rev(X("top"), HALL, .5), -29) + lev(drums(X("fdr"), .3), -23.5),
     }, [(0, -2), (8, -1), (16, 0), (31.9, 1.5), (32, -6), (36, -5), (39.9, 0), (40, 1.5), (48, 1.5)], [(15, 12), (31, 12), (39, 8)]), ("l1", "l2", "l3"))
 
 
@@ -179,41 +198,49 @@ def hum(which):
 
 
 def sump():
-    """The Sump. 70 beats a minute, C, 24 bars. One falling line, a hull that answers, and a layer for the air."""
-    s = Song(70, 24, 4, 32.7032, "sump", swing=.16)
+    """The Sump. 70 beats a minute, C, 32 bars. One falling line, a hull that answers, and a trough where the floor goes. A layer for the air."""
+    s = Song(70, 32, 4, 32.7032, "sump", swing=.16); trough = R(24, 32); up = R(0, 32)
     V = [[(0, 7, 0), (8, 3, 0, .8), (12, 4, 3)], [(0, 10, -2), (12, 4, 2, .8)], [(0, 7, -4), (8, 8, -4, .8)], [(0, 6, -5), (6, 5, -5, .7), (12, 4, -1)]]
     W = [[(0, 11, 5), (12, 4, 3)], [(0, 10, 0), (12, 4, 2, .8)], [(0, 7, -4), (8, 8, 1)], [(0, 12, -5), (12, 4, -1)]]
-    nt = s.notes(R(0, 8), U_FALL, .97) + s.notes(R(8, 16), V, .97) + s.notes(R(16, 20), W, .97) + s.notes(R(20, 24), V, .97); f, g, age = line(nt, s.n, .07, 32.7032)
+    # The trough: the flat second of the Stacks, held under water, then a slow climb out.
+    Y = [[(0, 15, 0)], [(0, 15, 1)], [(0, 15, 0)], [(0, 7, 1), (8, 8, 3)], [(0, 15, -4)], [(0, 7, -4), (8, 8, -2)], [(0, 15, -7)], [(0, 3, -5), (4, 3, -5), (8, 3, -5), (11, 5, -1)]]
+    nt = s.notes(R(0, 8), U_FALL, .97) + s.notes(R(8, 16), V, .97) + s.notes(R(16, 20), W, .97) + s.notes(R(20, 24), V, .97) + s.notes(trough, Y, .98); f, g, age = line(nt, s.n, .07, 32.7032)
     sb = sub(f, g) + .35 * sine(cyc(f * 2), s.n) * g; dp = grind(f, g, age * .35, .7, .45 + .3 * np.sin(TAU * np.arange(s.n) / (s.step * 8)), "sp", 900)
-    s.pat("dr", kick(2, 47), R(0, 24), "X.........o.....|X..............o", .9); rt = [0, -2, -4, -5] * 4 + [5, 0, -4, -5] + [0, -2, -4, -5]
-    for b in R(0, 24):
-        q = (0, 3, 7, 14) if rt[b] in (0, 5) else (0, 4, 7, 14) if rt[b] != -5 else (0, 5, 7, 12)
+    s.pat("dr", kick(2, 47), up, "X.........o.....|X..............o", .9); s.pat("dr", kick(2, 47), trough, "X...............|................", 1); rt = [0, -2, -4, -5] * 4 + [5, 0, -4, -5] + [0, -2, -4, -5] + [0, 1, 0, 1, -4, -4, -7, -5]
+    for b in R(0, 32):
+        q = (0, 3, 7, 14) if rt[b] in (0, 5) else (0, 3, 7, 14) if rt[b] == -7 else (0, 4, 7, 14) if rt[b] != -5 else (0, 5, 7, 12)
         for k in q: s.hit("pad", bowed(rt[b] + k, s.bar / SR * 1.02, 130.813, 900, 4, .7, .9, "sea"), b, 0, 1 if k < 8 else .6)
     # Metal: struck hull and pipes, tuned to the fall, each note thrown into a tank.
     M1 = [[(4, 2, 7), (10, 2, 3)], [(6, 2, 2)], [(2, 2, 3), (4, 2, 0), (12, 2, 7)], [(6, 2, 2), (14, 2, -1)]]; M2 = [[(2, 2, 12), (4, 2, 7), (11, 2, 8)], [(4, 2, 10), (10, 2, 7)], [(2, 2, 8), (6, 2, 7), (10, 2, 3)], [(4, 2, 7), (12, 2, 11)]]
-    play(s, "met", lambda f, d: pipe(f, .8), [*R(0, 8), *R(16, 20)], M1, 261.626, 1, -.2); play(s, "met", lambda f, d: pipe(f, .6), [*R(8, 16), *R(20, 24)], M2, 261.626, .9, .25); s.pat("met", anvil(.5, .7), R(0, 24), "................|........x.......", .6, .5)
+    play(s, "met", lambda f, d: pipe(f, .8), [*R(0, 8), *R(16, 20)], M1, 261.626, 1, -.2); play(s, "met", lambda f, d: pipe(f, .6), [*R(8, 16), *R(20, 24)], M2, 261.626, .9, .25)
+    # Seven's four notes on the hull, slow, each one let ring. The last bar has them quick, as a way out.
+    play(s, "met", lambda f, d: pipe(f, 1.3), trough, [[(0, 2, 7), (8, 2, 12)], [(4, 2, 13)], [(0, 2, 15)], [], [(0, 2, 8), (8, 2, 12)], [(0, 2, 14)], [(0, 2, 15), (10, 2, 14)], [(4, 1, 7), (6, 1, 12), (8, 1, 14), (10, 2, 15), (13, 2, 14)]], 261.626, 1.1, 0); s.pat("met", anvil(.5, .7), R(0, 32), "................|........x.......", .6, .5)
     n = n_(4.5); t = t_(n)
-    for i, b in enumerate((1, 5, 10, 13, 18, 22)):  # hull groan
-        f0 = [92, 78, 104, 69, 87, 98][i]; fv = f0 * (1 + .12 * np.sin(TAU * .31 * t + i) + .03 * np.sin(TAU * 1.7 * t)); s.hit("grn", tvf(np.sin(TAU * np.cumsum(fv) / SR + 3 * np.sin(TAU * np.cumsum(fv * 1.41) / SR)) * np.sin(np.pi * t / t[-1]) ** 1.5, 500, 2), b, 8, 1, .7 * (-1) ** i)
+    for i, b in enumerate((1, 5, 10, 13, 18, 22, 25, 29)):  # hull groan
+        f0 = [92, 78, 104, 69, 87, 98, 62, 74][i]; fv = f0 * (1 + .12 * np.sin(TAU * .31 * t + i) + .03 * np.sin(TAU * 1.7 * t)); s.hit("grn", tvf(np.sin(TAU * np.cumsum(fv) / SR + 3 * np.sin(TAU * np.cumsum(fv * 1.41) / SR)) * np.sin(np.pi * t / t[-1]) ** 1.5, 500, 2), b, 8, 1, .7 * (-1) ** i)
     # Drive: half-speed weight with dub echoes.
-    s.pat("hdr", kick(1, 51), R(0, 24), "X.....x...x.....|X..x......x..x..", 1); s.pat("hdr", snare(2), R(0, 24), "........X.......|........X.....o.", 1); s.pat("hdr", lambda i: ghost(i % 3), R(0, 24), "...o.....o....o.|..'..o.....o.o..", .8)
-    s.pat("hh", lambda i: hat(.03, i % 3), R(0, 24), "x.oxx.o.x.oxx.oo", .8, .2); s.pat("hh", hat(.16), R(0, 24), "....x.......x...", .7, -.2); s.pat("dub", rim(), R(0, 24), "...x............|......x.........", 1, .3); s.pat("dub", stab((0, 3, 7), .12, 261.626, 1800, "dub"), R(0, 24), "................|..x.............", .9, -.2)
-    s.pat("scr", lambda i: chain(i % 4, 14, .7), R(0, 24), "................|................|............x...|................", 1, -.6)
-    for b in R(0, 24):
-        for i in range(16): s.hit("trm", stab((rt[b] + 7, rt[b] + 12, rt[b] + (15 if rt[b] in (0, 5) else 16)), .09, 261.626, 2400, "trs"), b, i, .5 + .5 * (i % 4 == 0), .4 * (-1) ** i)
+    s.pat("hdr", kick(1, 51), up, "X.....x...x.....|X..x......x..x..", 1); s.pat("hdr", snare(2), up, "........X.......|........X.....o.", 1); s.pat("hdr", lambda i: ghost(i % 3), up, "...o.....o....o.|..'..o.....o.o..", .8)
+    s.pat("hdr", kick(1, 51), trough, "X...............|X.......x.......|X...............|X.......x....x..", 1); s.pat("hdr", snare(2), trough, "........X.......", .9); s.pat("hdr", lambda i: snare(i % 3), [31], "..........oxxXxX", .8); s.pat("hdr", lambda i: tom([70, 84, 104][i % 3]), [15, 23, 31], "x..x..x.x.......", .9)
+    s.pat("hh", lambda i: hat(.03, i % 3), up, "x.oxx.o.x.oxx.oo", .8, .2); s.pat("hh", hat(.16), up, "....x.......x...", .7, -.2); s.pat("dub", rim(), R(0, 32), "...x............|......x.........", 1, .3); s.pat("dub", stab((0, 3, 7), .12, 261.626, 1800, "dub"), R(0, 32), "................|..x.............", .9, -.2)
+    s.pat("scr", lambda i: chain(i % 4, 14, .7), R(0, 32), "................|................|............x...|................", 1, -.6)
+    for b in R(0, 32):
+        for i in range(16): s.hit("trm", stab((rt[b] + 7, rt[b] + 12, rt[b] + (15 if rt[b] in (0, 5, -7) else 16)), .09, 261.626, 2400, "trs"), b, i, .5 + .5 * (i % 4 == 0), .4 * (-1) ** i)
         s.hit("top", bowed([12, 14, 15, 19][b % 4], s.bar / SR, 261.626, 3600, 5, .3, .4), b, 0)
-    s.pat("fdr", lambda i: tom([60, 74, 92][i % 3]), R(0, 24), "x.ox..x.x.ox..xx", 1); s.pat("fdr", crash(), R(0, 24), "X...............|................|................|................", .7); s.pat("fdr", snare(1), R(0, 24), "..............xx|....o.....x.xxxx", .6)
+    # The theme crosses the falling bass and settles late.
+    SW = [[(0, 7, -5), (8, 3, 0), (12, 3, 2)], [(0, 7, 3), (8, 7, 2)], [(0, 7, 0), (8, 3, 3), (12, 3, 5)], [(0, 7, 7), (8, 7, 2)]]; SX = [[(0, 7, 0), (8, 3, 5), (12, 3, 7)], [(0, 14, 7)], [(0, 7, 8), (8, 3, 7), (12, 3, 3)], [(0, 14, 2)]]; SY = [[(0, 7, -5), (8, 7, 0)], [(0, 14, 1)], [(0, 7, 3), (8, 7, 0)], [(0, 14, 1)], [(0, 7, 0), (8, 7, 3)], [(0, 14, 3)], [(0, 7, 0), (8, 7, -2)], [(0, 7, -1), (8, 3, 2), (12, 3, 7)]]
+    for a, rows in ((0, SW), (4, SW), (8, SW), (12, SW), (16, SX), (20, SW), (24, SY)): play(s, "th", lambda f, d: horn(f, d, 1.3, .04), R(a, a + len(rows)), rows, 523.251, 1, -.1, .97); play(s, "th", lead, R(a, a + len(rows)), rows, 261.626, .45, .15, .97)
+    s.pat("fdr", lambda i: tom([60, 74, 92][i % 3]), R(0, 32), "x.ox..x.x.ox..xx", 1); s.pat("fdr", crash(), R(0, 32), "X...............|................|................|................", .7); s.pat("fdr", snare(1), R(0, 32), "..............xx|....o.....x.xxxx", .6)
     # Air: wind across the canopy and one high tone. It is silent in the mix until the craft leaves the water.
     u = np.arange(s.n) / SR; T = s.n / SR; q = lambda c: round(c * T) / T
     wind = np.stack([shaped_noise(s.n, band(260, 900, 1.5), "wa1"), shaped_noise(s.n, band(260, 900, 1.5), "wa2")]) * (.7 + .3 * np.sin(TAU * q(.23) * u)) + np.stack([shaped_noise(s.n, band(1900, 2500, 4), "wb1"), shaped_noise(s.n, band(2100, 2900, 4), "wb2")]) * .3 * (.5 + .5 * np.sin(TAU * q(.41) * u))
     tone = sum(g * np.sin(TAU * q(fq) * u) for fq, g in ((1567.98, 1), (1569.1, .8), (3135.96, .15), (1046.5, .3))) * (.8 + .2 * np.sin(TAU * q(.11) * u))
-    X = s.x; dk = s.duck(R(0, 24), "X.....x...x.....|X..x......x..x..", .45, .2)
+    X = s.x; dk = s.duck(up, "X.....x...x.....|X..x......x..x..", .45, .2)
     o = master(shape(s, {
         "l1": lev(sb, -19.5) + lev(circ(lambda z: lp(z, 900), dp), -24) + lev(rev(X("dr"), HALL, .15), -24) + lev(rev(X("pad"), HALL, .6), -25),
         "l2": lev(rev(X("met"), TANK, .5) + echo(X("met"), s.step * 3 / SR, .55, 7, 300, 2600, loop=True) * .9, -22.5) + lev(rev(X("grn"), TANK, .8), -27),
         "l3": lev(drums(X("hdr"), .3, 1.8), -18.5) + lev(X("hh"), -28) + lev(widen(circ(lambda z: hp(z, 200), dp) * dk, 12, .4), -23) + lev(X("dub") + echo(X("dub"), s.step * 3 / SR, .62, 9, 350, 2400, loop=True), -26) + lev(rev(X("scr"), TANK, .5), -29),
-        "final": lev(rev(X("trm"), HALL, .3), -25) + lev(rev(X("top"), HALL, .5), -26) + lev(drums(X("fdr"), .35), -23),
-    }, [(0, -1.5), (7.9, -.5), (8, 0), (15.9, .5), (16, -3), (19.9, -.5), (20, 1), (24, 1)], [(15, 14)], ("l1",)), ("l1", "l2", "l3"))
+        "final": lev(rev(X("th"), HALL, .4), -20.5) + lev(rev(X("trm"), HALL, .3), -27) + lev(rev(X("top"), HALL, .5), -29) + lev(drums(X("fdr"), .35), -23.5),
+    }, [(0, -1.5), (7.9, -.5), (8, 0), (15.9, .5), (16, -3), (19.9, -.5), (20, 1), (23.9, 1), (24, -4.5), (28, -3.5), (31.5, 0), (32, 0)], [(15, 14), (23, 12)], ("l1",)), ("l1", "l2", "l3"))
     o["air"] = lev(rev(lev(wind, -26) + lev(rev(tone, HALL, .8), -30), HALL, .3), -25); return s, o
 
 
@@ -264,17 +291,20 @@ def haul():
 
 
 def duel():
-    """Tense duel loop. 150 beats a minute, D, 32 bars. Two voices stand left and right and answer each other."""
-    s = Song(150, 32, 4, 36.7081, "duel"); rt = [0, 0, 0, 0, 1, 1, 0, 0, 0, 0, 0, 0, -4, -4, -5, -5] * 2; hot = [*R(8, 32)]
-    s.pat("dr", kick(0, 54), R(0, 32), "X..x............|X..x......x.....", 1); s.pat("clk", lambda i: ratchet(i % 2, 2, .03), R(0, 32), "x...o...x...o...", 1, .2); s.pat("clk", rim(), R(0, 32), "......o.......o.|......o...o...o.", .8, -.3)
+    """Tense duel loop. 150 beats a minute, D, 32 bars. Two voices stand left and right. Seven has the four-note theme on the left; the other one turns it upside down on the right."""
+    s = Song(150, 32, 4, 36.7081, "duel"); rt = [0, 0, 0, 0, 1, 1, 0, 0, 0, 0, 0, 0, -4, -4, -5, -5] + [0, 0, -2, -2, -4, -4, 1, 1] + [0, 0, 3, 3, -4, -4, 1, 1]; hot = [*R(8, 22), *R(24, 32)]
+    s.pat("dr", kick(0, 54), R(0, 32), "X..x............|X..x......x.....", 1); s.pat("dr", kick(0, 54), R(16, 24), "......x...x.....|..........x..x..", .8); s.pat("clk", lambda i: ratchet(i % 2, 2, .03), R(0, 32), "x...o...x...o...", 1, .2); s.pat("clk", rim(), R(0, 32), "......o.......o.|......o...o...o.", .8, -.3)
     nt = []
     for b in R(0, 32): nt += s.notes([b], shift([[(i, 1, 0, 1 if i in (0, 3, 8, 11) else .55) for i in range(16) if i not in (7, 15)]], rt[b]), .7)
     f, g, age = line(nt, s.n, .004); dk = s.duck(R(0, 32), "X..x............", .5, .1); sb = sub(f, g) * dk; gb = grind(f, g, age, .8, .55 + .45 * np.sin(TAU * np.arange(s.n) / (s.bar * 4)) ** 2, "du", 1900) * dk
     for a in R(0, 32, 2):
         c = rt[a]; s.hit("vs", power(c, .4), a, 0, 1, -.85); s.hit("vs", power(c, .12, 73.416, True), a, 3, .8, -.85); s.hit("vs", power(c + 1 if a % 8 == 6 else c, .4, 110.0), a + 1, 0, 1, .85); s.hit("vs", power(c, .12, 110.0, True), a + 1, 3, .8, .85)
-        if a >= 8: play(s, "l", lead, [a], shift([S_CALL[0]], 0), 293.665, 1, -.6); play(s, "r", lead, [a + 1], [[(0, 2, 12), (3, 2, 13), (6, 2, 12), (8, 5, 8 if a % 4 else 7)]], 293.665, 1, .6)
-    s.pat("br", lambda i: snare(i % 2), hot, "....X.......X...|....X..o.o..X..x", 1); s.pat("br", kick(1), hot, "X.x...x...X..x..", .9); s.pat("br", lambda i: hat(.022, i % 3), R(0, 32), "x.xxx.xxx.xxx.xx", .35, .1); s.pat("br", lambda i: tom([78, 104][i % 2]), R(4, 8), "x..x..x..x..x.xx", .8)
+        up = third(c); ask = [[(0, 3, c - 5), (3, 3, c), (6, 2, c + 2), (8, 6, c + up)]]; ans = [[(0, 3, c + 7 + up), (3, 3, c + 7), (6, 2, c + 5), (8, 6, c + (2 if c in (0, 1) else up))]]
+        if 8 <= a < 16: play(s, "l", lead, [a], ask, 587.33, 1, -.6); play(s, "r", lead, [a + 1], ans, 293.665, 1, .6)
+        elif 16 <= a < 24: play(s, "l", lead, [a], shift([S_CALL[0]], c), 293.665, 1, -.6); play(s, "r", lead, [a + 1], shift([[(0, 2, 12), (3, 2, 13), (6, 2, 12), (8, 5, 7)]], c), 293.665, 1, .6)
+        elif a >= 24: [play(s, "l", lead, [a + k], [r], 587.33, 1, -.6) for k, r in enumerate((ask[0], [(0, 10, c + up)]))]; [play(s, "r", lead, [a + k], [r], 293.665, .9, .6) for k, r in enumerate(([(8, 2, c + 12), (11, 2, c + 13), (14, 2, c + 12)], ans[0]))]
+    s.pat("br", lambda i: snare(i % 2), hot, "....X.......X...|....X..o.o..X..x", 1); s.pat("br", kick(1), hot, "X.x...x...X..x..", .9); s.pat("br", lambda i: hat(.022, i % 3), R(0, 32), "x.xxx.xxx.xxx.xx", .35, .1); s.pat("br", lambda i: tom([78, 104][i % 2]), R(4, 8), "x..x..x..x..x.xx", .8); s.pat("br", lambda i: tom([78, 104][i % 2]), [22, 23], "x..x..x..x..x.xx|x..x..x.x.x.xxxx", .8); s.pat("br", lambda i: snare(i % 3), [15, 23, 31], "..........oxxXxX", .8)
     for b in R(0, 32): [s.hit("trm", stab((rt[b], rt[b] + 7, rt[b] + 13), .06, 293.665, 2000, "dt"), b, i, .4 + .6 * (b % 4) / 3 * (i / 15) + .2, .4 * (-1) ** i) for i in range(16)]
     X = s.x
     return s, master(shape(s, {"l1": lev(drums(X("dr"), .2, 1.3), -21) + lev(rev(X("clk"), PLATE, .3), -27) + lev(sb, -22) + lev(gb, -23) + lev(rev(X("vs"), ROOM, .3), -24),
-                      "l2": lev(drums(X("br")), -19) + lev(rev(X("l") + X("r"), PLATE, .3), -22.5) + lev(rev(X("trm"), HALL, .3), -26)}, [(0, -4), (7.9, -1), (8, 0), (15.9, .5), (16, -1), (32, 1)], [(7, 12), (15, 12), (31, 8)]), ("l1", "l2"))
+                      "l2": lev(drums(X("br")), -19) + lev(rev(X("l") + X("r"), PLATE, .3), -22.5) + lev(rev(X("trm"), HALL, .3), -26)}, [(0, -4), (7.9, -1), (8, 0), (15.9, .5), (16, -.5), (21.9, 0), (22, -4), (23.9, -1), (24, 1), (32, 1.5)], [(7, 12), (15, 12), (23, 14), (31, 10)]), ("l1", "l2"))

@@ -58,7 +58,7 @@ public partial class AudioDirector(RaceView race) : Node
         {
             var e = _ears[i] = new Ear { C = panes[i].Craft, Cam = panes[i].Camera, Shift = panes.Length == 1 ? 0 : i % 2 == 0 ? -.45f : .45f };
             for (int k = 0; k < 6; k++) e.Loop[k] = Emitter(k == 0 ? SoundNode.BusSfx : SoundNode.BusWorld, _s.Bank[(int)LoopIds[k]][0]);
-            e.Slug = Emitter(SoundNode.BusSfx, _s.Bank[(int)Sfx.WarnSlug][0]); e.Hound = Emitter(SoundNode.BusSfx, _s.Bank[(int)Sfx.WarnHound][0]);
+            e.Slug = Emitter(SoundNode.BusAlert, _s.Bank[(int)Sfx.WarnSlug][0]); e.Hound = Emitter(SoundNode.BusAlert, _s.Bank[(int)Sfx.WarnHound][0]);
             e.Slug.Position = e.Hound.Position = At(e.Shift * 1.5f);
         }
     }
@@ -94,7 +94,7 @@ public partial class AudioDirector(RaceView race) : Node
     }
 
     /// <summary>Plays one effect in a pool of limited size. rank 3 is never dropped for anything below it.</summary>
-    void Shot(Sfx id, float gain, float pan, int rank = 1, float pitch = 0, float gap = .05f)
+    void Shot(Sfx id, float gain, float pan, int rank = 1, float pitch = 0, float gap = .05f, bool alert = false)
     {
         int k = (int)id; if (gain < .03f || _now - _last[k] < gap || _now - _shown > .5f) return;
         int slot = -1, same = 0, sameAt = -1; float worst = 1e9f, sameWorst = 1e9f;
@@ -109,10 +109,14 @@ public partial class AudioDirector(RaceView race) : Node
         var b = _s.Bank[k]; int n = b.Length, w = n == 1 ? 0 : (_lastVar[k] + _rng.RandiRange(1, n - 1)) % n; _lastVar[k] = w; _last[k] = _now;
         bool tone = SoundBank.Sfx[k].Tone; float p = (tone ? _s.KeyPitch : 1) * (pitch > 0 ? pitch : tone ? 1 : _rng.RandfRange(.95f, 1.05f));
         ref var s = ref _pool[slot]; s.Id = k; s.Rank = rank; s.Gain = gain; s.Ends = _now + (float)b[w].GetLength() / p;
-        s.P.Stream = b[w]; s.P.VolumeDb = Mathf.LinearToDb(gain); s.P.PitchScale = p; s.P.Position = At(pan); s.P.Play();
+        s.P.Stream = b[w]; var bus = alert ? SoundNode.BusAlert : SoundNode.BusWorld; if (s.P.Bus != bus) s.P.Bus = bus; s.P.VolumeDb = Mathf.LinearToDb(gain); s.P.PitchScale = p; s.P.Position = At(pan); s.P.Play();
     }
     /// <summary>A sound that belongs to a player: full level, in their pane.</summary>
-    void Own(Ear e, Sfx id, float gain = 1, int rank = 2, float pitch = 0, float gap = .05f) => Shot(id, gain * (_ears.Length > 1 ? .8f : 1), e.Shift, rank, pitch, gap);
+    void Own(Ear e, Sfx id, float gain = 1, int rank = 2, float pitch = 0, float gap = .05f) => Shot(id, gain * (_ears.Length > 1 && !Warns(id) ? .8f : 1), e.Shift, rank, pitch, gap, Warns(id) || (rank >= 3 && _s.Mix.Air > 0));
+    /// <summary>Sounds a player must act on. They have a bus of their own, which silence in the air and big hits do not touch.</summary>
+    static bool Warns(Sfx id) => id is Sfx.Incoming or Sfx.StrikeWarn or Sfx.Tick or Sfx.FinalLap;
+    /// <summary>In split screen warnings come all the time, so the mix gives way less to each.</summary>
+    float Depth => _ears.Length > 2 ? .9f : 1;
     /// <summary>A sound out on the course: level and pan from the nearest player.</summary>
     void Out(Sfx id, Vector3 pos, float gain = 1, float reach = 32, int rank = 1, float pitch = 0, float gap = .05f)
     {
@@ -174,7 +178,9 @@ public partial class AudioDirector(RaceView race) : Node
             case Ev.RocketExpired:
                 if (e.Value == 1) Out(Sfx.ExplodeFar, pos, .8f, 60); else if (e.Value == 2) Out(Sfx.ShieldBlock, pos, .5f, 25, 1, .8f);
                 break; // 0 is silence: the motor burns out and its loop simply stops
-            case Ev.Warning: if ((them ?? me) is { } w) Own(w, Sfx.Lock, 1, 3); break; // the live warning runs in Warn(), timed to impact
+            case Ev.Warning: // the beeps in Warn() run on to the moment of impact
+                if (them != null) { Own(them, Sfx.Incoming, 1, 3, 1, .12f); Sound.MakeRoom(.7f, Depth); } else if (me != null) Own(me, Sfx.Lock, .6f, 1, 1.12f); // your own shot is nearly there
+                break;
             case Ev.Slammed: Either(Sfx.Slam, e.A, -1, pos, 1, .7f, 22); break;
             case Ev.SlamHit: Either(Sfx.SlamHit, e.A, e.B, pos, 1, .7f, 28, 3); if (them != null) { them.Threat = 1; Sound.Duck(5, .2f); } break;
             case Ev.Bump: Either(Sfx.Bump, e.A, e.B, pos, .35f + .65f * e.Value, .25f + .45f * e.Value, 20, 1); break;
@@ -188,18 +194,18 @@ public partial class AudioDirector(RaceView race) : Node
             case Ev.TurboEmpty: if (me != null) Own(me, Sfx.TurboOff); break; // a rival's empty tank is theirs to know
             case Ev.ShieldUp: Either(Sfx.ShieldUp, e.A, -1, pos, 1, .5f, 14); break;
             case Ev.ShieldEmpty: Either(Sfx.ShieldEmpty, e.A, -1, pos, 1, .5f, 16); break;
-            case Ev.StrikeWarn: if (them != null) Own(them, Sfx.StrikeWarn, 1, 3, 1); else Out(Sfx.StrikeWarn, pos, .45f, 40, 1, 1); break;
+            case Ev.StrikeWarn: if (them != null) { Own(them, Sfx.StrikeWarn, 1.25f, 3, 1); Sound.MakeRoom(1.1f, Depth); } else Out(Sfx.StrikeWarn, pos, .45f, 40, 1, 1); break;
             case Ev.Strike: if (them != null) { Own(them, Sfx.Strike, 1, 3); Sound.Duck(10, .7f); } else { Out(Sfx.Strike, pos, .9f, 60, 2); Shot(Sfx.Thunder, .7f, 0, 1, .9f, 2); } break;
             case Ev.ChargePassed: Either(Sfx.PassZap, e.A, e.B, pos, 1, .7f, 40, 3); break;
             case Ev.ChargeGrounded: Either(Sfx.Ground, e.A, -1, pos, 1, .7f, 35); break;
             case Ev.ChargeBurst: if (them != null) { Own(them, Sfx.Burst, 1, 3); Sound.Duck(10, .6f); } else Either(Sfx.Burst, e.A, -1, pos, .7f, .9f, 55); break;
-            case Ev.ChargeTick: if (me != null && e.Value > .01f) Own(me, Sfx.Tick, 1, 2, MathF.Pow(2, (9 - e.Value) / 12f)); break; // a semitone up each second
+            case Ev.ChargeTick: if (me != null && e.Value > .01f) Own(me, Sfx.Tick, 1.1f + .1f * (9 - e.Value), 3, MathF.Pow(2, (9 - e.Value) / 12f)); if (me != null) Sound.MakeRoom(.14f, Depth); break; // a semitone up each second
             case Ev.WaterWall: Either(Sfx.WaterWall, e.A, -1, pos, 1, .9f, 35); break;
             case Ev.WaterWallHit: Either(Sfx.WaterHit, e.B, e.A, pos, them != null ? 1 : .6f, .8f, 35, 3); if (them != null) { them.Threat = 1; Sound.Duck(6, .3f); } break;
             case Ev.Launched: if (me != null) Own(me, Sfx.Launch); else Out(Sfx.Launch, pos, .4f, 14, 0); break;
             case Ev.Landed:
                 var c = sim.Craft[e.A]; bool wet = sim.Water != null && sim.Course.Routes[c.RouteId].At(c.S).Kind == SurfaceKind.Water; float hard = Math.Clamp(e.Value / 1.2f, .3f, 1);
-                Either(wet ? Sfx.LandWater : Sfx.Land, e.A, -1, pos, hard, .6f * hard, 22, 2); if (wet) { Either(Sfx.Splash, e.A, -1, pos, .7f * hard, .5f * hard, 25, 1); if (me != null) Sound.Duck(2 * hard, .08f); }
+                Either(wet ? Sfx.LandWater : Sfx.Land, e.A, -1, pos, hard, .6f * hard, 22, 2); if (wet) { Either(Sfx.Splash, e.A, -1, pos, .7f * hard, .5f * hard, 25, 1); if (me != null) Own(me, Sfx.SlamDown, Math.Clamp(.22f + e.Value * .5f, .3f, 1), 2, 1); }
                 break;
             case Ev.GateMissed: if (me != null) Own(me, Sfx.GateMiss); break;
             case Ev.GatePassed: if (me != null) Own(me, Sfx.GateOk, .8f, 1); break;
@@ -249,12 +255,12 @@ public partial class AudioDirector(RaceView race) : Node
             m.Rev = Mathf.MoveToward(m.Rev, 0, dt * 1.1f); m.Rpm = Mathf.Lerp(m.Rpm, dead ? 0 : Math.Max(r, m.Rev) + (c.Airborne ? .07f : 0) + (c.TurboOn ? .09f : 0) + (c.State == CraftState.Spinning ? .25f * MathF.Sin(_now * 9) : 0), k);
             m.Load = Mathf.Lerp(m.Load, dead ? 0 : c.TurboOn ? 1.25f : .4f + .6f * Math.Max(c.Input.Accel, m.Rev), k);
             int rank = 0; if (own == null) for (int j = 0; j < craft.Length; j++) if (j != i && EarOf(j) == null && (_near[j] < _near[i] || (_near[j] == _near[i] && j < i))) rank++;
-            float g = own != null ? .6f * _split : rank < Heard ? .62f * Fall(_near[i], 15) * (rank < 3 ? 1 : .7f) : 0; if (c.State is CraftState.Eliminated or CraftState.Waiting) g = 0;
-            float rp = m.Rpm, pitch = (.42f + .58f * MathF.Pow(Math.Max(rp, 0), .85f)) * (own == null ? Doppler(pos, c.Vel.G(), e) : 1); m.Pitch = Mathf.Lerp(m.Pitch, pitch, 1 - MathF.Exp(-14 * dt));
+            float g = own != null ? .74f * _split : rank < Heard ? .62f * Fall(_near[i], 15) * (rank < 3 ? 1 : .7f) : 0; if (c.State is CraftState.Eliminated or CraftState.Waiting) g = 0;
+            float rp = m.Rpm, pitch = (.42f + .58f * MathF.Pow(Math.Max(rp, 0), .85f)) * (own == null ? Doppler(pos, c.Vel.G(), e) : 1 - .035f * MathF.Abs(c.Steer) + .012f * MathF.Sin(_now * .9f + i)); m.Pitch = Mathf.Lerp(m.Pitch, pitch, 1 - MathF.Exp(-14 * dt));
             float pan = own != null ? own.Shift - c.Steer * .08f : PanOf(e, pos);
             Feed(m.P[0], g * (1.05f - .45f * Math.Min(rp, 1)) * (.6f + .4f * m.Load), m.Pitch, pan);
             Feed(m.P[1], g * Mathf.SmoothStep(.04f, .55f, rp) * (.35f + .65f * m.Load), m.Pitch, pan);
-            Feed(m.P[2], g * Mathf.SmoothStep(.25f, 1f, rp) * (own != null ? .75f : 1), m.Pitch, pan);
+            Feed(m.P[2], g * Mathf.SmoothStep(.25f, 1f, rp) * (own != null ? .5f + .12f * m.Load : 1), m.Pitch, pan); // our own whine never stops, so it stays back
         }
     }
     void Cockpit(Ear e, float dt)
@@ -265,7 +271,7 @@ public partial class AudioDirector(RaceView race) : Node
         float ab = racing ? Math.Max(c.Input.AirLeft, c.Input.AirRight) * Math.Clamp(c.Speed / 45, 0, 1) : 0, air = c.Airborne ? 1 : 0;
         if (ab > .4f && !e.Brake) { e.Brake = true; Own(e, Sfx.AirbrakeOn, .8f, 1, 0, .25f); } else if (ab < .1f) e.Brake = false;
         if (e.Turbo && !c.TurboOn && c.TurboTank > 0) Own(e, Sfx.TurboOff, .7f, 1, 0, .3f); e.Turbo = c.TurboOn;
-        Loop(e, L.Wind, MathF.Pow(Math.Clamp(r, 0, 1.4f), 2) * .9f + air * .25f, .7f + .4f * r + .12f * air, 3, dt);
+        Loop(e, L.Wind, MathF.Pow(Math.Clamp(r, 0, 1.4f), 2) * .9f * (1 - .72f * _s.Mix.Air) + (sim.Water == null ? air * .25f : 0), .7f + .4f * r + .12f * air, 3, dt);
         Loop(e, L.Airbrake, ab, .8f + .35f * r, 12, dt);
         Loop(e, L.Scrape, _scrape[c.Index] > .3f ? .35f + .5f * Math.Min(r, 1) : 0, .7f + .45f * r, 16, dt);
         Loop(e, L.Wake, wet && !c.Airborne ? Math.Clamp(r, 0, 1) : 0, .75f + .4f * r, 9, dt);
@@ -292,7 +298,7 @@ public partial class AudioDirector(RaceView race) : Node
     void Beep(AudioStreamPlayer3D p, ref float wait, float ttt, float rise)
     {
         if (ttt > 5.5f || wait > 0) { if (ttt <= 5.5f) wait = Math.Min(wait, Gap(ttt)); else if (wait < 0) wait = 0; return; }
-        float near = 1 - Math.Clamp(ttt / 2.5f, 0, 1); p.PitchScale = 1 + .3f * near * rise; p.VolumeDb = Mathf.LinearToDb((.6f + .5f * near) * (_ears.Length > 2 ? .8f : 1)); p.Play(); wait = Gap(ttt);
+        float near = 1 - Math.Clamp(ttt / 2.5f, 0, 1); p.PitchScale = 1 + .3f * near * rise; p.VolumeDb = Mathf.LinearToDb((.7f + .7f * near) * (_ears.Length > 2 ? .8f : 1)); p.Play(); wait = Gap(ttt); Sound.MakeRoom(.12f, Depth);
     }
     static float Gap(float ttt) => Math.Clamp(ttt * .2f, .135f, .75f);
 
@@ -305,7 +311,9 @@ public partial class AudioDirector(RaceView race) : Node
             int slot = -1, free = -1; for (int s = 0; s < RocketSlots; s++) { if (_rkId[s] == r.Id) slot = s; else if (_rkId[s] < 0) free = s; }
             var pos = r.Pos.G(); var e = Nearest(pos, out float d);
             if (slot < 0) { if (free < 0 || d > 160) continue; slot = free; _rkId[slot] = r.Id; _rk[slot].Stream = _s.Bank[(int)(r.Kind == PadKind.Slug ? Sfx.SlugLoop : Sfx.HoundLoop)][0]; _rkPitch[slot] = 1; }
-            _rkPitch[slot] = Mathf.Lerp(_rkPitch[slot], Doppler(pos, r.Vel.G(), e), 1 - MathF.Exp(-16 * dt)); Feed(_rk[slot], .9f * Fall(d, 26), _rkPitch[slot], PanOf(e, pos));
+            // It leaves the rail low and soft and burns up to a scream. Burn is zero once a rocket flies at full speed from the start.
+            float u = r.Burn <= 0 ? 1 : Math.Clamp(1 - (r.Top - r.Vel.Length()) / (r.Kind == PadKind.Slug ? Tuning.SlugSpeed : Tuning.HoundSpeed), 0, 1);
+            _rkPitch[slot] = Mathf.Lerp(_rkPitch[slot], Doppler(pos, r.Vel.G(), e) * (.62f + .46f * u), 1 - MathF.Exp(-16 * dt)); Feed(_rk[slot], (.45f + .6f * u) * Fall(d, 26 + 10 * u), _rkPitch[slot], PanOf(e, pos));
         }
     }
     void Zone(float k)
@@ -322,7 +330,7 @@ public partial class AudioDirector(RaceView race) : Node
             var c = e.C; int near = 0; foreach (var o in sim.Craft) if (o != c && o.Active && System.Numerics.Vector3.DistanceSquared(o.Pos, c.Pos) < 45 * 45) near++;
             float lapPart = sim.Laps > 1 ? (c.Lap - 1f) / (sim.Laps - 1) : c.Quarter / 3f;
             float heat = !sim.Started ? .05f : .14f + .15f * Math.Min(near, 3) + .2f * Math.Clamp(lapPart, 0, 1) + .35f * e.Threat + (c.TurboOn ? .15f : 0) + (c.Place <= 3 ? .1f : 0); want = Math.Max(want, heat);
-            if (c.Airborne && c.AirTime > .16f && sim.Water != null && sim.Course.Routes[c.RouteId].At(c.S).Kind == SurfaceKind.Water) flying++;
+            if (c.Airborne && c.AirTime > .12f && sim.Water != null && sim.Course.Routes[c.RouteId].At(c.S).Kind == SurfaceKind.Water) flying++;
         }
         m.Intensity = _done ? .3f : Math.Min(want, 1); m.Air = _done ? 0 : flying / _ears.Length;
         foreach (var c in sim.Craft)

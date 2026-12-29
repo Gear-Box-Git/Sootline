@@ -66,12 +66,17 @@ def _(v): n = n_(.8); t = t_(n); return drive(boom(n, 240, 48, .13) * 1.1 + tvf(
 @fx("slam_hit", -11, 2)
 def _(v): n = n_(1.1); k = [1, .9][v]; return wet(drive(boom(n, 210, 41 * k, .2) * 1.2 + modal(np.array([173, 296, 505, 830, 1370, 2210]) * k, [.3, .24, .18, .12, .08, .05], [1, .9, .8, .6, .4, .3], n, f"sh{v}") * .7 + dist(n, f"shn{v}", .06, 400, 8000) * 2 + debris(n, f"shd{v}", 14, .2) * .3, 2), ROOM, .3)
 # ---------------------------------------------------------------- rockets
+# A rocket drops off the rail with a clank, coughs, then burns up to speed. The loop takes over as this fades.
 @fx("slug_fire", -14, 2)
-def _(v): n = n_(.6); t = t_(n); return drive(boom(n, 260, 55, .06) + tvf(white(n, f"sf{v}"), 6500 * np.exp(-t / .07) + 500, 1.2) * np.exp(-t / .1) * 2.6 + sine(1500 * np.exp(-t / .1) + 180, n) * np.exp(-t / .08) * .4, 1.8)
+def _(v):
+    n = n_(1.05); t = t_(n); u = np.clip((t - .1) / .5, 0, 1); k = [1, .92][v]; burn = np.clip((t - .09) / .03, 0, 1) * np.exp(-np.maximum(t - .45, 0) / .16)
+    return drive(mix(n, (modal(np.array([310, 742, 1490, 2380]) * k, [.05, .04, .03, .02], [1, .8, .6, .4], n_(.3), f"rail{v}"), 0, .7), (boom(n_(.5), 260, 55, .07), .09, 1.1)) + tvf(white(n, f"sf{v}"), 700 + 3600 * u ** 1.5, 1.2) * burn * (.7 + .5 * u) * 1.7 + saw((90 + 150 * u) * k, n) * burn * .22, 1.7)
 @fx("slug_loop", -20, loop=True)
 def _(v): n = loop_n(1); return shaped_noise(n, band(700, 3200, 2), "sll") * (1 + .4 * lfo(n, 83)) + .15 * saw(166.0, n)
 @fx("hound_fire", -15, 2)
-def _(v): n = n_(.95); t = t_(n); f = (380 + 900 * (1 - np.exp(-t / .3))) * (1 + .05 * np.sin(TAU * 23 * t)); return drive(boom(n, 170, 60, .07) * .8 + tvf(white(n, f"hf{v}"), 900 + 3400 * np.minimum(1, t / .35), 1.6) * np.minimum(1, t / .03) * np.exp(-t / .32) * 1.8 + pulse(f, n, .3) * np.exp(-t / .3) * .4, 1.5)
+def _(v):
+    n = n_(1.2); t = t_(n); u = np.clip((t - .12) / .65, 0, 1); f = (300 + 720 * u) * [1, .94][v] * (1 + .05 * np.sin(TAU * 23 * t)); burn = np.clip((t - .1) / .04, 0, 1) * np.exp(-np.maximum(t - .6, 0) / .2)
+    return drive(mix(n, (modal([420, 990, 1880], [.04, .03, .02], [1, .7, .5], n_(.3), f"hrail{v}"), 0, .6), (boom(n_(.4), 170, 60, .07), .1, .8)) + tvf(white(n, f"hf{v}"), 700 + 3200 * u, 1.6) * burn * 1.5 + pulse(f, n, .3) * burn * (.25 + .2 * u), 1.5)
 @fx("hound_loop", -19, loop=True)
 def _(v):
     n = loop_n(1); u = np.arange(n) / n; f = 620 * (1 + .16 * lfo(n, 9)); f = cyc(f); return drive(pulse(f, n, .3) * .5 * (1 + .5 * lfo(n, 18)) + shaped_noise(n, band(900, 4200, 1.5), "hll") * 1.2, 1.5)
@@ -81,6 +86,11 @@ def _(v):
     return wet(drive(x + debris(n, f"exd{v}", 34, .4) * .35, 2.1), YARD, .3)
 @fx("explode_far", -18, 2)
 def _(v): n = n_(2.0); t = t_(n); x = tvf(white(n, f"ef{v}"), 700 * np.exp(-t / .3) + 110, .8) * swell(n, .02) * np.exp(-t / .5) * 3 + boom(n, 80, 32, .4) * .7; return lp(wet(x, HALL, .5), 1500)
+@fx("incoming", -12)
+def _(v):
+    """A second and a half to go: two hard barks and a short climb. Built round 2 kHz, above the engines and between the hats and the riff."""
+    n = n_(.62); bark = lambda f, d: drive(bleep(f, d, 2.6, 1.5, d * .8) + .5 * pulse(f, n_(d + .05), .25), 2); t = t_(n_(.34)); up = drive(np.sin(TAU * np.cumsum(1480 + 1100 * (t / .34) ** 1.5) / SR + 1.5 * np.sin(TAU * 740 * t)), 1.6) * np.minimum(1, t / .01) * np.minimum(1, (.34 - t) / .05)
+    return mix(n, (bark(1480, .09), 0, 1), (bark(1480, .09), .13, 1), (up, .27, .85), (rim(), 0, .4))
 # ---------------------------------------------------------------- shield
 @fx("shield_up", -19)
 def _(v): n = n_(.5); t = t_(n); return sum(sine(f * (1 - .5 * np.exp(-t / .05)), n) * np.exp(-t / d) for f, d in ((392, .2), (588, .16), (1176, .1))) * swell(n, .015) * .4 + bp(white(n, "su"), 1800, 6000) * np.exp(-((t - .06) / .035) ** 2)
@@ -141,6 +151,11 @@ def _(v): n = n_(.7); t = t_(n); return tvf(white(n, "la"), 400 + 2200 * t / .7,
 def _(v): n = n_(.7); k = [1, .9][v]; return drive(boom(n, 140, 45 * k, .13) * 1.2 + modal(np.array([160, 288, 470, 905]) * k, [.1, .08, .06, .04], [1, .7, .5, .3], n, f"ld{v}") * .5 + dist(n, f"ldn{v}", .05, 300, 4500) + mix(n, (hiss(.35), .05, .35)), 1.7)
 @fx("land_water", -12, 2)
 def _(v): n = n_(1.4); t = t_(n); k = [1, .9][v]; return drive(boom(n, 150, 38 * k, .24) * 1.3 + tvf(white(n, f"lw{v}"), 5200 * np.exp(-t / .18) + 350, .8) * np.exp(-t / .3) * 2.6 + bubbles(n, f"lwb{v}", 200, .3) * .15, 1.7)
+@fx("slam_down", -11, tone=True)
+def _(v):
+    """The floor comes back: a drop of a fifth into the bottom, with the hull ringing. Tuned, because the music lands with it."""
+    n = n_(1.5); t = t_(n); x = drive(np.sin(TAU * np.cumsum(36.708 + 110 * np.exp(-t / .05)) / SR) * np.exp(-t / .42), 2.4) + np.sin(TAU * 73.416 * t) * np.exp(-t / .3) * .4
+    return drive(x + modal([146.8, 220, 440, 587.3], [.3, .22, .12, .08], [.6, .4, .2, .12], n, "sd") * .6 + dist(n, "sdn", .05, 250, 4500) * 1.3, 1.7)
 @fx("wake", -24, loop=True)
 def _(v): n = loop_n(3); r = rs("wk"); c = np.interp(np.arange(n), np.linspace(0, n, 61), np.append(g := r.random(60), g[0])); return shaped_noise(n, band(350, 3000, 1), "wk") * (.5 + c) + shaped_noise(n, band(60, 220, 2), "wk2") * (1 + .4 * lfo(n, 13)) * .8
 # ---------------------------------------------------------------- race
@@ -150,8 +165,11 @@ def _(v): n = n_(2.8); t = t_(n); s = fit(E["explode"][0](1)[0], n); w = saw(260
 def _(v): n = n_(1.0); t = t_(n); return tvf(white(n, "rj"), 300 * 14 ** np.minimum(1, t / .5), 2, "bp") * np.exp(-((t - .4) / .25) ** 2) * 3 + mix(n, (pipe(293.66, .2), .3, .5), (pipe(440, .3), .42, .6))
 @fx("lap", -17, tone=True)
 def _(v): n = n_(.9); return wet(mix(n, (pipe(587.33, .25), 0, .8), (pipe(880, .35), .1, .9), (rim(), 0, .4)), ROOM, .25)
-@fx("final_lap", -13, tone=True)
-def _(v): n = n_(2.0); return wet(mix(n, (press(), 0, .8), *((horn(f, .18, 1.7, .012), a, .5) for a in (0, .22) for f in (293.66, 440)), *((horn(f, 1.0, 1.7, .012), .44, .5) for f in (311.1, 466.2, 622.3)), (snare(1), .22, .5), (kick(2), .44, .9), (anvil(1, .5), .44, .4)), HALL, .3)
+@fx("final_lap", -12, tone=True)
+def _(v):
+    """Seven's four notes, shouted. The last lap's music takes them up from here."""
+    n = n_(2.4); tune = ((220, 0, .16), (293.66, .2, .16), (329.63, .4, .16), (349.23, .6, 1.1)); y = [(horn(f * k, d + .05, 1.8, .01, f"fl{k}"), a, g) for f, a, d in tune for k, g in ((1, .5), (2, .45))]
+    return wet(mix(n, (press(), 0, .8), (kick(2), .6, .9), (snare(1), .2, .4), (snare(1), .4, .5), (anvil(1, .5), .6, .4), (horn(440, 1.1, 1.6, .01), .6, .35), *y), HALL, .3)
 @fx("count", -15, tone=True)
 def _(v): n = n_(.5); return drive(mix(n, (press()[:n], 0, .7), (horn(293.66, .2, 1.2, .006), 0, .8)), 1.3)
 @fx("go", -11, tone=True)
@@ -186,7 +204,7 @@ def _(v): n = n_(.8); return mix(n, (chain(1, 12, .3), 0, .6), (ratchet(0, 5, .0
 @fx("ui_fit", -16)
 def _(v): n = n_(1.1); return wet(mix(n, (ratchet(2, 9, .038), 0, .8), (ratchet(1, 6, .034), .42, .8), (press()[:n_(.6)], .66, .7), (anvil(.8, .2), .67, .5)), ROOM, .3)
 @fx("ui_weld", -20)
-def _(v): n = n_(1.5); t = t_(n); g = rs("we").random(n) < .02; c = (sg.lfilter([1], [1, -.8], g * rs("we2").uniform(-1, 1, n))); buzz = saw(100.0, n) * .3 * (.6 + .4 * np.sign(lp(white(n, "wez"), 25))); return fades((hp(c, 900) * 1.6 + bp(white(n, "wen"), 2500, 9000) * .8 + hp(buzz, 200)) * (.75 + .25 * np.sin(TAU * 3 * t)), .01, .15)
+def _(v): n = n_(1.5); t = t_(n); g = rs("we").random(n) < .02; c = (sg.lfilter([1], [1, -.8], g * rs("we2").uniform(-1, 1, n))); buzz = saw(100.0, n) * .3 * (.6 + .4 * np.sign(lp(white(n, "wez"), 25))); return fades(eq(hp(c, 900) * 1.6 + bp(white(n, "wen"), 2500, 9000) * .6 + hp(buzz, 200), ("pk", 3400, .7, -5)) * (.75 + .25 * np.sin(TAU * 3 * t)), .01, .15)
 @fx("ui_scrap", -17)
 def _(v): n = n_(1.3); return wet(mix(n, (sheet(0), 0, .8), (sheet(2), .13, .6)) + debris(n, "scp", 40, .3) * .7, ROOM, .3)
 @fx("ui_give", -20, tone=True)
