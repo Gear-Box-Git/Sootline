@@ -7,6 +7,7 @@ public static class WorldBuilder
 {
     public static Node3D Build(RaceSim sim)
     {
+        if (sim.Water != null && sim.Course.Routes.Any(r => r.Samples.Any(s => s.Kind == SurfaceKind.Water))) return SumpWorld.Build(sim);
         var root = new Node3D { Name = "Course" };
         root.AddChild(new DirectionalLight3D { RotationDegrees = new(-40, 40, 0), LightEnergy = 1.2f });
         root.AddChild(new WorldEnvironment { Environment = new Godot.Environment { BackgroundMode = Godot.Environment.BGMode.Color, BackgroundColor = new("8a7f6c"), AmbientLightSource = Godot.Environment.AmbientSource.Color, AmbientLightColor = new("b0a080"), AmbientLightEnergy = .6f } });

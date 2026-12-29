@@ -12,7 +12,7 @@
 - **Core decides, game shows.** The game reads `RaceSim` state and drains `RaceSim.Events` after each tick. It never writes state back except through `CraftInput`.
 - **Everyone drives through `CraftInput`.** Rivals get no hidden help.
 - **Deterministic:** no `System.Random`, clock or threads in Core. Use `RaceSim.Rng` or your own seeded `Rng`.
-- **One water.** `WaterField.Height` is the only surface. The shader reproduces it: BaseY + capTanh(grid + swell) + walls.
+- **One water.** `WaterField.Height` is the only surface. The shader copy is `water_field.gdshaderinc`: BaseY + capTanh(grid + swell) + walls. Change both together, then run `--watercheck`.
 - **All tuning** lives in `Sim/Tuning.cs`.
 - +Y up, forward is local -Z, metres, seconds. Positive lateral and steer are right.
 - Presentation interpolates between ticks (`CraftVisual.Shown`). Never read `Craft.Pos` for drawing a moving craft.
@@ -24,3 +24,12 @@
 - `dotnet test` for rules; `dotnet run -c Release --project tools/Sim -- race stacks1 Rated` for a race report.
 - `tools/shot.sh out.png --race stacks1 --players 1 --at 12` renders one real frame without a display.
 - `tools/export.sh` builds the Windows download.
+
+## Sump scenery names
+`SumpWorld.Build(RaceSim)` dresses any course with water.
+- `Course.Obstacles` looks: `rigleg`, `tanker`, `pile`, `wreck`.
+- `Course.Landmarks` looks and what Size means: `rig` (deck length), `tanker` (hull length), `crane` and `pumpjack` (height), `tank` (diameter), `smoke` (plume height).
+- A `rig` whose Lat lies inside the course gets no legs. Its deck stands on nearby `rigleg` obstacles.
+- Render layers 17 to 20 hold each player's next-gate signs.
+
+Water tools: `dotnet run -c Release --project tools/WaterLab -- Rated cruise` reports the ride per lap. Game switches `--wall`, `--eye`, `--spy`, `--watercheck` and `--waterstats` are described in `WaterDev.cs`.

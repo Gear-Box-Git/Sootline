@@ -5,8 +5,10 @@ namespace Sootline.Core;
 /// <summary>
 /// The Sump's surface: a small natural swell plus a persistent grid that craft carve. One field serves physics and
 /// every camera, so all players see and feel the same water.
-/// Fresh wake is tall and settles in about 20 seconds to a residue. Residue stays all race and builds with each lap,
-/// so the leader meets the calmest water and the pack behind meets ramps.
+/// Each pass leaves two marks. A fresh wake shows at once and settles in about 9 s. A deep share surfaces slowly and
+/// stays all race as long rollers. So the leader meets only settled water, the pack meets that plus fresh wake, and
+/// every lap is bigger than the last. Roller crests sit at fixed distances along the course, so wakes from many craft
+/// and laps add up into ramps a driver can learn, never into noise.
 /// </summary>
 public sealed class WaterField
 {
@@ -14,23 +16,25 @@ public sealed class WaterField
     public readonly float Cell; public readonly Vector2 Origin; public readonly float BaseY;
     /// <summary>Metres of displacement relative to swell. Row-major [z*N+x]. Upload this to the GPU.</summary>
     public readonly float[] Total = new float[N * N];
-    readonly float[] _fresh = new float[N * N], _keep = new float[N * N];
+    /// <summary>Foam cover 0..1 for the renderer. Never read by physics.</summary>
+    public readonly float[] Foam = new float[N * N];
+    readonly float[] _fresh = new float[N * N], _keep = new float[N * N], _deep = new float[N * N];
     readonly float _swellBase; public float SwellAmp { get; private set; }
     int _slice; const int Slices = 32;
-    public struct Wall { public Vector2 Pos, Dir; public float Age; public int Owner; public bool Spent; }
+    public struct Wall { public Vector2 Pos, Dir; public float Age; public int Owner; public bool Spent; public float SpentAge; }
     public readonly List<Wall> Walls = [];
 
     /// <summary>Swell: direction x,z, wavelength, share of SwellAmp. The shader uses the same table.</summary>
-    public static readonly Vector4[] Swells = [new(.86f, .51f, 96f, .46f), new(-.42f, .91f, 61f, .28f), new(.31f, -.95f, 37f, .17f), new(-.97f, -.24f, 23f, .09f)];
+    public static readonly Vector4[] Swells = [new(.86f, .51f, 142f, .46f), new(-.42f, .91f, 91f, .28f), new(.31f, -.95f, 57f, .17f), new(-.97f, -.24f, 34f, .09f)];
 
     public WaterField(WaterSpec spec)
     {
-        Cell = spec.Size / N; Origin = spec.Centre - new Vector2(spec.Size * .5f); BaseY = spec.BaseY; _swellBase = .55f * spec.Swell; SwellAmp = _swellBase;
+        Cell = spec.Size / N; Origin = spec.Centre - new Vector2(spec.Size * .5f); BaseY = spec.BaseY; _swellBase = Tuning.SwellBase * spec.Swell; SwellAmp = _swellBase;
     }
 
     /// <summary>Label for the HUD: 0 calm, 1 building, 2 heavy.</summary>
     public int SwellLevel { get; private set; }
-    public void SetLeaderLap(int lap) { SwellAmp = _swellBase * (1f + .55f * Math.Max(0, lap - 1)); SwellLevel = Math.Clamp(lap - 1, 0, 2); }
+    public void SetLeaderLap(int lap) { SwellAmp = _swellBase * (1f + Tuning.SwellPerLap * Math.Clamp(lap - 1, 0, 3)); SwellLevel = Math.Clamp(lap - 1, 0, 2); }
 
     public static float Swell(float x, float z, float t, float amp)
     {
@@ -43,20 +47,26 @@ public sealed class WaterField
         return h * amp;
     }
 
+    /// <summary>Height of the water walls alone. The crest is widest in the middle and falls away at both ends.</summary>
     public float WallHeight(float x, float z)
     {
         float h = 0;
         foreach (var w in Walls)
         {
             float dx = x - w.Pos.X, dz = z - w.Pos.Y;
-            float along = dx * w.Dir.X + dz * w.Dir.Y, across = dx * -w.Dir.Y + dz * w.Dir.X;
-            if (MathF.Abs(along) > Tuning.WallThickness * 3 || MathF.Abs(across) > Tuning.WallHalfWidth * 1.5f) continue;
-            h = MathF.Max(h, WallAmp(w) * MathF.Exp(-along * along / (Tuning.WallThickness * Tuning.WallThickness)) * (1 - MathX.SmoothStep(Tuning.WallHalfWidth * .6f, Tuning.WallHalfWidth * 1.5f, MathF.Abs(across))));
+            float along = dx * w.Dir.X + dz * w.Dir.Y, across = dx * -w.Dir.Y + dz * w.Dir.X, th = WallThick(w);
+            if (MathF.Abs(along) > th * 3 || MathF.Abs(across) > Tuning.WallHalfWidth * 1.5f) continue;
+            h = MathF.Max(h, WallAmp(w) * Crest(w, across) * MathF.Exp(-along * along / (th * th)) * (1 - MathX.SmoothStep(Tuning.WallHalfWidth * .6f, Tuning.WallHalfWidth * 1.5f, MathF.Abs(across))));
         }
         return h;
     }
     /// <summary>Current crest height. A wall that has stopped someone sags into a ramp.</summary>
-    public static float WallAmp(in Wall w) => Tuning.WallHeight * (w.Spent ? .55f : 1f) * MathX.SmoothStep(0, .28f, w.Age) * (1 - MathX.SmoothStep(Tuning.WallLife * .55f, Tuning.WallLife, w.Age));
+    public static float WallAmp(in Wall w) => MathX.Lerp(Tuning.WallHeight, Tuning.RampHeight, Sag(w)) * MathX.SmoothStep(0, .28f, w.Age) * (1 - MathX.SmoothStep(Tuning.WallLife * .55f, Tuning.WallLife, w.Age));
+    /// <summary>Current half thickness along the direction of travel. It spreads as the wall sags, which makes the ramp gentle.</summary>
+    public static float WallThick(in Wall w) => MathX.Lerp(Tuning.WallThickness, Tuning.RampThickness, Sag(w));
+    /// <summary>Uneven crest line, so a wall reads as water. Differs for each wall and matches the shader.</summary>
+    static float Crest(in Wall w, float across) => 1 + .1f * MathF.Sin(across * .47f + w.Pos.X) + .05f * MathF.Sin(across * 1.13f + w.Pos.Y);
+    static float Sag(in Wall w) => w.Spent ? MathX.SmoothStep(0, .3f, w.SpentAge) : 0;
 
     public float Grid(float x, float z)
     {
@@ -80,35 +90,50 @@ public sealed class WaterField
         return Vector3.Normalize(new(Height(x - e, z, t) - Height(x + e, z, t), 2 * e, Height(x, z - e, t) - Height(x, z + e, t)));
     }
 
-    /// <summary>Carves a V wake behind a craft touching the water. Call each tick; strength scales with distance moved.</summary>
-    public void StampWake(Vector3 pos, Vector3 vel, float dt)
+    /// <summary>What a craft's skids feel: the surface averaged over its own length, so chop smaller than the craft never kicks it.</summary>
+    public (float h, Vector3 n) Ride(Vector3 pos, Vector3 fwd, float t)
+    {
+        var f = new Vector2(fwd.X, fwd.Z); float l = f.Length(); f = l > .01f ? f / l : new(0, -1); var r = new Vector2(-f.Y, f.X);
+        float x = pos.X, z = pos.Z; const float A = Tuning.RideReach, B = Tuning.RideReach * .7f;
+        float c = Height(x, z, t), a = Height(x + f.X * A, z + f.Y * A, t), b = Height(x - f.X * A, z - f.Y * A, t);
+        float p = Height(x + r.X * B, z + r.Y * B, t), q = Height(x - r.X * B, z - r.Y * B, t);
+        float sf = Math.Clamp((a - b) / (2 * A), -Tuning.RideSlope, Tuning.RideSlope), sr = Math.Clamp((p - q) / (2 * B), -Tuning.RideSlope, Tuning.RideSlope);
+        return (c * .4f + (a + b) * .2f + (p + q) * .1f, Vector3.Normalize(new(-f.X * sf - r.X * sr, 1, -f.Y * sf - r.Y * sr)));
+    }
+
+    /// <summary>Roller shape along the course: +1 at a rounded crest, about -.6 in the long trough, zero on average.</summary>
+    static float Roller(float phase) => (MathF.Exp(1.1f * (MathF.Cos(phase) - 1)) - .441f) / .559f;
+
+    /// <summary>
+    /// Carves the wake of a craft touching the water. Call each tick. phase is the craft's place in the course's roller
+    /// pattern in radians and set (0..1) how strong the pattern is there. Depth depends on metres covered, not on tick count.
+    /// </summary>
+    public void StampWake(Vector3 pos, Vector3 vel, float phase, float dt, float set = 1)
     {
         var v = new Vector2(vel.X, vel.Z); float sp = v.Length();
         if (sp < 12) return;
-        var d = v / sp; var side = new Vector2(-d.Y, d.X);
-        // Ridges are broken into humps along the path, so crossing or following them gives ramps.
-        float phase = (pos.X * d.X + pos.Z * d.Y) * (MathX.Tau / 46f);
-        float hump = .55f + .45f * MathF.Sin(phase);
-        float amt = MathF.Min(1.25f, sp / 70f) * sp * dt / 6f * 1.35f;
+        var d = v / sp; const float R = 4.6f, R2 = R * R * 2.6f, ReachA = 11f, Side = 5.2f, V2 = 9f, Wide2 = R2 * 3f, ReachC = 17f, Reach = 20f;
+        // Total depth of one pass is spread over the splat's own length along the path.
+        float amt = MathF.Min(1.25f, sp / 70f) * sp * dt / MathF.Sqrt(MathF.PI * R2), foam = MathF.Min(1f, sp / 60f) * sp * dt * .075f;
+        float roll = Roller(phase) * set, deep = amt * roll * Tuning.WakeDeep, fresh = amt * roll * Tuning.WakeFresh, vee = amt * Tuning.WakeVee;
         var c = new Vector2(pos.X, pos.Z) - d * 4f;
-        Splat(c + side * 5.2f, 3.4f, amt * hump); Splat(c - side * 5.2f, 3.4f, amt * hump); Splat(c, 2.8f, -amt * .55f);
-    }
-    public void Splat(Vector2 p, float radius, float amount)
-    {
-        float r2 = radius * radius * 2.6f; float reach = radius * 2.4f;
-        int x0 = Math.Max(0, (int)((p.X - reach - Origin.X) / Cell)), x1 = Math.Min(N - 1, (int)((p.X + reach - Origin.X) / Cell) + 1);
-        int z0 = Math.Max(0, (int)((p.Y - reach - Origin.Y) / Cell)), z1 = Math.Min(N - 1, (int)((p.Y + reach - Origin.Y) / Cell) + 1);
-        const float cap = Tuning.WakeCap;
+        int x0 = Math.Max(0, (int)((c.X - Reach - Origin.X) / Cell)), x1 = Math.Min(N - 1, (int)((c.X + Reach - Origin.X) / Cell) + 1);
+        int z0 = Math.Max(0, (int)((c.Y - Reach - Origin.Y) / Cell)), z1 = Math.Min(N - 1, (int)((c.Y + Reach - Origin.Y) / Cell) + 1);
         for (int z = z0; z <= z1; z++) for (int x = x0; x <= x1; x++)
             {
-                float dx = Origin.X + (x + .5f) * Cell - p.X, dz = Origin.Y + (z + .5f) * Cell - p.Y;
-                float g = MathF.Exp(-(dx * dx + dz * dz) / r2);
-                if (g < .02f) continue;
+                float dx = Origin.X + (x + .5f) * Cell - c.X, dz = Origin.Y + (z + .5f) * Cell - c.Y;
+                float along = dx * d.X + dz * d.Y, across = MathF.Abs(dx * -d.Y + dz * d.X);
+                if (MathF.Abs(along) > ReachA || across > ReachC) continue;
+                float ga = MathF.Exp(-along * along / R2), wide = ga * MathF.Exp(-across * across / Wide2);
+                float e = across - Side, ridge = ga * MathF.Exp(-e * e / V2), keel = ga * MathF.Exp(-across * across / V2);
                 int i = z * N + x;
-                float a = amount * g, room = Math.Clamp(1 - MathF.Sign(a) * Total[i] / cap, 0, 1);
-                _fresh[i] += a * .62f * room; _keep[i] += a * .38f * room;
+                _deep[i] = Add(_deep[i], deep * wide, Tuning.DeepCap);
+                _fresh[i] = Add(_fresh[i], fresh * wide + vee * (ridge - .8f * keel), Tuning.FreshCap);
                 Total[i] = _fresh[i] + _keep[i];
+                Foam[i] += (.85f - Foam[i]) * MathF.Min(1, foam * (MathF.Exp(-e * e / 3.5f) * ga + keel * .55f));
             }
+        // Growth slows as it nears the cap, so a hundred passes are no taller than the rules allow.
+        static float Add(float now, float a, float cap) => now + a * Math.Clamp(1 - MathF.Sign(a) * now / cap, 0, 1);
     }
 
     public void AddWall(Vector3 pos, Vector3 fwd, int owner)
@@ -118,18 +143,23 @@ public sealed class WaterField
         Walls.Add(new Wall { Pos = new Vector2(pos.X, pos.Z) - d * 9f, Dir = d, Owner = owner });
     }
 
-    /// <summary>Settles fresh wake a slice at a time, so cost is flat every tick.</summary>
+    /// <summary>Settles fresh wake and surfaces deep rollers a slice at a time, so cost is flat every tick.</summary>
     public void Step(float dt)
     {
-        for (int i = Walls.Count - 1; i >= 0; i--) { var w = Walls[i]; w.Age += dt; if (w.Age > Tuning.WallLife) Walls.RemoveAt(i); else Walls[i] = w; }
-        float k = MathF.Exp(-dt * Slices / 9f), kk = MathF.Exp(-dt * Slices / 400f);
-        int a = N * N / Slices * _slice, len = N * N / Slices; _slice = (_slice + 1) % Slices;
-        var f = _fresh.AsSpan(a, len); var r = _keep.AsSpan(a, len); var t = Total.AsSpan(a, len);
-        int w8 = Vector<float>.Count; var vk = new Vector<float>(k); var vkk = new Vector<float>(kk);
-        for (int i = 0; i < len; i += w8)
+        for (int i = Walls.Count - 1; i >= 0; i--)
         {
-            var vf = new Vector<float>(f[i..]) * vk; var vr = new Vector<float>(r[i..]) * vkk;
-            vf.CopyTo(f[i..]); vr.CopyTo(r[i..]); (vf + vr).CopyTo(t[i..]);
+            var w = Walls[i]; w.Age += dt; if (w.Spent) w.SpentAge += dt;
+            if (w.Age > Tuning.WallLife) Walls.RemoveAt(i); else Walls[i] = w;
+        }
+        float ds = dt * Slices;
+        var k = new Vector<float>(MathF.Exp(-ds / Tuning.FreshSettle)); var kk = new Vector<float>(MathF.Exp(-ds / 400f));
+        var up = new Vector<float>(1 - MathF.Exp(-ds / Tuning.DeepRise)); var kf = new Vector<float>(MathF.Exp(-ds / 5f));
+        int a = N * N / Slices * _slice, len = N * N / Slices; _slice = (_slice + 1) % Slices;
+        var f = _fresh.AsSpan(a, len); var r = _keep.AsSpan(a, len); var q = _deep.AsSpan(a, len); var t = Total.AsSpan(a, len); var o = Foam.AsSpan(a, len);
+        for (int i = 0; i < len; i += Vector<float>.Count)
+        {
+            var vf = new Vector<float>(f[i..]) * k; var vq = new Vector<float>(q[i..]) * kk; var vr = new Vector<float>(r[i..]); vr += (vq - vr) * up;
+            vf.CopyTo(f[i..]); vq.CopyTo(q[i..]); vr.CopyTo(r[i..]); (vf + vr).CopyTo(t[i..]); (new Vector<float>(o[i..]) * kf).CopyTo(o[i..]);
         }
     }
 }

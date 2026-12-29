@@ -14,6 +14,6 @@ public static partial class CourseLibrary
     public static IReadOnlyCollection<string> Ids => Makers.Keys;
     public static Course Get(string id)
     {
-        lock (Cache) { if (!Cache.TryGetValue(id, out var c)) Cache[id] = c = Makers[id](); return c; }
+        lock (Cache) { if (!Cache.TryGetValue(id, out var c)) Cache[id] = c = id == "sumptest" ? SumpTest() : Makers[id](); return c; }
     }
 }
