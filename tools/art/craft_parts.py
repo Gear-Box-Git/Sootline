@@ -55,7 +55,7 @@ def turbine(b, stat, fanname, c, R, L, nozzle="cone", rn=None, slots=(PAINT, STE
     if nozzle == "ring": noz[3:6] = [(rn*1.04, zr-.17), (rn*1.2, zr-.15), (rn*1.2, zr-.03)]
     bump = None
     if nozzle == "petal" and not low(): bump = lambda i, j: (.018*R*(1 if j % 2 else -1) if 2 < i < 7 else 0)
-    n = 30 if R > .5 else 24
+    n = 30 if R > .5 else 22
     lathe(m, noz, cx, nsl, n=n, wear=[.3, .5, .1, .2, .6, .9, .8, .1, 0, 0, 0], heat=nh, bump=bump, smooth=30)
     # drum: outside to nozzle, back through the inside to the intake
     lathe(m, outer + [(R*.6, zn+.01), (R*.6, zf+.42), (R*.93, zf+.40), (R*.93, zf+.05)], cx, sl + [BLACK, BLACK, BLACK, BLACK], n=n, wear=we + [0]*4, smooth=30, num=num)
@@ -72,7 +72,7 @@ def turbine(b, stat, fanname, c, R, L, nozzle="cone", rn=None, slots=(PAINT, STE
     if stators and not low():
         for i in range(stators): Q = RZ(360*i/stators+20); tube(m, [cx+A(0, 0, zf-.05)+Q@A(0, R*.06, 0), cx+A(0, 0, zf-.03)+Q@A(0, R*.55, 0), cx+A(0, 0, zf+.04)+Q@A(0, R*1.0, 0)], .016, STEEL, n=5, curve=2)
         if cage:
-            for rr in (.35, .68): torus(m, cx+A(0, 0, zf-.045), R*rr, .013, STEEL, axis=(0, 0, 1), n=24, k=5)
+            for rr in (.35, .68): torus(m, cx+A(0, 0, zf-.045), R*rr, .013, STEEL, axis=(0, 0, 1), n=18, k=4)
     rz = interp(outer); S = cyl_surf(c, rz)
     # straps with buckles, stringers, bolts
     zs = np.linspace(zf+.32, zn-.16, straps) + (rng.random(straps)-.5)*.08
@@ -82,7 +82,7 @@ def turbine(b, stat, fanname, c, R, L, nozzle="cone", rn=None, slots=(PAINT, STE
         a = 20+i*37+seed*15; p, nn = S(z, a, .02); box(m, p, (.12, .05, w*1.5), BRIGHT if i % 2 else STEEL, b=.01, R=RZ(-a)); bolt(m, p+nn*.02, nn, .02)
     for i in range(rails if not low() else 0):
         a = 360*i/rails + 14; q = [S(z, a, .02)[0] for z in (zf+.22, zn-.06)]; mid = (q[0]+q[1])/2
-        box(m, mid, (.03, .028, q[1][2]-q[0][2]), STEEL, b=.007, R=RZ(-a))
+        box(m, mid, (.03, .028, q[1][2]-q[0][2]), STEEL, b=0, R=RZ(-a))
     if not low():
         k = 10
         for i in range(k): a = 360*(i+.5)/k; p, nn = S(zf+.165, a); bolt(m, p, nn, .017); p, nn = S(zn-.02, a); bolt(m, p, nn, .015)

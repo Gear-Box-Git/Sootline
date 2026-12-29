@@ -239,7 +239,7 @@ class Hull:
         if not low():
             for g in grooves: L += [(g-.013, 0., .7), (g-.007, gd, 0), (g+.007, gd, .7), (g+.013, 0., 0)]
         L.sort(); arc = 2 if low() else 3; rs = [self.ring(z, s, side, arc=arc) for z, s, _ in L]; tag = rs[0][1]; n = len(tag); V = [r for r, _ in rs]; k = len(V)
-        def bandslot(z): return next((s for a, b, s in bands if a <= z <= b), slot)
+        def bandslot(z): return next((s for a, b, s in bands if a <= z <= b and not low()), slot)
         F, S, W = [], [], []
         for i in range(k-1):
             zc = (L[i][0]+L[i+1][0])/2

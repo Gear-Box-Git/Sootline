@@ -7,14 +7,15 @@ public partial class CraftStage : Node3D
 {
     public override void _Ready()
     {
-        var a = new LaunchArgs(OS.GetCmdlineUserArgs()); string view = a.Get("view", "rear"), only = a.Get("pilot", ""); bool yard = view == "yard";
+        var a = new LaunchArgs(OS.GetCmdlineUserArgs()); string view = a.Get("view", "rear"), only = a.Get("pilot", ""); bool yard = view == "yard"; if (a.Has("quality")) Settings.Quality = (int)a.Num("quality", 2);
         AddChild(new DirectionalLight3D { RotationDegrees = new(-38, view is "front" or "side" or "yard" or "parts" ? 150 : 32, 0), LightEnergy = yard ? .5f : 1.5f, LightColor = new("ffe2b8"), ShadowEnabled = true });
         AddChild(new DirectionalLight3D { RotationDegrees = new(-20, view is "front" or "side" or "yard" or "parts" ? 20 : 200, 0), LightEnergy = .45f, LightColor = new("9fb4c4"), LightSpecular = 0 });
         var sky = new ProceduralSkyMaterial { SkyTopColor = new("4a4a46"), SkyHorizonColor = new("b79f78"), GroundBottomColor = new("1c1a18"), GroundHorizonColor = new("6d604c"), SunAngleMax = 0 };
         AddChild(new WorldEnvironment { Environment = new Godot.Environment { BackgroundMode = Godot.Environment.BGMode.Sky, Sky = new Sky { SkyMaterial = sky }, AmbientLightSource = Godot.Environment.AmbientSource.Sky, AmbientLightEnergy = .75f, TonemapMode = Godot.Environment.ToneMapper.Aces, TonemapExposure = 1.15f, GlowEnabled = true, GlowIntensity = .55f, GlowBloom = .04f, SsaoEnabled = true } });
         AddChild(new MeshInstance3D { Mesh = new PlaneMesh { Size = new(200, 200) }, Position = new(0, a.Has("skids") ? -1.24f : -.98f, 0), MaterialOverride = new StandardMaterial3D { AlbedoColor = new("4a463f"), Roughness = .55f } });
         var ids = only.Length > 0 ? only.Split(',') : Pilots.All.Select(p => p.Id).ToArray(); int per = ids.Length > 4 ? 4 : ids.Length; float thr = a.Num("throttle", yard ? 0 : 1);
-        for (int i = 0; i < ids.Length; i++)
+        if (view == "poses") { Poses(); ids = ["x", "x", "x", "x", "x", "x", "x", "x"]; per = 4; }
+        else for (int i = 0; i < ids.Length; i++)
         {
             var look = CraftLook.Default(ids[i]) with { HasMast = a.Has("mast"), HasSkids = a.Has("skids"), Nose = view == "parts" ? i % 3 : 0, Fin = view == "parts" ? i % 3 : 0, Pod = view == "parts" ? i % 3 : 0, Wing = view == "parts" ? i % 3 : 0, EngineFrom = a.Has("engine") ? a.Get("engine", "vex") : null };
             if (a.Has("scars")) look = look with { Left = new(Pilots.All[(i + 1) % 8].Paint, .8f), Right = new(Pilots.All[(i + 2) % 8].Paint, .5f) };
@@ -32,6 +33,17 @@ public partial class CraftStage : Node3D
         if (a.Has("dist")) from = to + (from - to).Normalized() * a.Num("dist", 7);
         var cam = new Camera3D { Position = from, Fov = 48, Current = true }; AddChild(cam); cam.LookAt(to, Mathf.Abs((to - from).Normalized().Y) > .98f ? Vector3.Forward : Vector3.Up);
         if (a.Has("shot")) Shoot(a.Get("shot", "stage.png"));
+    }
+    /// <summary>Real racing craft frozen in telling moments. Top: protected, wrecked, storm charge, low hull with scars. Bottom: hard right, left air brake, slam, turbo.</summary>
+    void Poses()
+    {
+        for (int i = 0; i < 8; i++)
+        {
+            var c = new Craft { Index = i, PilotId = Pilots.All[i].Id, Stats = new(), HasMast = i == 6, State = CraftState.Racing, Speed = 80, ForwardSpeed = 80, Pos = new((i % 4 - 1.5f) * 5.4f, i / 4 * 3.6f, 0) }; c.Input.Accel = 1; c.Hull = c.HullCapacity;
+            switch (i) { case 0: c.Steer = 1; break; case 1: c.Input.AirLeft = 1; c.Steer = -.6f; break; case 2: c.SlamAnim = .25f; break; case 3: c.TurboOn = true; break; case 4: c.Protect = 1; break; case 5: c.State = CraftState.Wrecked; c.StateTime = 1; c.Hull = 0; break; case 6: c.Charged = true; break; case 7: c.Hull = 12; break; }
+            var v = CraftVisual.Create(c); AddChild(v); if (i == 7) { v.AddScar(true, "#a5311c", .8f); v.AddScar(false, "#c8781e", .6f); }
+            for (int k = 0; k < 33; k++) { v.BeginTick(); v.Present(1, 1 / 60f); }
+        }
     }
     async void Shoot(string path)
     {

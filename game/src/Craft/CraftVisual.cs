@@ -94,7 +94,6 @@ public partial class CraftVisual : Node3D
         if (_model.GetNodeOrNull<Node3D>("Mast_Tip") is { } tip) MastTip = tip.Position;
         _model.AddChild(_flames = new MeshInstance3D { Name = "Flames", CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, MaterialOverride = _flame, CustomAabb = new Aabb(new(-4, -3, 0), new(8, 6, 14)) });
         ApplyLook(look); CollectFans(); SetPower();
-        if (!display) SetProcess(false);
     }
     /// <summary>Repaints, swaps parts and sets scars. Cheap enough for a workshop button, not meant for every frame.</summary>
     public void ApplyLook(CraftLook look)
@@ -205,7 +204,8 @@ public partial class CraftVisual : Node3D
     }
     void Spin(float power, float dt) { _fan = (_fan + (1.5f + 26 * power) * dt) % Mathf.Tau; for (int i = 0; i < _fans.Count; i++) _fans[i].Rotation = new(0, 0, i == 0 ? _fan : -_fan * 1.31f); }
 
-    /// <summary>Only display craft tick themselves.</summary>
+    /// <summary>Only display craft tick themselves. Godot switches processing on when a node becomes ready, so this has to happen here.</summary>
+    public override void _Ready() => SetProcess(Craft == null);
     public override void _Process(double delta)
     {
         float dt = (float)delta; _t += dt; _throttle = _t < .5f ? DisplayThrottle : Ease(_throttle, DisplayThrottle, 5, dt); SetPower(); Flaps(0, 0, dt);
