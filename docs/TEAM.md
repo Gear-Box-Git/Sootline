@@ -14,7 +14,8 @@ Each builder owns some paths and changes only those. If you need a change elsewh
 | Meta | `src/Sootline.Core/Meta` (grudges, season, parts, lines, saves) |
 | Courses | `src/Sootline.Core/Courses`, `src/Sootline.Core/Track`, `tools/CourseMap` |
 | Front end | `game/src/Ui`, `game/src/App` |
-| Lead | `src/Sootline.Core/Sim`, `game/src/Race`, docs, CI |
+| Race glue | `game/src/Race` (except ChaseCamera): `RaceHost` joins a race to grudges, radio, prompts, pause, ghosts |
+| Lead | docs, CI, integration |
 
 ## Working rules
 - Read VISION, ARCHITECTURE, this file. Then look at the reference pictures in `/home/user/ref/*.jpg` (never commit them) if your work is visible or audible.
