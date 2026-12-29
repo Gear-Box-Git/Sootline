@@ -44,6 +44,8 @@ public static class Tuning
 
     /// <summary>Speed lost per hit, sideways kick back, and speed lost per second while pressed along a wall. Dear enough that a wall is never a way round a bend.</summary>
     public const float WallScrub = 1f, WallBounce = .35f, WallGrind = 1f;
+    /// <summary>Seconds the others still get once a player is home, once a player is knocked out, and once any craft has won.</summary>
+    public const float WaitHome = 30f, WaitOut = 55f, WaitWinner = 75f;
     public const float ResetTime = 1.7f, OffCourseDrop = 14f;
 
     // Water

@@ -21,7 +21,7 @@ public partial class Hud : Control
     internal Rect2 Safe { get; private set; }
     internal readonly string[] Names;
     readonly HudWorld _world; readonly HudCentre _centre; readonly HudCorners _corners; readonly HudBoard _board; readonly HudDemo? _demo;
-    float _wrongFor, _seen; float _scale = -1; bool _safeColours, _pausedByPad;
+    float _wrongFor, _seen; float _scale = -1; bool _safeColours;
 
     public Hud(RaceView race, Craft me, int panes)
     {
@@ -37,9 +37,8 @@ public partial class Hud : Control
     {
         // Pips, icons and tag pointers are plain polygons; smooth their edges. The 3D views have their own viewports.
         if (GetViewport() is { } v && Settings.Quality > 0) v.Msaa2D = Viewport.Msaa.Msaa4X;
-        PlayerInput.PadLost += OnPadLost; PlayerInput.PadRestored += OnPadBack; Fit();
+        Fit();
     }
-    public override void _ExitTree() { PlayerInput.PadLost -= OnPadLost; PlayerInput.PadRestored -= OnPadBack; }
     void Fit()
     {
         float w = Mathf.Min(Size.X, Size.Y * (Panes == 1 ? 2f : 3f));
@@ -71,6 +70,7 @@ public partial class Hud : Control
     /// <summary>Set when the grudge book announces hits itself, so nobody reads the same hit twice.</summary>
     public bool HitsAnnounced;
     internal float BoardHeight => _board.Height;
+    internal ReadOnlySpan<Rect2> Busy => _centre.Busy;
     internal bool ShowsBest => Sim.Config.Mode is Core.RaceMode.TimeAttack or Core.RaceMode.Practice && float.IsFinite(Me.BestLap);
 
     // ---------------------------------------------------------------- events
@@ -96,7 +96,7 @@ public partial class Hud : Control
             case Ev.WallSlam when byMe: Note(e.B, "went into the wall. That hurt more", false); break;
             case Ev.WaterWallHit when toMe: Note(e.A, "threw that wall", true); break;
             case Ev.ChargePassed when byMe: _centre.Passed(e.B); break;
-            case Ev.ChargePassed when toMe: Note(e.A, "passed you a live charge", true); break;
+            case Ev.ChargePassed when toMe && !Compact: Note(e.A, "passed you a live charge", true); break;
             case Ev.ChargeBurst when toMe && e.A >= 0: Note(e.A, "left that charge on you", true); break;
             case Ev.ChargeBurst when byMe: Note(e.B, "could not lose your charge", false); break;
             case Ev.Wrecked when toMe: _centre.WreckedBy = e.A; break;
@@ -141,8 +141,4 @@ public partial class Hud : Control
         for (int i = Sim.Order.Length - 1; i > 0; i--) { var c = Sim.Craft[Sim.Order[i]]; if (c.State == CraftState.Eliminated || c.Finished) continue; return c == Me; }
         return false;
     }
-
-    // A race cannot go on for someone whose pad died. Every pane shows the reason; the race resumes when all pads are back.
-    void OnPadLost(int player) { if (Sim.Craft.Any(c => c.Player == player) && !Sim.Over) { Race.Hold(PauseWhy.Pad, true); _pausedByPad = true; } }
-    void OnPadBack(int player) { if (_pausedByPad && !PlayerInput.AnyLost) { _pausedByPad = false; Race.Hold(PauseWhy.Pad, false); } }
 }

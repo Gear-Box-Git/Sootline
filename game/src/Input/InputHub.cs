@@ -24,8 +24,6 @@ public partial class InputHub : Node
     public static int LastPad { get; private set; } = -1;
     public static bool LastWasPad { get; private set; }
     public static BindSet LastKeySet { get; private set; } = BindSet.KeyLeft;
-    /// <summary>The latest steering came from a stick, so a full reading is real travel and needs no key ramp.</summary>
-    public static bool StickAtLimit { get; private set; }
     public static IEnumerable<int> AllPads => Pads.Order();
     public static int PadCount => Pads.Count;
     public static int PadAt(int i) => Pads[i];
@@ -70,7 +68,8 @@ public partial class InputHub : Node
             if (PlayerInput.Device(p).Kind == DeviceKind.None) { for (int i = 0; i < 32; i++) Was[p * 32 + i] = Now[p * 32 + i] = false; continue; }
             for (var a = Act.Pause; (int)a < InputProfile.Actions; a++)
             {
-                int i = Slot(p, a); bool h = PlayerInput.Held(p, a); Now[i] = h && !Was[i];
+                // A tap can begin and end between two slow frames. The event remembers it.
+                int i = Slot(p, a); bool tap = TakeTap(p, a), h = PlayerInput.Held(p, a) || tap; Now[i] = h && !Was[i];
                 bool dir = a is >= Act.MenuUp and <= Act.MenuRight;
                 if (Now[i]) Repeat[i] = .38f; else if (h && dir && (Repeat[i] -= (float)delta) <= 0) { Repeat[i] = .11f; Now[i] = true; }
                 Was[i] = h;
@@ -93,24 +92,27 @@ public partial class InputHub : Node
             int side = SideOf(k); int code = (int)Code(k);
             if (side != 0) { if (k.Pressed) Sided.Add((code, side)); else Sided.Remove((code, side)); }
             if (!k.Pressed || k.Echo) return;
-            if (Capturing) { Capture(k.PhysicalKeycode == Key.Escape && _act != Act.Pause ? default : Binding.K((Key)code, side), true); GetViewport().SetInputAsHandled(); return; }
+            if (_done != null) { Capture(k.PhysicalKeycode == Key.Escape && _act != Act.Pause ? default : Binding.K((Key)code, side), true); GetViewport().SetInputAsHandled(); return; }
             var set = Owns(BindSet.KeyRight, code, side) && !Owns(BindSet.KeyLeft, code, side) ? BindSet.KeyRight : BindSet.KeyLeft;
-            StickAtLimit = false; Used(false, set, -1); Tap(Binding.K((Key)code, side), -1);
-            if (Is(set, code, side, Act.Accept)) PlayerInput.OnFreePress(set == BindSet.KeyLeft ? InputDevice.KeyLeft : InputDevice.KeyRight);
+            if (Grab(set == BindSet.KeyLeft ? InputDevice.KeyLeft : InputDevice.KeyRight, k.PhysicalKeycode == Key.Escape, Owns(set, code, side))) return;
+            Used(false, set, -1); Tap(Binding.K((Key)code, side), -1);
+            // Someone whose pad died may press anything but Pause.
+            if (Is(set, code, side, Act.Accept) || PlayerInput.AnyLost && Owns(set, code, side) && !Is(set, code, side, Act.Pause)) PlayerInput.OnFreePress(set == BindSet.KeyLeft ? InputDevice.KeyLeft : InputDevice.KeyRight);
         }
         else if (e is InputEventJoypadButton b && b.Pressed)
         {
-            if (Capturing) { Capture(b.ButtonIndex == JoyButton.Start && _act != Act.Pause ? default : Binding.B(b.ButtonIndex), false); GetViewport().SetInputAsHandled(); return; }
-            StickAtLimit = false; Used(true, LastKeySet, b.Device); Tap(Binding.B(b.ButtonIndex), b.Device);
-            if (b.ButtonIndex is JoyButton.A or JoyButton.Start) PlayerInput.OnFreePress(InputDevice.ForPad(b.Device));
+            if (_done != null) { Capture(b.ButtonIndex == JoyButton.Start && _act != Act.Pause ? default : Binding.B(b.ButtonIndex), false); GetViewport().SetInputAsHandled(); return; }
+            if (Grab(InputDevice.ForPad(b.Device), false, true)) return;
+            Used(true, LastKeySet, b.Device); Tap(Binding.B(b.ButtonIndex), b.Device);
+            if (b.ButtonIndex is not (JoyButton.B or JoyButton.Back) || PlayerInput.AnyLost) PlayerInput.OnFreePress(InputDevice.ForPad(b.Device));
         }
         else if (e is InputEventJoypadMotion m)
         {
-            if (Capturing) { if (Mathf.Abs(m.AxisValue) > .65f) Capture(Binding.X(m.Axis, m.AxisValue < 0 ? -1 : 1), false); return; }
-            if (Mathf.Abs(m.AxisValue) < .35f) return;
-            if (m.Axis == JoyAxis.LeftX) StickAtLimit = true;
+            if (_done != null) { if (Mathf.Abs(m.AxisValue) > .65f) Capture(Binding.X(m.Axis, m.AxisValue < 0 ? -1 : 1), false); return; }
+            if (_grab != null || Mathf.Abs(m.AxisValue) < .35f) return;
             Used(true, LastKeySet, m.Device);
         }
+        else if (e is InputEventMouseButton { Pressed: true } && Capturing && Time.GetTicksMsec() >= _from) { if (_grab != null) { var g = _grab; _grab = null; g(InputDevice.None); } else CancelCapture(); GetViewport().SetInputAsHandled(); }
     }
     static Key Code(InputEventKey k) => k.PhysicalKeycode != Key.None ? k.PhysicalKeycode : k.Keycode;
     /// <summary>Shift, Ctrl and Alt exist twice. Two players on one keyboard need them told apart.</summary>
@@ -120,7 +122,9 @@ public partial class InputHub : Node
     static void Used(bool pad, BindSet set, int index)
     {
         if (LastWasPad == pad && LastKeySet == set && (!pad || LastPad == index)) return;
-        LastWasPad = pad; LastKeySet = set; if (pad) LastPad = index; PlayerInput.Touch();
+        LastWasPad = pad; LastKeySet = set; if (pad) LastPad = index;
+        // With everyone on a device of their own no prompt depends on who pressed last. Two players would otherwise redraw every prompt all race long.
+        if (PlayerInput.Device(0).Kind is not (DeviceKind.Pad or DeviceKind.KeyLeft or DeviceKind.KeyRight)) PlayerInput.Touch();
     }
     static void Tap(Binding b, int pad)
     {
@@ -128,7 +132,7 @@ public partial class InputHub : Node
         for (int p = 0; p < PlayerInput.MaxPlayers; p++)
         {
             var d = PlayerInput.Device(p); var pr = PlayerInput.Profile(p);
-            for (var a = Act.Turbo; a <= Act.Slam; a++)
+            for (var a = Act.Turbo; (int)a < InputProfile.Actions; a++)
                 for (int s = 0; s < InputProfile.Sets; s++)
                 {
                     var set = (BindSet)s;
@@ -140,7 +144,16 @@ public partial class InputHub : Node
 
     // ---------------------------------------------------------------- rebinding
     static Action<CaptureResult>? _done; static int _player, _slot; static BindSet _set; static Act _act; static ulong _from;
-    public static bool Capturing => _done != null;
+    public static bool Capturing => _done != null || _grab != null;
+    static Action<InputDevice>? _grab;
+    /// <summary>Waits for a press on any device and says which device it was. None if cancelled.</summary>
+    public static void BeginGrab(Action<InputDevice> done) { Ensure(); _from = Time.GetTicksMsec() + 120; _grab = done; }
+    public static void CancelGrab() => _grab = null;
+    bool Grab(InputDevice d, bool cancel, bool known)
+    {
+        if (_grab == null) return false; GetViewport().SetInputAsHandled(); if (Time.GetTicksMsec() < _from || !cancel && !known) return true;
+        var g = _grab; _grab = null; g(cancel ? InputDevice.None : d); return true;
+    }
     /// <summary>
     /// Waits for the next control on the right kind of device and binds it. Esc or Menu cancels.
     /// If another action in the same group uses it, the two swap. Saves on success.
@@ -163,6 +176,9 @@ public partial class InputHub : Node
                 if (o != _player && PlayerInput.Device(o).Kind == kind && PlayerInput.Profile(o).Find(other, b, _act, -1) is { } used) { Finish(new(CaptureOutcome.TakenByPlayer, b, used.act, o)); return; }
         }
         var old = p.Get(_set, _act, _slot); var clash = p.Find(_set, b, _act, _slot);
+        // Alone, both keyboard halves drive one craft. A key in the other half would do two things at once, so that one gets the freed key.
+        Act? across = null; var half = _set == BindSet.KeyLeft ? BindSet.KeyRight : BindSet.KeyLeft;
+        if (key && p.Find(half, b, _act, -1) is { } far) { p.Set(half, far.act, far.slot, old); if (p.Get(half, far.act).Empty) { p.Set(half, far.act, 0, p.Get(half, far.act, 1)); p.Set(half, far.act, 1, default); } if (far.act != _act) across = far.act; }
         p.Set(_set, _act, _slot, b);
         if (clash is { } c)
         {
@@ -172,7 +188,7 @@ public partial class InputHub : Node
             if (p.Get(_set, c.act).Empty) { p.Set(_set, c.act, 0, b); p.Set(_set, _act, _slot, old); Finish(new(CaptureOutcome.Cancelled, b, c.act)); return; }
             PlayerInput.Save(); Finish(new(CaptureOutcome.Swapped, b, c.act)); return;
         }
-        PlayerInput.Save(); Finish(new(CaptureOutcome.Bound, b));
+        PlayerInput.Save(); Finish(across is { } x ? new(CaptureOutcome.Swapped, b, x) : new(CaptureOutcome.Bound, b));
     }
 }
 

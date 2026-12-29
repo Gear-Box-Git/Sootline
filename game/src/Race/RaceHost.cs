@@ -83,7 +83,16 @@ public partial class RaceHost(RaceRequest request) : Node
         View.Hold(PauseWhy.Intro, true); AddChild(View); MoveChild(View, 0); View.Ticked += OnTick; View.Presented += Frame; View.RaceOver += OnOver;
         if (StripOf(Request) > 0) { var strip = new CanvasLayer { Layer = 1, Name = "Strip" }; AddChild(strip); strip.AddChild(new DuelStrip(Request.Party!, StripShare)); }
         for (int i = 0; i < Request.Ghosts.Length; i++) { var g = new GhostCraft(View, Request.Ghosts[i], i); View.World.AddChild(g); _ghosts.Add(g); }
+        if (View.Spare is { } sp && Request.Party is { } night) sp.Debts = () => Owed(night);
         _top.Below = View.Panes.Length == 2; Staff();
+    }
+    int _owedKey = -1; string? _owed;
+    /// <summary>The largest debt between two people on this sofa, in words. Rebuilt only when it changes.</summary>
+    string? Owed(PartySession n)
+    {
+        if (n.Live is not { } g) return null; var craft = View.Sim.Craft; int most = 0, key = 0;
+        for (int a = 0; a < craft.Length; a++) for (int b = 0; b < craft.Length; b++) if (a != b && craft[a].Player >= 0 && craft[b].Player >= 0 && g.Owes(a, b) is var m && m > most) { most = m; key = m * 10000 + a * 100 + b; }
+        if (key == _owedKey) return _owed; _owedKey = key; int from = key / 100 % 100, to = key % 100; return _owed = most == 0 ? "Nobody owes anybody. Yet" : $"{PartyName(from)} owes {PartyName(to)} {most}";
     }
     string? PartyName(int craft)
     {
@@ -126,8 +135,9 @@ public partial class RaceHost(RaceRequest request) : Node
     void ToGrid()
     {
         foreach (var p in View.Panes) { p.CameraPass = null; p.Hud.Visible = true; p.Camera.On(new RaceEvent(Ev.Reset, p.Craft.Index, -1, 0, default)); }
-        WorldEnv.FreeLook = false; _fly = []; _top.EndTitle(); _top.Curtain = MathF.Max(_top.Curtain, .9f); _phase = Phase.Race; View.Hold(PauseWhy.Intro, false); Opening();
+        WorldEnv.FreeLook = false; _fly = []; _top.EndTitle(); _top.Curtain = MathF.Max(_top.Curtain, .9f); _phase = Phase.Race; View.Hold(PauseWhy.Intro, false); Opening(); if (_away) Pause();
     }
+    bool _away;
     /// <summary>First words on the grid, also after a restart.</summary>
     void Opening()
     {
@@ -200,11 +210,12 @@ public partial class RaceHost(RaceRequest request) : Node
         View.Hold(PauseWhy.Menu, false); Ease();
     }
     /// <summary>Hands on the controls again before anything moves.</summary>
-    void Ease() { if (PlayerInput.AnyLost || _menu || View.Sim.Clock < 0) return; View.Hold(PauseWhy.Resume, true); _resume = ResumeStep * 3; }
-    void OnPadBack(int player) { if (_phase == Phase.Race && !PlayerInput.AnyLost) Ease(); }
+    void Ease() { if (View.PadGone || _menu || View.Sim.Clock < 0) return; View.Hold(PauseWhy.Resume, true); _resume = ResumeStep * 3; }
+    void OnPadBack(int player) { if (_phase == Phase.Race && (View.Holds & PauseWhy.Pad) != 0) Ease(); }
     public override void _Notification(int what)
     {
-        if (what == NotificationApplicationFocusOut && _phase == Phase.Race && !Auto && !Manual) Pause();
+        // Away before the start: the grid waits in the pause menu instead of leaving without its driver.
+        if (what == NotificationApplicationFocusIn) _away = false; if (what != NotificationApplicationFocusOut || Auto || Manual) return; _away = true; if (_phase == Phase.Race) Pause();
     }
 
     /// <summary>Straight back to the grid in the world that is already built. Nothing of the run is kept.</summary>

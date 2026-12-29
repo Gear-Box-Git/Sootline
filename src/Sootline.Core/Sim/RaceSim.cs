@@ -516,15 +516,18 @@ public sealed partial class RaceSim
             if (!done) running++;
         }
         if (Mode == RaceMode.Practice) return;
-        // One player home starts a 30 s clock for the other players, so nobody waits long.
+        // One player home starts a clock for the other players, so nobody waits long. A knockout race runs on a lap longer, or the first one out would end it for everybody.
         if (humans > 0 && humansDone > 0) _grace += dt;
         if (_finished > 0) _sinceWinner += dt;
-        bool enough = humans > 0 ? humansDone == humans || _grace > 30f : running == 0;
+        bool enough = humans > 0 ? humansDone == humans || _grace > Patience : running == 0;
         if (Mode == RaceMode.Duel && _finished > 0) enough = true;
         if (Mode == RaceMode.Elimination && running <= 1) enough = true;
-        if (enough || _sinceWinner > 75f || Clock > 900) _overTimer = humans > 0 ? 1.6f : 0f;
+        if (enough || _sinceWinner > Tuning.WaitWinner || Clock > 900) _overTimer = humans > 0 ? 1.6f : 0f;
     }
     float _grace, _sinceWinner;
+    float Patience => Mode == RaceMode.Elimination && _finished == 0 ? Tuning.WaitOut : Tuning.WaitHome;
+    /// <summary>Seconds until the race stops for those still driving, or infinity while no clock runs.</summary>
+    public float EndsIn => Over || _overTimer >= 0 ? 0 : MathF.Min(_grace > 0 ? Patience - _grace : float.PositiveInfinity, _finished > 0 ? Tuning.WaitWinner - _sinceWinner : float.PositiveInfinity);
 
     public static readonly int[] PlacePoints = [15, 12, 10, 8, 6, 4, 2, 1];
     /// <summary>Final table. Unfinished craft get an estimated time from their pace. Dead heats share place and points.</summary>

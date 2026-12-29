@@ -25,7 +25,7 @@ public partial class PartyScreen(Front f) : Screen
     {
         Title("Party", "Two to four on one screen. Hits are owed, and owed hits are collected."); var v = Col(10); float w = 860;
         v.AddChild(new PlateButton("Guests tonight", () => H.Go(new JoinScreen(f, 2, 4, null, s => Begin(PartySession.Guests([.. s.Select(x => x.Pilot)], Seed()), null, s)))) { Note = "Sit down and race. Debts are forgotten when you stop.", Wide = true, First = f.Crews.Crews.Count == 0, OnFocus = () => _id = null, CustomMinimumSize = new(w, 0) });
-        foreach (var c in f.Crews.Crews) v.AddChild(new PlateButton(c.Name, () => H.Go(new JoinScreen(f, c.Members.Count, c.Members.Count, c, s => Begin(PartySession.ForCrew(InOrder(c, s), Seed()), c, s)))) { Key = c.Id, Note = About(c), Wide = true, First = c == f.Crews.Crews[^1], OnFocus = () => _id = c.Id, CustomMinimumSize = new(w, 0), Hint = "Play" });
+        foreach (var c in f.Crews.Crews) v.AddChild(new PlateButton(c.Name, () => H.Go(new JoinScreen(f, 2, c.Members.Count, c, s => Begin(PartySession.ForCrew(c, Seed(), [.. s.Select(x => x.Member)]), c, s)))) { Key = c.Id, Note = About(c), Wide = true, First = c == f.Crews.Crews[^1], OnFocus = () => _id = c.Id, CustomMinimumSize = new(w, 0), Hint = "Play" });
         v.AddChild(new PlateButton("New crew", () => H.Go(new JoinScreen(f, 2, 4, null, s => H.Swap(new CrewNamesScreen(f, s))))) { Note = "A named group. Its debts wait for the next night.", Wide = true, OnFocus = () => _id = null, CustomMinimumSize = new(w, 0) });
         AddChild(At(new ScrollBox(v), 0, 0, 0, 1, Edge, Top + 16, Edge + w + 14, -Foot));
     }
@@ -34,8 +34,6 @@ public partial class PartyScreen(Front f) : Screen
     {
         string who = string.Join(", ", c.Members.Select(m => m.Name)); string N(string id) => c.Members.Find(m => m.Id == id)?.Name ?? Speech.Short(id); var top = c.Book.Debts.Where(d => c.Members.Exists(m => m.Id == d.From) || c.Members.Exists(m => m.Id == d.To)).OrderByDescending(d => d.Marks).FirstOrDefault(); return $"{who}. {(c.Nights == 1 ? "1 night" : $"{c.Nights} nights")}. " + (top == null ? "Nobody owes anything" : $"{N(top.From)} owes {top.Marks} to {N(top.To)}");
     }
-    /// <summary>Players sit where they joined, so the crew list follows the seats.</summary>
-    static Crew InOrder(Crew c, IReadOnlyList<JoinSeat> s) { var m = s.Select(x => c.Members.First(q => q.Id == x.Member)).ToList(); c.Members.Clear(); c.Members.AddRange(m); return c; }
     void Begin(PartySession s, Crew? c, IReadOnlyList<JoinSeat> seats) => Open(f, s, c, seats);
     internal static void Open(Front f, PartySession s, Crew? c, IReadOnlyList<JoinSeat> seats) { f.Night = new PartyNight(s, c, seats); if (c != null) f.SaveCrews(); f.Host.Reset(new TitleScreen(f), new PartyScreen(f), new NightScreen(f)); }
     public override bool Pressed(Act a)
@@ -54,22 +52,28 @@ public sealed record JoinSeat(string Pilot, string Paint, bool Own, string Membe
 /// <summary>Everyone takes a device and a craft. A place belongs to whoever pressed first; all of them choose at the same time.</summary>
 public partial class JoinScreen(Front f, int min, int max, Crew? crew, Action<IReadOnlyList<JoinSeat>> go) : Screen
 {
-    sealed class Place { public InputDevice Dev = InputDevice.None; public int Pick, Paint; public bool In, Ready; public float T; }
-    readonly Place[] _p = [new(), new(), new(), new()]; readonly List<SeatCard> _cards = []; string[] _paints = []; float _all; bool _went;
+    sealed class Place { public InputDevice Dev = InputDevice.None; public int Pick, Paint; public bool In, Ready; public float T, Gone; }
+    readonly Place[] _p = [new(), new(), new(), new()]; readonly List<SeatCard> _cards = []; string[] _paints = []; float _all; bool _went; int _count = -1; bool _warned;
     public override bool OwnInput => true; public override Shade Shade => Shade.None; public override string? AcceptText => null; public override string? BackText => "Back";
     int Count => _p.Count(p => p.In);
     bool Taken(int pick, int but) { for (int i = 0; i < 4; i++) if (i != but && _p[i].In && _p[i].Pick == pick) return true; return false; }
     int Choices => crew?.Members.Count ?? Pilots.All.Length; string PilotAt(int pick) => crew != null ? crew.Members[pick].Pilot : Pilots.All[pick].Id;
     protected override void Build()
     {
-        _cards.Clear(); Title("Who is driving?", crew != null ? $"{crew.Name}. Everyone finds their own name." : min == max ? $"{min} players. Each needs a pad or half a keyboard." : "Two to four players. Each needs a pad or half a keyboard."); _paints = ["", .. f.Career?.Garage.Paints ?? ["yard"]]; var row = Row(18); for (int i = 0; i < max; i++) { var c = new SeatCard(i); _cards.Add(c); row.AddChild(Grow(c)); }
-        float h = 210 + Ui.Px(Ui.Body) * 5.4f; AddChild(At(row, 0, 1, 1, 1, Edge, -Foot - 14 - h, -Edge, -Foot - 14)); foreach (var c in _cards) c.CustomMinimumSize = new(0, h); Cards();
+        _cards.Clear(); Title("Who is driving?", crew != null ? $"{crew.Name}. Everyone finds their own name. Whoever is away keeps their debts." : min == max ? $"{min} players. Each needs a pad or half a keyboard." : "Two to four players. Each needs a pad or half a keyboard."); _paints = ["", .. f.Career?.Garage.Paints ?? ["yard"]]; var row = Row(18); for (int i = 0; i < max; i++) { var c = new SeatCard(i); _cards.Add(c); row.AddChild(Grow(c)); }
+        float h = 210 + Ui.Px(Ui.Body) * 5.4f + Ui.Px(Ui.Small) * 1.15f; AddChild(At(row, 0, 1, 1, 1, Edge, -Foot - 14 - h, -Edge, -Foot - 14)); foreach (var c in _cards) c.CustomMinimumSize = new(0, h); Cards();
     }
-    public override void Shown(bool again) { f.ShowYard(YardShot.Join); f.Yard.ClearGuests(); foreach (var p in _p) { p.In = p.Ready = false; p.Dev = InputDevice.None; } for (int i = 0; i < 4; i++) PlayerInput.Unassign(i); _went = false; PlayerInput.JoinPressed -= Join; PlayerInput.JoinPressed += Join; Cards(); }
+    public override void Shown(bool again) { f.ShowYard(YardShot.Join); f.Yard.ClearGuests(); _warned = false; foreach (var p in _p) { p.In = p.Ready = false; p.Gone = 0; p.Dev = InputDevice.None; } for (int i = 0; i < 4; i++) PlayerInput.Unassign(i); _went = false; PlayerInput.JoinPressed -= Join; PlayerInput.JoinPressed += Join; Cards(); }
     public override void Closed() => PlayerInput.JoinPressed -= Join; public override void _ExitTree() => PlayerInput.JoinPressed -= Join;
     void Join(InputDevice d)
     {
-        if (H.Top != this || H.Frozen || _went) return; int i = Array.FindIndex(_p, 0, max, p => !p.In); if (i < 0) { Sound.Ui("error"); return; } var s = _p[i]; s.In = true; s.Ready = false; s.T = 0; s.Dev = d; if (Taken(s.Pick, i) || s.Pick == 0 && i > 0) { s.Pick = 0; while (Taken(s.Pick, i)) s.Pick++; } PlayerInput.Assign(i, d); Sound.Ui("confirm"); Cards(true);
+        if (H.Top != this || H.Frozen || _went) return; int i = Array.FindIndex(_p, 0, max, p => !p.In); if (i < 0) { Sound.Ui("error"); return; } var s = _p[i]; s.In = true; s.Ready = false; s.T = 0; s.Dev = d; if (Taken(s.Pick, i) || s.Pick == 0 && i > 0) { s.Pick = 0; while (Taken(s.Pick, i)) s.Pick++; } PlayerInput.Assign(i, d); Sound.Ui("confirm"); Cards(true); Clash();
+    }
+    /// <summary>Two people on one keyboard whose own layouts use the same key would fire each other's rockets.</summary>
+    void Clash()
+    {
+        if (_warned) return; int a = Array.FindIndex(_p, p => p.In && p.Dev.Kind == DeviceKind.KeyLeft), b = Array.FindIndex(_p, p => p.In && p.Dev.Kind == DeviceKind.KeyRight); if (a < 0 || b < 0) return;
+        for (var x = Act.SteerLeft; x < Act.MenuUp; x++) for (int s = 0; s < InputProfile.Slots; s++) { var k = PlayerInput.Profile(a).Get(BindSet.KeyLeft, x, s); if (k.Empty || PlayerInput.Profile(b).Find(BindSet.KeyRight, k, x, -1) == null) continue; _warned = true; H.Toast($"{Ui.PlayerName(a)} and {Ui.PlayerName(b)} both use {Glyphs.Name(k)}. Change one under Settings, Controls.", true); return; }
     }
     /// <summary>Someone without a place wants out.</summary>
     public override void _Input(InputEvent e) { if (H.Top != this || H.Frozen) return; bool back = e is InputEventKey { Pressed: true, Echo: false, PhysicalKeycode: Key.Escape } || e is InputEventJoypadButton { Pressed: true, ButtonIndex: JoyButton.B } b && PlayerInput.IsFree(InputDevice.ForPad(b.Device)); if (back && (e is not InputEventKey || Count == 0)) { GetViewport().SetInputAsHandled(); if (Count == 0) Back(); } }
@@ -78,37 +82,42 @@ public partial class JoinScreen(Front f, int min, int max, Crew? crew, Action<IR
     {
         Sound.Ui("back"); if (_p[i].Ready) { _p[i].Ready = false; Cards(); return; }
         // Places close up, so player numbers never have a hole.
-        for (int k = i; k < 3; k++) { (_p[k].In, _p[k].Dev, _p[k].Pick, _p[k].Paint, _p[k].Ready, _p[k].T) = (_p[k + 1].In, _p[k + 1].Dev, _p[k + 1].Pick, _p[k + 1].Paint, _p[k + 1].Ready, _p[k + 1].T); } _p[3].In = _p[3].Ready = false; _p[3].Dev = InputDevice.None; for (int k = 0; k < 4; k++) PlayerInput.Unassign(k); for (int k = 0; k < 4; k++) if (_p[k].In) PlayerInput.Assign(k, _p[k].Dev); Cards(true);
+        for (int k = i; k < 3; k++) { (_p[k].In, _p[k].Dev, _p[k].Pick, _p[k].Paint, _p[k].Ready, _p[k].T, _p[k].Gone) = (_p[k + 1].In, _p[k + 1].Dev, _p[k + 1].Pick, _p[k + 1].Paint, _p[k + 1].Ready, _p[k + 1].T, _p[k + 1].Gone); if (k < 3) PlayerInput.SetHelp(k, PlayerInput.HelpOf(k + 1)); } PlayerInput.SetHelp(3, null); _p[3].In = _p[3].Ready = false; _p[3].Dev = InputDevice.None; for (int k = 0; k < 4; k++) PlayerInput.Unassign(k); for (int k = 0; k < 4; k++) if (_p[k].In) PlayerInput.Assign(k, _p[k].Dev); Cards(true);
     }
     public override void Tick(float dt)
     {
         for (int i = 0; i < max; i++)
         {
-            var s = _p[i]; if (!s.In) continue; s.T += dt; if (s.T < .25f) continue; bool P(Act a) => PlayerInput.Pressed(a, i);
+            var s = _p[i]; if (!s.In) continue; s.T += dt;
+            // A dead pad holds its place for a while. Another device may take it over, and then the place closes up.
+            if (PlayerInput.IsLost(i)) { if (s.Ready || s.Gone == 0) { s.Ready = false; s.Gone = .001f; Cards(); } if ((s.Gone += dt) > 12) { s.Gone = 0; Leave(i); return; } continue; }
+            if (s.Gone > 0 || s.Dev != PlayerInput.Device(i)) { s.Gone = 0; s.T = 0; s.Dev = PlayerInput.Device(i); Cards(); } if (s.T < .25f) continue; bool P(Act a) => PlayerInput.Pressed(a, i);
             if (P(Act.Back)) { Leave(i); return; } if (s.Ready) continue; int d = P(Act.MenuRight) ? 1 : P(Act.MenuLeft) ? -1 : 0; if (d != 0) { int n = s.Pick; for (int k = 0; k < Choices; k++) { n = (n + d + Choices) % Choices; if (!Taken(n, i)) break; } s.Pick = n; Sound.Ui("move"); Cards(true); }
-            int u = P(Act.MenuDown) ? 1 : P(Act.MenuUp) ? -1 : 0; if (u != 0 && _paints.Length > 1) { s.Paint = (s.Paint + u + _paints.Length) % _paints.Length; Sound.Ui("move"); Cards(true); } if (P(Act.Accept)) { s.Ready = true; Sound.Ui("confirm"); Cards(); }
+            int u = P(Act.MenuDown) ? 1 : P(Act.MenuUp) ? -1 : 0; if (u != 0 && _paints.Length > 1) { s.Paint = (s.Paint + u + _paints.Length) % _paints.Length; Sound.Ui("move"); Cards(true); } if (P(Act.Extra)) { var h = PlayerInput.HelpOf(i); PlayerInput.SetHelp(i, h switch { null => Settings.AssistSteer || Settings.AssistBrake || Settings.AutoAccelerate ? DrivingHelp.None : DrivingHelp.Steering, DrivingHelp.None => DrivingHelp.Steering, DrivingHelp.Steering => DrivingHelp.Full, _ => DrivingHelp.None }); Sound.Ui("move"); Cards(); } if (P(Act.Accept)) { s.Ready = true; Sound.Ui("confirm"); Cards(); }
         }
-        bool go1 = Count >= min && _p.All(p => !p.In || p.Ready); _all = go1 ? _all + dt : 0; if (_all > .7f && !_went) { _went = true; Closed(); go([.. _p.Where(p => p.In).Select(Seat)]); }
+        // With a place still free, wait a moment longer, so that two quick players do not leave without the third.
+        bool go1 = Count >= min && _p.All(p => !p.In || p.Ready); _all = go1 ? _all + dt : 0; float need = Count < max ? 4 : .7f; int c9 = go1 && Count < max ? (int)Math.Ceiling(need - _all) : -1; if (c9 != _count) { _count = c9; Cards(); } if (_all > need && !_went) { _went = true; Closed(); go([.. _p.Where(p => p.In).Select(Seat)]); }
     }
     JoinSeat Seat(Place p) => new(PilotAt(p.Pick), _paints[p.Paint] == "" ? "yard" : _paints[p.Paint], _paints[p.Paint] != "", crew?.Members[p.Pick].Id ?? "", crew?.Members[p.Pick].Name ?? "");
+    static string HelpText(int i) => PlayerInput.HelpOf(i) switch { DrivingHelp.None => "No driving help", DrivingHelp.Steering => "Steering help", DrivingHelp.Full => "Full driving help", _ => Settings.AssistSteer || Settings.AssistBrake || Settings.AutoAccelerate ? "Help as in Settings" : "No driving help" };
     void Cards(bool craft = false)
     {
-        for (int i = 0; i < _cards.Count; i++) { var s = _p[i]; _cards[i].Set(s.In, s.Ready, s.In ? PilotAt(s.Pick) : "", s.In && crew != null ? crew.Members[s.Pick].Name : "", s.In ? _paints[s.Paint] == "" ? "Own paint" : Paints.Get(_paints[s.Paint]).Name : "", s.Dev.Label, _paints.Length > 1, i < min || Count >= min && i <= Count); } if (craft) f.Yard.Park([.. _p.Take(max).Select(p => p.In ? PilotAt(p.Pick) : null)], id => Seat(_p.First(p => p.In && PilotAt(p.Pick) == id)).Look());
+        for (int i = 0; i < _cards.Count; i++) { var s = _p[i]; _cards[i].Set(s.In, s.Ready, s.In ? PilotAt(s.Pick) : "", s.In && crew != null ? crew.Members[s.Pick].Name : "", s.In ? _paints[s.Paint] == "" ? "Own paint" : Paints.Get(_paints[s.Paint]).Name : "", PlayerInput.IsLost(i) ? "" : s.Dev.Label, _paints.Length > 1, i < min || Count >= min && i <= Count, _count, HelpText(i)); } if (craft) f.Yard.Park([.. _p.Take(max).Select(p => p.In ? PilotAt(p.Pick) : null)], id => Seat(_p.First(p => p.In && PilotAt(p.Pick) == id)).Look());
     }
 }
 /// <summary>One place on the join page.</summary>
 public partial class SeatCard : Control
 {
-    readonly int _i; bool _in, _ready, _paints, _call; string _pilot = "", _name = "", _paint = "", _dev = ""; int _ver;
+    readonly int _i; bool _in, _ready, _paints, _call; int _in9 = -1; string _help = ""; string _pilot = "", _name = "", _paint = "", _dev = ""; int _ver;
     public SeatCard() { } public SeatCard(int i) { _i = i; MouseFilter = MouseFilterEnum.Ignore; }
-    public void Set(bool on, bool ready, string pilot, string name, string paint, string dev, bool paints, bool call) { _in = on; _ready = ready; _pilot = pilot; _name = name; _paint = paint; _dev = dev; _paints = paints; _call = call; QueueRedraw(); }
+    public void Set(bool on, bool ready, string pilot, string name, string paint, string dev, bool paints, bool call, int count, string help) { _in9 = count; _help = help; _in = on; _ready = ready; _pilot = pilot; _name = name; _paint = paint; _dev = dev; _paints = paints; _call = call; QueueRedraw(); }
     public override void _Process(double d) { if (_ver != PlayerInput.Version) { _ver = PlayerInput.Version; QueueRedraw(); } }
     public override void _Draw()
     {
         var tint = Ui.PlayerColour(_i); int b = Ui.Px(Ui.Body), t = Ui.Px(Ui.Small), n = Ui.Px(Ui.Large + 4); DrawRect(new(default, Size), Ui.PanelColor with { A = _in ? .95f : .72f }); DrawRect(new(0, 0, Size.X, 10), _in ? tint : tint with { A = .45f }); float mid = Size.X * .5f; void Line(string s, float y, int px, Color c) { while (Ui.Width(Ui.Text, s, px) > Size.X - 24 && px > 16) px--; Ui.WriteMid(this, Ui.Text, s, new(mid, y), px, c, 0); }
-        if (!_in) { Ui.WriteMid(this, Ui.Stencil, Ui.PlayerName(_i), new(mid, Size.Y * .36f), n, Ui.Bone with { A = .8f }, 0); if (_call) { Line("Press to join", Size.Y * .36f + n * 1.3f, b, Ui.Lamp); var l = new List<string>(); if (InputHub.PadCount > 0) l.Add("A on a pad"); Line(string.Join(", ", l.Append($"{KeyName(BindSet.KeyLeft)} or {KeyName(BindSet.KeyRight)} on the keyboard")), Size.Y * .36f + n * 1.3f + b * 1.2f, t, Ui.Ash); } else Line("Free place", Size.Y * .36f + n * 1.3f, b, Ui.Ash); return; }
+        if (!_in) { Ui.WriteMid(this, Ui.Stencil, Ui.PlayerName(_i), new(mid, Size.Y * .36f), n, Ui.Bone with { A = .8f }, 0); if (_call) { Line(_in9 >= 0 ? $"Off in {_in9}. Press to join" : "Press to join", Size.Y * .36f + n * 1.3f, b, Ui.Lamp); var l = new List<string>(); if (InputHub.PadCount > 0) l.Add("A on a pad"); Line(string.Join(", ", l.Append($"{KeyName(BindSet.KeyLeft)} or {KeyName(BindSet.KeyRight)} on the keyboard")), Size.Y * .36f + n * 1.3f + b * 1.2f, t, Ui.Ash); } else Line("Free place", Size.Y * .36f + n * 1.3f, b, Ui.Ash); return; }
         DrawRect(new(0, 10, Size.X, 200), Ui.Ink); Faces.Draw(this, _pilot, new(mid - 100, 10, 200, 200), 1, 1.0f); float y = 210 + n * .75f; string name = _name != "" ? _name : Pilots.Get(_pilot).Name; int fit = n; while (Ui.Width(Ui.Stencil, name, fit) > Size.X - 90 && fit > 20) fit--; Ui.WriteMid(this, Ui.Stencil, name, new(mid, y), fit, Ui.Bone, 0); if (!_ready) { float a = n * .28f; Ui.Tri(this, new(16, y), new(16 + a * 1.5f, y - a), new(16 + a * 1.5f, y + a), Ui.Lamp); Ui.Tri(this, new(Size.X - 16, y), new(Size.X - 16 - a * 1.5f, y + a), new(Size.X - 16 - a * 1.5f, y - a), Ui.Lamp); }
-        y += n * .95f; Line(_name != "" ? Pilots.Get(_pilot).Name : _paint, y, t, Ui.Ash); y += t * 1.15f; Line(_paints && !_ready ? _name != "" ? $"{_paint}. Up or down for paint" : "Up or down for paint" : _dev, y, t, Ui.Ash); y += b * 1.3f; if (_ready) { DrawRect(new(20, y - b * .8f, Size.X - 40, b * 1.6f), tint); Ui.WriteMid(this, Ui.Text, "Ready", new(mid, y), b, Ui.On(tint), 0); } else Line($"{PlayerInput.Glyph(_i, Act.Accept)} when ready", y, b, Ui.Lamp);
+        y += n * .95f; Line(_name != "" ? Pilots.Get(_pilot).Name : _paint, y, t, Ui.Ash); y += t * 1.15f; Line(_dev == "" ? "" : _paints && !_ready ? _name != "" ? $"{_paint}. Up or down for paint" : "Up or down for paint" : _dev, y, t, Ui.Ash); y += t * 1.15f; if (_dev != "") Line(_ready ? _help : $"{PlayerInput.Glyph(_i, Act.Extra)}: {char.ToLowerInvariant(_help[0]) + _help[1..]}", y, t, Ui.Ash); y += b * 1.3f; if (_dev == "") Line("Controller gone", y, b, Ui.RedText); else if (_ready) { DrawRect(new(20, y - b * .8f, Size.X - 40, b * 1.6f), tint); Ui.WriteMid(this, Ui.Text, "Ready", new(mid, y), b, Ui.On(tint), 0); } else Line($"{PlayerInput.Glyph(_i, Act.Accept)} when ready", y, b, Ui.Lamp);
     }
     static string KeyName(BindSet s) => Glyphs.Name(PlayerInput.Profile(0).Get(s, Act.Accept));
 }
@@ -166,6 +175,7 @@ public partial class NameScreen(string title, string start, int longest, Action<
 /// <summary>Between two races of a night: who leads, who owes whom, and the next road.</summary>
 public partial class NightScreen(Front f) : Screen
 {
+    public override IEnumerable<(Act, string)> Hints => [(Act.Extra, "Controllers")]; public override bool Pressed(Act a) { if (a != Act.Extra) return false; Sound.Ui("confirm"); H.Go(new SeatsScreen()); return true; }
     PartyNight N => f.Night!; public override string? BackText => "End the night"; public override Shade Shade => Shade.Full;
     protected override void Build()
     {
@@ -209,8 +219,10 @@ public partial class VoteScreen(Front f) : Screen
     protected override void Build()
     {
         if (_o.Length == 0) { var r = new Rng(_seed); var l = SeasonPlan.CourseIds.Where(c => c != N.Course).ToList(); _o = new string[3]; for (int i = 0; i < 3; i++) { int k = r.Int(l.Count); _o[i] = l[k]; l.RemoveAt(k); } } Title("Which road?", "Left, up or right. The timer counts for everyone."); var row = Row(24);
-        for (int i = 0; i < 3; i++) { var c = CourseLibrary.Get(_o[i]); var v = Col(10, Ui.Label(i switch { 0 => "Left", 1 => "Up", _ => "Right" }, Ui.Body, Ui.Lamp), Big.Head(c.Name, 52, _won == _o[i] ? Ui.Lamp : Ui.Bone), new CourseMap(_o[i], 280), Para($"{Words.Place(c.Place)}. {c.Blurb}", Ui.Small, null, 300), new Votes(this, i) { CustomMinimumSize = new(0, 60) }); var p = Grow(Panel(v, 24, 18, _won == null || _won == _o[i] ? .95f : .5f)); row.AddChild(p); } AddChild(At(row, 0, 0, 1, 0, Edge, Top + 40, -Edge, Top + 60)); _draw = new Clock9(() => _left / 10) { MouseFilter = MouseFilterEnum.Ignore }; AddChild(At(_draw, 0, 1, 1, 1, Edge, -Foot - 30, -Edge, -Foot - 16));
+        for (int i = 0; i < 3; i++) { var c = CourseLibrary.Get(_o[i]); var v = Col(10, Ui.Label(i switch { 0 => "Left", 1 => "Up", _ => "Right" }, Ui.Body, Ui.Lamp), Big.Head(c.Name, 52, _won == _o[i] ? Ui.Lamp : Ui.Bone), new CourseMap(_o[i], 280), Para($"{Words.Place(c.Place)}. {c.Blurb}", Ui.Small, null, 300), new Votes(this, i) { CustomMinimumSize = new(0, 60) }); var p = Grow(Panel(v, 24, 18, _won == null || _won == _o[i] ? .95f : .5f)); int k = i; p.MouseFilter = MouseFilterEnum.Stop; p.GuiInput += e => { if (e is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left }) Point(k); }; row.AddChild(p); } AddChild(At(row, 0, 0, 1, 0, Edge, Top + 40, -Edge, Top + 60)); _draw = new Clock9(() => _left / 10) { MouseFilter = MouseFilterEnum.Ignore }; AddChild(At(_draw, 0, 1, 1, 1, Edge, -Foot - 30, -Edge, -Foot - 16));
     }
+    /// <summary>The mouse belongs to nobody, so it speaks for whoever has not voted yet.</summary>
+    void Point(int road) { if (_won != null || H.Top != this || H.Frozen) return; for (int i = 0; i < N.S.Seats.Count; i++) if (_v[i] < 0) _v[i] = road; Sound.Ui("confirm"); }
     partial class Votes : Control { readonly VoteScreen _s = null!; readonly int _i; public Votes() { } public Votes(VoteScreen s, int i) { _s = s; _i = i; MouseFilter = MouseFilterEnum.Ignore; } public override void _Process(double d) => QueueRedraw(); public override void _Draw() { float x = 0; for (int p = 0; p < _s.N.S.Seats.Count; p++) if (_s._v[p] == _i) { var c = Ui.PlayerColour(p); string s = _s.N.S.Seats[p].Name; int px = Ui.Px(Ui.Small); float w = Ui.Width(Ui.Text, s, px) + 24; if (x + w > Size.X && x > 0) break; DrawRect(new(x, 6, w, px * 1.5f), c); Ui.WriteMid(this, Ui.Text, s, new(x + w * .5f, 6 + px * .75f), px, Ui.On(c), 0); x += w + 8; } } }
     public override void Tick(float dt)
     {
@@ -269,7 +281,13 @@ public partial class BackingScreen(Front f) : Screen
     IEnumerable<int> Watchers => Enumerable.Range(0, N.S.Seats.Count).Where(i => N.S.CanBet(N.S.Seats[i].Id));
     Control Side(string id, string role, int k)
     {
-        var n = N; var part = n.S.Spoils(id).FirstOrDefault(); bool human = n.Seat(id) >= 0; var v = Col(2, Row(20, new Bust(n.S.PilotOf(id), 150, 170, n.Tint(id)), Col(0, Ui.Label(role, Ui.Small, Ui.Ash), Big.Head(n.S.NameOf(id), 58), Ui.Label(human ? _ready[n.Seat(id)] ? "Ready" : $"{PlayerInput.Glyph(n.Seat(id), Act.Accept)} when ready" : "Always ready", Ui.Small + 4, human && _ready[n.Seat(id)] ? Ui.Ally : Ui.Lamp))), Gap(4), Para(part != null ? $"Stakes {part.Name}" : "Has nothing left to lose", Ui.Small + 4)); var back = Watchers.Where(i => n.S.BetOf(n.S.Seats[i].Id) == id).ToList(); var row = Row(8); foreach (int i in back) row.AddChild(new Chip9(n.S.Seats[i].Name, Ui.PlayerColour(i))); if (back.Count == 0) row.AddChild(Ui.Label("No backers yet", Ui.Small + 4, Ui.Ash)); if (Watchers.Any()) v.AddChild(row); return Panel(v, 22, 18);
+        var n = N; var part = n.S.Spoils(id).FirstOrDefault(); bool human = n.Seat(id) >= 0; var v = Col(2, Row(20, new Bust(n.S.PilotOf(id), 150, 170, n.Tint(id)), Col(0, Ui.Label(role, Ui.Small, Ui.Ash), Big.Head(n.S.NameOf(id), 58), Ui.Label(human ? _ready[n.Seat(id)] ? "Ready" : $"{PlayerInput.Glyph(n.Seat(id), Act.Accept)} when ready" : "Always ready", Ui.Small + 4, human && _ready[n.Seat(id)] ? Ui.Ally : Ui.Lamp))), Gap(4), Para(part != null ? $"Stakes {part.Name}" : "Has nothing left to lose", Ui.Small + 4)); var back = Watchers.Where(i => n.S.BetOf(n.S.Seats[i].Id) == id).ToList(); var row = Row(8); row.SizeFlagsVertical = SizeFlags.ShrinkBegin; foreach (int i in back) row.AddChild(new Chip9(n.S.Seats[i].Name, Ui.PlayerColour(i))); if (back.Count == 0) row.AddChild(Ui.Label("No backers yet", Ui.Small + 4, Ui.Ash)); if (Watchers.Any()) v.AddChild(row); var side = Panel(v, 22, 18); side.MouseFilter = MouseFilterEnum.Stop; side.GuiInput += e => { if (e is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left }) Point(id); }; return side;
+    }
+    /// <summary>A click backs this side for whoever has not chosen, or says the driver is ready.</summary>
+    void Point(string id)
+    {
+        if (_go || H.Top != this || H.Frozen) return; var open = Watchers.Where(i => n9(i)).ToList(); foreach (int i in open) N.S.Bet(N.S.Seats[i].Id, id); if (open.Count == 0 && N.Seat(id) is >= 0 and var me) _ready[me] = true; Sound.Ui("confirm"); Callable.From(() => { if (IsInstanceValid(this) && H.Top == this) Rebuild(); }).CallDeferred();
+        bool n9(int i) => N.S.BetOf(N.S.Seats[i].Id) == null;
     }
     public override void Tick(float dt)
     {

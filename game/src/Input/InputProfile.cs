@@ -75,19 +75,40 @@ public sealed class InputProfile
                 D(Act.MenuUp, Binding.B(JoyButton.DpadUp), Binding.X(JoyAxis.LeftY, -1)); D(Act.MenuDown, Binding.B(JoyButton.DpadDown), Binding.X(JoyAxis.LeftY)); D(Act.MenuLeft, Binding.B(JoyButton.DpadLeft), Binding.X(JoyAxis.LeftX, -1)); D(Act.MenuRight, Binding.B(JoyButton.DpadRight), Binding.X(JoyAxis.LeftX));
                 D(Act.Accept, Binding.B(JoyButton.A), Binding.B(JoyButton.Start)); D(Act.Back, Binding.B(JoyButton.B)); D(Act.Extra, Binding.B(JoyButton.X)); D(Act.PageLeft, Binding.B(JoyButton.LeftShoulder)); D(Act.PageRight, Binding.B(JoyButton.RightShoulder));
                 break;
-            case BindSet.KeyLeft: // Fingers on WASD, thumb on Space, little finger on Shift.
+            case BindSet.KeyLeft: // Fingers on WASD, thumb on Space, little finger on Ctrl. Ctrl and Shift have their own wires on most keyboards, so they are never lost among other held keys. Shift comes second because Windows interrupts with a question after five taps or a long hold.
                 D(Act.SteerLeft, Binding.K(Key.A)); D(Act.SteerRight, Binding.K(Key.D)); D(Act.Accelerate, Binding.K(Key.W)); D(Act.Brake, Binding.K(Key.S)); D(Act.AirLeft, Binding.K(Key.Q)); D(Act.AirRight, Binding.K(Key.E));
-                D(Act.Turbo, Binding.K(Key.Shift, 1)); D(Act.Fire, Binding.K(Key.Space)); D(Act.Shield, Binding.K(Key.F)); D(Act.Slam, Binding.K(Key.C)); D(Act.LookBack, Binding.K(Key.Tab)); D(Act.Pause, Binding.K(Key.Escape));
+                D(Act.Turbo, Binding.K(Key.Ctrl, 1), Binding.K(Key.Shift, 1)); D(Act.Fire, Binding.K(Key.Space)); D(Act.Shield, Binding.K(Key.F)); D(Act.Slam, Binding.K(Key.C)); D(Act.LookBack, Binding.K(Key.Tab)); D(Act.Pause, Binding.K(Key.Escape));
                 D(Act.MenuUp, Binding.K(Key.W)); D(Act.MenuDown, Binding.K(Key.S)); D(Act.MenuLeft, Binding.K(Key.A)); D(Act.MenuRight, Binding.K(Key.D)); D(Act.Accept, Binding.K(Key.Space)); D(Act.Back, Binding.K(Key.Escape)); D(Act.Extra, Binding.K(Key.F)); D(Act.PageLeft, Binding.K(Key.Q)); D(Act.PageRight, Binding.K(Key.E));
                 break;
             case BindSet.KeyRight: // Right hand on the arrows, left hand along the right end of the letter rows.
                 D(Act.SteerLeft, Binding.K(Key.Left)); D(Act.SteerRight, Binding.K(Key.Right)); D(Act.Accelerate, Binding.K(Key.Up)); D(Act.Brake, Binding.K(Key.Down)); D(Act.AirLeft, Binding.K(Key.Comma)); D(Act.AirRight, Binding.K(Key.Period));
-                D(Act.Turbo, Binding.K(Key.Shift, 2)); D(Act.Fire, Binding.K(Key.Enter)); D(Act.Shield, Binding.K(Key.L)); D(Act.Slam, Binding.K(Key.K)); D(Act.LookBack, Binding.K(Key.Slash)); D(Act.Pause, Binding.K(Key.Backspace));
+                D(Act.Turbo, Binding.K(Key.Ctrl, 2), Binding.K(Key.Shift, 2)); D(Act.Fire, Binding.K(Key.Enter)); D(Act.Shield, Binding.K(Key.L)); D(Act.Slam, Binding.K(Key.K)); D(Act.LookBack, Binding.K(Key.Slash)); D(Act.Pause, Binding.K(Key.Backspace));
                 D(Act.MenuUp, Binding.K(Key.Up)); D(Act.MenuDown, Binding.K(Key.Down)); D(Act.MenuLeft, Binding.K(Key.Left)); D(Act.MenuRight, Binding.K(Key.Right)); D(Act.Accept, Binding.K(Key.Enter)); D(Act.Back, Binding.K(Key.Backspace)); D(Act.Extra, Binding.K(Key.L)); D(Act.PageLeft, Binding.K(Key.Comma)); D(Act.PageRight, Binding.K(Key.Period));
                 break;
         }
         PlayerInput.Touch();
     }
+
+    /// <summary>Pad layouts for one hand. They lean on the driving help for throttle and brakes, but everything stays in reach without it.</summary>
+    public void OneHand(bool left)
+    {
+        Reset(BindSet.Pad); void D(Act a, Binding b, Binding c = default) { _b[At(BindSet.Pad, a, 0)] = b; _b[At(BindSet.Pad, a, 1)] = c; }
+        if (left)
+        {
+            D(Act.SteerLeft, Binding.X(JoyAxis.LeftX, -1)); D(Act.SteerRight, Binding.X(JoyAxis.LeftX)); D(Act.Accelerate, Binding.X(JoyAxis.LeftY, -1)); D(Act.Brake, Binding.X(JoyAxis.LeftY)); D(Act.AirLeft, Binding.B(JoyButton.DpadLeft)); D(Act.AirRight, Binding.B(JoyButton.DpadRight));
+            D(Act.Turbo, Binding.X(JoyAxis.TriggerLeft)); D(Act.Shield, Binding.B(JoyButton.LeftShoulder)); D(Act.Fire, Binding.B(JoyButton.DpadUp)); D(Act.Slam, Binding.B(JoyButton.DpadDown)); D(Act.LookBack, Binding.B(JoyButton.LeftStick)); D(Act.Pause, Binding.B(JoyButton.Back), Binding.B(JoyButton.Start));
+            D(Act.Accept, Binding.B(JoyButton.A), Binding.X(JoyAxis.TriggerLeft)); D(Act.Back, Binding.B(JoyButton.B), Binding.B(JoyButton.Back)); D(Act.Extra, Binding.B(JoyButton.X), Binding.B(JoyButton.LeftStick));
+        }
+        else
+        {
+            D(Act.SteerLeft, Binding.X(JoyAxis.RightX, -1)); D(Act.SteerRight, Binding.X(JoyAxis.RightX)); D(Act.Accelerate, Binding.X(JoyAxis.RightY, -1)); D(Act.Brake, Binding.X(JoyAxis.RightY)); D(Act.AirLeft, Binding.B(JoyButton.X)); D(Act.AirRight, Binding.B(JoyButton.B));
+            D(Act.Turbo, Binding.X(JoyAxis.TriggerRight)); D(Act.Shield, Binding.B(JoyButton.RightShoulder)); D(Act.Fire, Binding.B(JoyButton.A)); D(Act.Slam, Binding.B(JoyButton.Y)); D(Act.LookBack, Binding.B(JoyButton.RightStick));
+            D(Act.MenuUp, Binding.B(JoyButton.DpadUp), Binding.X(JoyAxis.RightY, -1)); D(Act.MenuDown, Binding.B(JoyButton.DpadDown), Binding.X(JoyAxis.RightY)); D(Act.MenuLeft, Binding.B(JoyButton.DpadLeft), Binding.X(JoyAxis.RightX, -1)); D(Act.MenuRight, Binding.B(JoyButton.DpadRight), Binding.X(JoyAxis.RightX));
+        }
+        PlayerInput.Touch();
+    }
+    /// <summary>0 both hands or the player's own, 1 left, 2 right.</summary>
+    public int Hands => Get(BindSet.Pad, Act.Turbo).Kind != BindKind.Axis ? 0 : Get(BindSet.Pad, Act.SteerLeft) == Binding.X(JoyAxis.RightX, -1) ? 2 : Get(BindSet.Pad, Act.Turbo) == Binding.X(JoyAxis.TriggerLeft) ? 1 : 0;
 
     /// <summary>Removes the dead zone, rescales, then bends the response. Keeps full lock reachable on worn sticks.</summary>
     public float ShapeSteer(float raw)

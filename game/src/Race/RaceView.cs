@@ -11,6 +11,8 @@ public partial class RaceView : Node
     public RaceSim Sim { get; }
     public CraftVisual[] Visuals { get; private set; } = [];
     public PlayerPane[] Panes { get; private set; } = [];
+    /// <summary>The free quarter when three play. Null otherwise.</summary>
+    public SparePane? Spare { get; internal set; }
     public Node3D World { get; } = new() { Name = "World" };
     public bool AutoDrive;
     /// <summary>Developer captures step time by hand, so every picture is repeatable.</summary>
@@ -51,6 +53,8 @@ public partial class RaceView : Node
         Sim = new RaceSim(cfg); AutoDrive = autoDrive; _field = field;
         _pilots = [.. field(Sim)]; _inputs = new CraftInput[Sim.Craft.Length];
     }
+    /// <summary>Someone in this race has lost their pad. Read live, so it also holds for a pad that died in a menu or behind the curtain.</summary>
+    public bool PadGone { get { foreach (var p in Panes) if (p.Craft.Player >= 0 && !p.Craft.Finished && p.Craft.State != CraftState.Eliminated && PlayerInput.IsLost(p.Craft.Player)) return true; return false; } }
     public IPilot Pilot(int craft) => _pilots[craft];
 
     public override void _Ready()
@@ -112,6 +116,7 @@ public partial class RaceView : Node
     public override void _Process(double delta)
     {
         if (Manual) return;
+        bool gone = !Sim.Over && PadGone; if (gone != ((Holds & PauseWhy.Pad) != 0)) Hold(PauseWhy.Pad, gone);
         if (Rush > 0) { for (int i = 0; i < Rush && Holds == 0; i++) Step(); Show(1, Mathf.Min(Rush * Tuning.Dt, .033f)); return; }
         if (Holds == 0)
         {
@@ -128,6 +133,6 @@ public partial class RaceView : Node
         float shown = Frozen ? 0 : dt; ShownClock = Sim.Clock - Tuning.Dt * (1 - a);
         foreach (var v in Visuals) v.Present(a, shown);
         foreach (var p in Panes) p.Present(a, shown);
-        _fx.Present(a, shown); _audio.Present(dt); Presented?.Invoke(dt);
+        Spare?.Present(shown); _fx.Present(a, shown); _audio.Present(dt); Presented?.Invoke(dt);
     }
 }

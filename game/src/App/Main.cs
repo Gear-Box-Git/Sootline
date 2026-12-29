@@ -52,6 +52,8 @@ public partial class Main : Node
         {
             if (n > 0) { float gap = times.Length > 1 ? times[n] - times[n - 1] : _args.Num("every", .1f); if (gap > 3) { _race.FastForward(gap - 1.5f); gap = 1.5f; } _race.Advance(gap); }
             for (int i = 0; i < (n == 0 ? 8 : 3); i++) await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
+            // Labels keep clear of what the last frame drew, so a still needs one more.
+            _race.Refresh(); await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw); await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
             GetViewport().GetTexture().GetImage().SavePng(frames == 1 ? path : path.Replace(".png", $"_{n}.png"));
             if (_args.Has("fxstats")) GD.PrintErr($"WARNING fx {n}: {_race.Fx.Stats} | draws {Performance.GetMonitor(Performance.Monitor.RenderTotalDrawCallsInFrame)}");
         }

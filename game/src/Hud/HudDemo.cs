@@ -54,6 +54,11 @@ sealed class HudDemo
             case 18: if (first) PlayerInput.OnPadDemo(); break;
             case 19: _centre.DemoStrike = .7f; break;
             case 20: if (first) _world.Perfect(); break;
+            // The storm at its busiest: a charge just passed on as the last lap begins.
+            case 21: foreach (var c in sim.Craft) Force(c, "HasMast", true); rival.Charged = true; rival.ChargeLeft = 4; if (first) { _centre.Passed(rival.Index); _h.Splash("Final lap", "3.26 off your best", 2.8f); _h.ShowNote(_h.Names[second.Index], "passed you a live charge", true); } break;
+            case 22: if (first) { _h.ShowNote(_h.Names[rival.Index], "went into the wall. That hurt more", false); _h.Warn($"{_h.Names[second.Index]} is coming for you"); } break;
+            case 23: if (first) _h.ShowPoints(2, $"{_h.Names[rival.Index]} paid back. 1 to go. Turbo"); _h.SetTag(rival.Index, _h.Names[rival.Index] + " owes you 1", rival.Player >= 0 ? Ui.PlayerColour(rival.Player) : Ui.Red); break;
+            case 24: if (first) { _h.ShowRadio("vex", Lines[0], true); _h.Splash("Final lap", "3.26 off your best", 2.8f); _h.Warn("Gate missed. You are slowed"); } break;
         }
         return dt;
     }

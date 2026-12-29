@@ -19,6 +19,7 @@ public partial class PlayerPane : SubViewportContainer
         // 1: full. 2: side by side. 3-4: quarters.
         var root = new Control { Name = "Panes", MouseFilter = MouseFilterEnum.Ignore }; root.SetAnchorsPreset(LayoutPreset.FullRect); root.AnchorBottom = 1 - strip; race.AddChild(root);
         int cols = who.Length == 1 ? 1 : 2, rows = who.Length > 2 ? 2 : 1;
+        if (who.Length == 3) { race.Spare = new SparePane(race) { AnchorLeft = .5f, AnchorTop = .5f, AnchorRight = 1, AnchorBottom = 1, OffsetLeft = 3, OffsetTop = 3 }; root.AddChild(race.Spare); }
         return [.. who.Select((c, i) =>
         {
             var p = new PlayerPane { Craft = c, Stretch = true, MouseFilter = MouseFilterEnum.Ignore, _count = who.Length };

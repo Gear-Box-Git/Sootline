@@ -26,7 +26,7 @@ public partial class Bust : Control
 /// <summary>Seen from above: the road drawn from the course data itself, with its other ways round, the start and the direction.</summary>
 public partial class CourseMap : Control
 {
-    Course? _c; Vector2[][] _p = []; Vector2 _for; Vector2 _start, _dir; readonly bool _plain;
+    Course? _c; Vector2[][] _p = []; Vector2 _for; Vector2 _start, _dir, _off; float _turn, _size = 1; readonly bool _plain;
     public CourseMap() { MouseFilter = MouseFilterEnum.Ignore; } public CourseMap(string id, float h, bool plain = false) : this() { CustomMinimumSize = new(0, h); _plain = plain; Set(id); }
     public void Set(string id) { _c = CourseLibrary.Get(id); _for = default; QueueRedraw(); }
     public static Color Tint(Place p) => p switch { Place.Works => new("9aa57a"), Place.Sump => new("4f9a8c"), Place.Haul => new("e0a33a"), _ => new("d06a3c") };
@@ -37,10 +37,12 @@ public partial class CourseMap : Control
         for (int k = 0; k < 12; k++)
         {
             float a = k * Mathf.Pi / 12; var t = raw.Select(r => r.Select(p => p.Rotated(a)).ToArray()).ToArray(); var lo = new Vector2(t.Min(r => r.Min(p => p.X)), t.Min(r => r.Min(p => p.Y))); var hi = new Vector2(t.Max(r => r.Max(p => p.X)), t.Max(r => r.Max(p => p.Y))); float s = Math.Min(area.X / (hi.X - lo.X), area.Y / (hi.Y - lo.Y));
-            if (s <= best * 1.02f) continue; best = s; var off = Size * .5f - (lo + hi) * .5f * s; _p = [.. t.Select(r => r.Select(p => p * s + off).ToArray())];
+            if (s <= best * 1.02f) continue; best = s; var off = _off = Size * .5f - (lo + hi) * .5f * s; _turn = a; _size = s; _p = [.. t.Select(r => r.Select(p => p * s + off).ToArray())];
         }
         var f = _c.Main.At(_c.Main.Closed ? 0 : 90); int at = _c.Main.Closed ? 0 : Math.Min(8, _p[0].Length - 2); _start = _p[0][at]; _dir = (_p[0][at + 1] - _p[0][at]).Normalized(); _for = Size;
     }
+    /// <summary>Where a point of the world lies on this map.</summary>
+    public Vector2 Put(float x, float z) { if (_c != null && _for != Size && Size.X >= 20 && Size.Y >= 20) Fit(); return new Vector2(x, z).Rotated(_turn) * _size + _off; }
     public override void _Draw()
     {
         if (_c == null || Size.X < 20 || Size.Y < 20) return; if (_for != Size) Fit(); if (!_plain) DrawRect(new(default, Size), new(.05f, .045f, .04f, .75f)); float w = Mathf.Clamp(Size.Y * .026f, 3, 9); var tint = Tint(_c.Place);

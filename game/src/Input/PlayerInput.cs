@@ -12,6 +12,8 @@ public enum DeviceKind : byte
     /// <summary>Solo play: every pad and the whole keyboard. Prompts follow whichever was touched last.</summary>
     Any,
 }
+/// <summary>Help one player asks for on the join page, so an expert and a beginner can share a screen.</summary>
+public enum DrivingHelp : byte { None, Steering, Full }
 public readonly record struct InputDevice(DeviceKind Kind, int Pad = -1)
 {
     public static readonly InputDevice None = new(DeviceKind.None), KeyLeft = new(DeviceKind.KeyLeft), KeyRight = new(DeviceKind.KeyRight), Keyboard = new(DeviceKind.Keyboard), Any = new(DeviceKind.Any);
@@ -31,7 +33,9 @@ public static class PlayerInput
     static readonly InputDevice[] Devices = [InputDevice.Any, InputDevice.None, InputDevice.None, InputDevice.None];
     static readonly bool[] LostPad = new bool[MaxPlayers];
     static readonly string[] LostGuid = ["", "", "", ""];
+    static readonly int[] LostIndex = [-1, -1, -1, -1];
     static readonly float[] KeyRamp = new float[MaxPlayers];
+    static readonly DrivingHelp?[] OwnHelp = new DrivingHelp?[MaxPlayers];
     static readonly Assists[] Help = [new(), new(), new(), new()];
 
     /// <summary>A player's pad went away. The race must pause until PadRestored.</summary>
@@ -56,11 +60,20 @@ public static class PlayerInput
         Devices[player] = d; Touch(); DevicesChanged?.Invoke();
         if (LostPad[player] && d.Kind != DeviceKind.None) { LostPad[player] = false; PadRestored?.Invoke(player); }
     }
+    /// <summary>Gives a player the device they just pressed. If somebody else holds it the two change places, so nobody ends up with nothing. Returns that other player, or -1.</summary>
+    public static int Take(int player, InputDevice d)
+    {
+        int other = -1; for (int i = 0; i < MaxPlayers; i++) if (i != player && Devices[i] == d) other = i;
+        if (other < 0) { Assign(player, d); return -1; }
+        Devices[other] = Devices[player]; Devices[player] = d;
+        (LostPad[player], LostPad[other]) = (LostPad[other], LostPad[player]); (LostGuid[player], LostGuid[other]) = (LostGuid[other], LostGuid[player]); (LostIndex[player], LostIndex[other]) = (LostIndex[other], LostIndex[player]);
+        Touch(); DevicesChanged?.Invoke(); if (LostPad[other]) { PadLost?.Invoke(other); PadRestored?.Invoke(player); } return other;
+    }
     public static void Unassign(int player) { Devices[player] = InputDevice.None; LostPad[player] = false; Touch(); DevicesChanged?.Invoke(); }
     /// <summary>Hands out devices without a join screen: one player gets everything; more get pads first, then keyboard halves.</summary>
     public static void AssignDefaults(int players)
     {
-        for (int i = 0; i < MaxPlayers; i++) { Devices[i] = InputDevice.None; LostPad[i] = false; }
+        for (int i = 0; i < MaxPlayers; i++) { Devices[i] = InputDevice.None; LostPad[i] = false; if (players <= 1) OwnHelp[i] = null; }
         if (players <= 1) Devices[0] = InputDevice.Any;
         else
         {
@@ -94,18 +107,20 @@ public static class PlayerInput
         if (!on)
         {
             for (int i = 0; i < MaxPlayers; i++)
-                if (Devices[i] == InputDevice.ForPad(pad) || (Devices[i].Kind == DeviceKind.Any && InputHub.LastPad == pad))
-                { LostPad[i] = true; LostGuid[i] = InputHub.GuidOf(pad); PadLost?.Invoke(i); }
+                if (Devices[i] == InputDevice.ForPad(pad) || (Devices[i].Kind == DeviceKind.Any && InputHub.LastWasPad && InputHub.LastPad == pad))
+                { LostPad[i] = true; LostGuid[i] = InputHub.GuidOf(pad); LostIndex[i] = pad; PadLost?.Invoke(i); }
         }
         else
         {
-            // The same pad goes back to its owner. Any pad will do if nobody's matches.
-            string g = Godot.Input.GetJoyGuid(pad); int to = -1;
-            for (int i = 0; i < MaxPlayers; i++) if (LostPad[i] && (to < 0 || LostGuid[i] == g && LostGuid[to] != g)) to = i;
+            // The same pad goes back to its owner. Two pads of one model share a GUID, so the old slot decides between them. Any pad will do if nobody's matches.
+            if (HeldPad(pad)) { DevicesChanged?.Invoke(); return; }
+            string g = InputHub.GuidOf(pad); int to = -1, best = -1;
+            for (int i = 0; i < MaxPlayers; i++) if (LostPad[i]) { int fit = (LostGuid[i] == g ? 2 : 0) + (LostIndex[i] == pad ? 1 : 0); if (fit > best) { best = fit; to = i; } }
             if (to >= 0) { if (Devices[to].Kind != DeviceKind.Any) Devices[to] = InputDevice.ForPad(pad); LostPad[to] = false; PadRestored?.Invoke(to); }
         }
         DevicesChanged?.Invoke();
     }
+    static bool HeldPad(int pad) { for (int i = 0; i < MaxPlayers; i++) if (Devices[i] == InputDevice.ForPad(pad) && !LostPad[i]) return true; return false; }
     /// <summary>A button on a device nobody holds: gives it to a player whose pad is lost, or offers it to the join screen.</summary>
     internal static void OnFreePress(InputDevice d)
     {
@@ -116,16 +131,21 @@ public static class PlayerInput
 
     // ---------------------------------------------------------------- reading
     /// <summary>Raw position of an action, 0 to 1, over every device the player holds.</summary>
-    public static float Value(int player, Act a)
+    public static float Value(int player, Act a) => Value(player, a, out _);
+    /// <summary>stick is true when the reading is the travel of a stick or trigger, false for a key or button.</summary>
+    static float Value(int player, Act a, out bool stick)
     {
-        var d = Devices[player]; var p = Profiles[player]; float v = 0;
-        if (d.Kind is DeviceKind.KeyLeft or DeviceKind.Keyboard or DeviceKind.Any) v = Math.Max(v, SetValue(p, BindSet.KeyLeft, a, -1));
-        if (d.Kind is DeviceKind.KeyRight or DeviceKind.Keyboard or DeviceKind.Any) v = Math.Max(v, SetValue(p, BindSet.KeyRight, a, -1));
-        if (d.Kind == DeviceKind.Pad) v = Math.Max(v, SetValue(p, BindSet.Pad, a, d.Pad));
-        else if (d.Kind == DeviceKind.Any) for (int i = 0; i < InputHub.PadCount; i++) v = Math.Max(v, SetValue(p, BindSet.Pad, a, InputHub.PadAt(i)));
+        var d = Devices[player]; var p = Profiles[player]; float v = 0; stick = false;
+        if (d.Kind is DeviceKind.KeyLeft or DeviceKind.Keyboard or DeviceKind.Any) Take(p, BindSet.KeyLeft, a, -1, ref v, ref stick);
+        if (d.Kind is DeviceKind.KeyRight or DeviceKind.Keyboard or DeviceKind.Any) Take(p, BindSet.KeyRight, a, -1, ref v, ref stick);
+        if (d.Kind == DeviceKind.Pad) Take(p, BindSet.Pad, a, d.Pad, ref v, ref stick);
+        else if (d.Kind == DeviceKind.Any) for (int i = 0; i < InputHub.PadCount; i++) Take(p, BindSet.Pad, a, InputHub.PadAt(i), ref v, ref stick);
         return v;
     }
-    static float SetValue(InputProfile p, BindSet s, Act a, int pad) => Math.Max(InputHub.Value(p.Get(s, a), pad), InputHub.Value(p.Get(s, a, 1), pad));
+    static void Take(InputProfile p, BindSet s, Act a, int pad, ref float v, ref bool stick)
+    {
+        for (int k = 0; k < InputProfile.Slots; k++) { var b = p.Get(s, a, k); float x = InputHub.Value(b, pad); if (x > v) { v = x; stick = b.Kind == BindKind.Axis; } }
+    }
     public static bool Held(int player, Act a) => Value(player, a) > .5f;
     /// <summary>Held now, or tapped and released since the last frame, so quick taps count at any frame rate.</summary>
     static bool Tapped(int player, Act a) => Held(player, a) || InputHub.TakeTap(player, a);
@@ -135,9 +155,9 @@ public static class PlayerInput
     {
         if (player is < 0 or >= MaxPlayers || LostPad[player]) return default;
         var p = Profiles[player];
-        float raw = Value(player, Act.SteerRight) - Value(player, Act.SteerLeft), steer;
+        float right = Value(player, Act.SteerRight, out bool rs), left = Value(player, Act.SteerLeft, out bool ls), raw = right - left, steer;
         // Keys and the d-pad are all or nothing: start at a little over half lock and reach full in about 0.15 s.
-        if (Mathf.Abs(raw) >= .999f && !InputHub.StickAtLimit)
+        if (raw != 0 && !(raw > 0 ? rs : ls))
         {
             KeyRamp[player] = Mathf.Sign(KeyRamp[player]) == Mathf.Sign(raw) ? KeyRamp[player] + raw * Tuning.Dt * 3f : raw * .55f;
             KeyRamp[player] = Mathf.Clamp(KeyRamp[player], -1, 1); steer = KeyRamp[player];
@@ -155,8 +175,12 @@ public static class PlayerInput
     public static CraftInput Read(RaceSim sim, Craft me)
     {
         var i = Read(me.Player);
-        return Settings.AssistSteer || Settings.AssistBrake || Settings.AutoAccelerate ? Help[me.Player].Apply(sim, me, i, Settings.AssistSteer, Settings.AssistBrake, Settings.AutoAccelerate) : i;
+        var (steer, brake, auto) = HelpOf(me.Player) switch { DrivingHelp.Full => (true, true, true), DrivingHelp.Steering => (true, false, false), DrivingHelp.None => (false, false, false), _ => (Settings.AssistSteer, Settings.AssistBrake, Settings.AutoAccelerate) };
+        return steer || brake || auto ? Help[me.Player].Apply(sim, me, i, steer, brake, auto) : i;
     }
+    /// <summary>Driving help one player chose on the join page. Null follows the settings.</summary>
+    public static DrivingHelp? HelpOf(int player) => OwnHelp[player];
+    public static void SetHelp(int player, DrivingHelp? h) => OwnHelp[player] = h;
 
     // ---------------------------------------------------------------- menus
     /// <summary>True on the frame the action goes down, and repeating for held directions. player -1 means anyone.</summary>
@@ -167,8 +191,9 @@ public static class PlayerInput
     public static string Glyph(int player, Act a)
     {
         var d = Devices[player]; var p = Profiles[player];
-        bool pad = d.Kind == DeviceKind.Pad || (d.Kind == DeviceKind.Any && InputHub.LastWasPad);
-        var set = pad ? BindSet.Pad : d.Kind == DeviceKind.KeyRight || (d.Kind is DeviceKind.Keyboard or DeviceKind.Any && InputHub.LastKeySet == BindSet.KeyRight) ? BindSet.KeyRight : BindSet.KeyLeft;
+        // Nobody has joined yet: name buttons on whatever was touched last.
+        bool free = d.Kind is DeviceKind.Any or DeviceKind.None, pad = d.Kind == DeviceKind.Pad || free && InputHub.LastWasPad;
+        var set = pad ? BindSet.Pad : d.Kind == DeviceKind.KeyRight || ((d.Kind == DeviceKind.Keyboard || free) && InputHub.LastKeySet == BindSet.KeyRight) ? BindSet.KeyRight : BindSet.KeyLeft;
         return Glyphs.Name(p.Get(set, a), d.Kind == DeviceKind.Pad ? d.Pad : InputHub.LastPad);
     }
 

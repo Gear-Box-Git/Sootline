@@ -37,13 +37,14 @@ public sealed class PartySession
         _all = [.. seats.Select(s => s.Id), .. Pilots.All.Select(p => p.Id).Where(p => seats.All(s => s.Pilot != p))];
         foreach (var id in _all) _parts.Add(new() { Part = Modes.HousePart(PilotOf(id)).Id, Owner = id, Holder = id });
     }
-    public static PartySession ForCrew(Crew crew, ulong seed) => new([.. crew.Members.Select(m => new Seat(m.Id, m.Name, m.Pilot))], seed, crew);
+    /// <summary>present lists the members who came tonight, in seat order. Without it everyone is here. Whoever stays away keeps their debts.</summary>
+    public static PartySession ForCrew(Crew crew, ulong seed, IReadOnlyList<string>? present = null) => new([.. (present == null ? crew.Members : present.Select(id => crew.Members.First(m => m.Id == id))).Select(m => new Seat(m.Id, m.Name, m.Pilot))], seed, crew);
     /// <summary>Guests: "Player 1" and so on, debts forgotten at the end of the night.</summary>
     public static PartySession Guests(IReadOnlyList<string> pilots, ulong seed) => new([.. pilots.Select((p, i) => new Seat("p" + (i + 1), "Player " + (i + 1), p))], seed);
 
     int SeatOf(string id) => Array.FindIndex(_seats, s => s.Id == id);
     public string PilotOf(string id) => SeatOf(id) is >= 0 and var i ? _seats[i].Pilot : id;
-    public string NameOf(string id) => SeatOf(id) is >= 0 and var i ? _seats[i].Name : Speech.Short(id);
+    public string NameOf(string id) => SeatOf(id) is >= 0 and var i ? _seats[i].Name : _crew?.Members.Find(m => m.Id == id)?.Name ?? Speech.Short(id);
     /// <summary>Racer id behind a craft index in the race being run.</summary>
     public string IdOf(int craft) => _order[craft];
 

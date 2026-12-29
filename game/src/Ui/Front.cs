@@ -23,7 +23,7 @@ public partial class Front : Node
 
     public override void _Ready()
     {
-        AddChild(Stage); AddChild(Host); AddChild(Cover); var top = new CanvasLayer { Layer = 30 }; AddChild(top); top.AddChild(Radio); PlayerInput.AssignDefaults(1); Store = new SaveStore(new DiskFiles(ProjectSettings.GlobalizePath(SaveFolder)));
+        AddChild(Stage); AddChild(Host); AddChild(Cover); var top = new CanvasLayer { Layer = 30 }; AddChild(top); top.AddChild(Radio); top.AddChild(new PadNotice(this)); PlayerInput.AssignDefaults(1); Store = new SaveStore(new DiskFiles(ProjectSettings.GlobalizePath(SaveFolder)));
     }
     public void Note(string? s) { if (!string.IsNullOrEmpty(s)) _notes.Add(s); }
     /// <summary>Loads everything the menus need. Called behind the boot title.</summary>
@@ -109,6 +109,23 @@ public partial class Front : Node
     }
     public void ForfeitDuel() => FinishDuel(Career!.CompleteDuel(null));
     void FinishDuel(DuelReport r) { Save(); Dress(); ShowYard(YardShot.Door, true); Sound.PlayMusic(r.Outcome == DuelOutcome.Lost ? "defeat" : r.Outcome == DuelOutcome.Won ? "victory" : "results"); Host.Reset(new TitleScreen(this), new DuelResultScreen(this, r)); }
+}
+
+/// <summary>Says whose controller went away while a menu is open. A race stops and says so itself.</summary>
+public partial class PadNotice : Control
+{
+    readonly Front _f = null!; string _s = ""; int _ver = -1; bool _on;
+    public PadNotice() { } public PadNotice(Front f) { _f = f; SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect); MouseFilter = MouseFilterEnum.Ignore; }
+    public override void _Process(double d)
+    {
+        bool on = PlayerInput.AnyLost && _f.Race == null && PlayerInput.Device(0).Kind != DeviceKind.Any; if (on == _on && (!on || _ver == PlayerInput.Version)) return; _on = on; _ver = PlayerInput.Version;
+        if (on) { int i = 0; while (i < 3 && !PlayerInput.IsLost(i)) i++; _s = $"{Ui.PlayerName(i)}’s controller is gone. Plug it in, or press a button on another"; } QueueRedraw();
+    }
+    public override void _Draw()
+    {
+        if (!_on) return; int px = Ui.Px(Ui.Body - 2); while (px > 18 && Ui.Width(Ui.Text, _s, px) > Size.X - 120) px--; float w = Ui.Width(Ui.Text, _s, px) + px * 2.4f, h = px * 1.8f; var r = new Rect2((Size.X - w) * .5f, 16, w, h);
+        Ui.Plate(this, r, Ui.Red); Ui.Icon(this, UiIcon.Alert, new(r.Position.X + px, r.GetCenter().Y), px * .85f, Ui.White); Ui.Write(this, Ui.Text, _s, new(r.Position.X + px * 1.9f, r.GetCenter().Y + px * .35f), px, Ui.White, 0);
+    }
 }
 
 /// <summary>Plain names for things Core keeps as enums.</summary>

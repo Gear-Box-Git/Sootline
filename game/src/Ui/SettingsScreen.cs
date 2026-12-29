@@ -24,7 +24,7 @@ public static class SettingRows
     [
         Flag("Steering help", "Holds the road when you let go. It gives way when you steer.", () => Settings.AssistSteer, v => Settings.AssistSteer = v),
         Flag("Braking help", "Slows down for bends that are too tight for your speed.", () => Settings.AssistBrake, v => Settings.AssistBrake = v),
-        Flag("Automatic throttle", "Always on the gas, unless you brake.", () => Settings.AutoAccelerate, v => Settings.AutoAccelerate = v),
+        Flag("Automatic throttle", "Always on the gas, unless you brake. Also a relief for two people on one keyboard, because many keyboards lose keys when too many are held.", () => Settings.AutoAccelerate, v => Settings.AutoAccelerate = v),
     ];
     public static ChoiceRow Level() => Tell(new ChoiceRow("Rivals", [.. Enum.GetValues<Difficulty>().Select(Words.Level)], Settings.Difficulty, i => Settings.Difficulty = i) { Wrap = false }, "How well they drive. Their craft never get extra speed.");
     public static Item[] Picture(Node n)
@@ -78,6 +78,7 @@ public partial class SettingsScreen : Screen
     IEnumerable<Item> Controls()
     {
         var p = PlayerInput.Profile(_player); yield return new ChoiceRow("Player", [.. Enumerable.Range(0, 4).Select(Ui.PlayerName)], _player, i => { _player = i; Rebuild(); }) { Help = "Each player keeps their own buttons." };
+        if (_set == BindSet.Pad) yield return new ChoiceRow("Hands", ["Both", "Left only", "Right only"], p.Hands, i => { if (i == 0) p.Reset(BindSet.Pad); else p.OneHand(i == 1); PlayerInput.Save(); Rebuild(); }) { Help = "Puts every button under one hand. Best with the driving help on, so the throttle takes care of itself." };
         yield return new ChoiceRow("Device", ["Pad", "Keyboard, left half", "Keyboard, right half"], (int)_set, i => { _set = (BindSet)i; Rebuild(); }) { Help = "The two halves let two people share one keyboard. Alone, you can use both." };
         foreach (var (a, n, h) in Acts) yield return new BindRow(n, _player, _set, a, this) { Help = h };
         if (_set == BindSet.Pad)
@@ -125,13 +126,35 @@ public static class PauseMenu
         h.Go(new PauseScreen(title ?? (player >= 0 && PlayerInput.Device(1).Kind != DeviceKind.None ? $"{Ui.PlayerName(player)} paused" : "Paused"), r => { if (told) return; told = true; Input.MouseMode = Input.MouseModeEnum.Hidden; h.QueueFree(); done(r); })); return h;
     }
 }
+/// <summary>Who holds which device. For pads that came back in the wrong hands, and for changing over in the middle of a night.</summary>
+public partial class SeatsScreen : Screen
+{
+    int _ask = -1; public static bool Many { get { for (int i = 1; i < PlayerInput.MaxPlayers; i++) if (PlayerInput.Device(i).Kind != DeviceKind.None || PlayerInput.IsLost(i)) return true; return false; } }
+    public override Shade Shade => Shade.Full;
+    protected override void Build()
+    {
+        Title("Controllers", "Pick a player, then press any button on the device they should have."); var v = Col(0);
+        for (int i = 0; i < PlayerInput.MaxPlayers; i++) { int k = i; var d = PlayerInput.Device(i); if (d.Kind == DeviceKind.None && !PlayerInput.IsLost(i)) continue; v.AddChild(new PanelRow(Ui.PlayerName(i), _ask == i ? "Press a button on it" : PlayerInput.IsLost(i) ? "Gone" : d.Label, () => Ask(k)) { MinWide = 900, Hint = "Change", ValueColour = _ask == i ? Ui.Lamp : PlayerInput.IsLost(i) ? Ui.RedText : Ui.PlayerColour(i).Lerp(Ui.White, .35f) }); }
+        AddChild(At(Panel(v, 10, 8), 0, 0, 0, 0, Edge, Top + 20, Edge + 920, 0));
+    }
+    void Ask(int p) { _ask = p; Rebuild(); InputHub.BeginGrab(d => Got(p, d)); }
+    void Got(int p, InputDevice d)
+    {
+        _ask = -1; if (d.Kind == DeviceKind.None) { Sound.Ui("back"); Rebuild(); return; }
+        bool same = PlayerInput.Device(p) == d && !PlayerInput.IsLost(p); int other = same ? -1 : PlayerInput.Take(p, d); Sound.Ui("confirm"); Rebuild(); if (other >= 0) H.Toast($"{Ui.PlayerName(p)} and {Ui.PlayerName(other)} have changed over.");
+    }
+    public override void Shown(bool again) { PlayerInput.DevicesChanged -= Again; PlayerInput.DevicesChanged += Again; }
+    void Again() { if (_ask < 0 && IsInsideTree()) Rebuild(); }
+    public override void Closed() { PlayerInput.DevicesChanged -= Again; InputHub.CancelGrab(); }
+    public override void _ExitTree() { PlayerInput.DevicesChanged -= Again; }
+}
 public partial class PauseScreen(string title, Action<RaceExit?> done) : Screen
 {
     public override Shade Shade => Shade.Full; public override string? BackText => "Resume";
     protected override void Build()
     {
         var v = Col(4, Big.Head(title, 110), Gap(20)); void Add(string s, Action a) => v.AddChild(new MenuRow(s, a, 62) { CustomMinimumSize = new(560, 0) });
-        Add("Resume", () => done(null)); Add("Restart", () => H.Ask("Start this race again?", "Nothing from this run will be kept.", ("Go on racing", null), ("Restart", () => done(RaceExit.Restart)))); Add("Settings", () => H.Go(new SettingsScreen())); Add("Quit race", () => H.Ask("Leave this race?", "Nothing from this run will be kept.", ("Go on racing", null), ("Quit race", () => done(RaceExit.Quit))));
+        Add("Resume", () => done(null)); Add("Restart", () => H.Ask("Start this race again?", "Nothing from this run will be kept.", ("Go on racing", null), ("Restart", () => done(RaceExit.Restart)))); Add("Settings", () => H.Go(new SettingsScreen())); if (SeatsScreen.Many) Add("Controllers", () => H.Go(new SeatsScreen())); Add("Quit race", () => H.Ask("Leave this race?", "Nothing from this run will be kept.", ("Go on racing", null), ("Quit race", () => done(RaceExit.Quit))));
         v.GrowVertical = GrowDirection.Both; AddChild(At(v, 0, .5f, 0, .5f, 120, 0, 700, 0));
     }
     public override void Back() { Sound.Ui("back"); done(null); }

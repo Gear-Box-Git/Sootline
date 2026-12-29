@@ -58,10 +58,16 @@ public partial class HudWorld : Control
         for (int k = 0; k < 4; k++) { bool hit = false; for (int i = 0; i < _placedCount; i++) if (_placed[i].Grow(3).Intersects(r)) { r.Position = new(r.Position.X, _placed[i].Position.Y - r.Size.Y - 6); hit = true; } if (!hit) break; }
         if (_placedCount < _placed.Length) _placed[_placedCount++] = r; return r;
     }
+    /// <summary>True when a label would lie on something that matters more. under moves it below that instead, if there is room above floor.</summary>
+    bool Blocked(ref Rect2 r, float floor, bool under)
+    {
+        foreach (var b in _h.Busy) { if (!b.Grow(4).Intersects(r)) continue; if (!under || b.End.Y + 6 + r.Size.Y > floor) return true; r.Position = new(r.Position.X, b.End.Y + 6); }
+        return false;
+    }
     void DrawTag(int i, Vector2 p, float a)
     {
         int size = Ui.Px(M.Tag); string s = _tags[i]; var c = _tagColours[i] with { A = a }; var sz = Ui.TagSize(s, size); float tip = size * .62f, gap = size * .25f;
-        var r = Place(new Rect2(Mathf.Clamp(p.X - sz.X * .5f, 6, Size.X - sz.X - 6), Mathf.Max(6, p.Y - gap - tip - sz.Y), sz));
+        var r = Place(new Rect2(Mathf.Clamp(p.X - sz.X * .5f, 6, Size.X - sz.X - 6), Mathf.Max(6, p.Y - gap - tip - sz.Y), sz)); if (Blocked(ref r, p.Y + sz.Y * .4f, true)) return;
         Ui.Tag(this, s, r.GetCenter(), size, _tagColours[i], Ui.On(_tagColours[i]), a);
         float x = Mathf.Clamp(p.X, r.Position.X + tip, r.End.X - tip); Ui.Tri(this, new(x - tip * .75f, r.End.Y - .5f), new(x + tip * .75f, r.End.Y - .5f), new(p.X, Mathf.Max(r.End.Y + tip * .5f, p.Y - gap)), c);
     }
@@ -72,7 +78,7 @@ public partial class HudWorld : Control
         // The pip wears the craft's paint, so the name teaches the colour. Team mates get a shield instead.
         var paint = c.Team >= 0 ? TeamPaint[c.Team & 3] : c.Player >= 0 && _h.Panes > 1 ? Ui.PlayerColour(c.Player) : _paint[c.Index] ??= new Color(Pilots.Get(c.PilotId).Paint).Lightened(.18f);
         // A stack three high is noise: the furthest names give way.
-        if (p.Y - r.End.Y > size * 2.4f || r.Position.Y < Size.Y * (_h.Compact && _h.Me.Charged ? .37f : .26f)) { if (_placedCount > 0) _placedCount--; return; }
+        if (p.Y - r.End.Y > size * 2.4f || r.Position.Y < Size.Y * (_h.Compact && _h.Me.Charged ? .37f : .26f)) { if (_placedCount > 0) _placedCount--; return; } if (Blocked(ref r, 0, false)) return;
         float cy = r.GetCenter().Y; if (friend) Ui.Icon(this, UiIcon.Shield, new(r.Position.X + pip * .4f, cy), size * .62f, Ui.Ally with { A = a }); else { Ui.Slant(this, r.Position.X - 2, cy - size * .38f, pip + 3, size * .76f, size * .2f, Ui.Ink with { A = a * .7f }); Ui.Slant(this, r.Position.X, cy - size * .3f, pip, size * .6f, size * .16f, paint with { A = a }); }
         Ui.Write(this, Ui.Text, s, new(r.Position.X + pip + gap, cy + Ui.Cap(Ui.Text, size) * .5f), size, Ui.Bone with { A = a });
     }
@@ -154,9 +160,10 @@ public partial class HudWorld : Control
         if (_perfectAge < .9f)
         {
             float k = _perfectAge / .9f, r = Size.Y * (.13f + .16f * k); DrawArc(c, r, 0, Mathf.Tau, 80, Ui.White with { A = (1 - k) * .9f }, 10 * (1 - k) + 2, true);
-            Ui.Tag(this, "Perfect. Sent back", c - new Vector2(0, Size.Y * .2f), size, TagStyle.Bone, Mathf.Min(1, (1 - k) * 3));
+            Praise("Perfect. Sent back", TagStyle.Bone, Mathf.Min(1, (1 - k) * 3));
         }
-        else if (_blockedAge < 2 && _teach > 0) Ui.Tag(this, "Blocked. Later throws it back", c - new Vector2(0, Size.Y * .2f), size, TagStyle.Dark, Mathf.Min(1, (2 - _blockedAge) * 3));
+        else if (_blockedAge < 2 && _teach > 0) Praise("Blocked. Later throws it back", TagStyle.Dark, Mathf.Min(1, (2 - _blockedAge) * 3));
+        void Praise(string s, TagStyle k, float a) { var z = Ui.TagSize(s, size); var r = new Rect2(c - new Vector2(0, Size.Y * .2f) - z * .5f, z); Blocked(ref r, 1e6f, true); Ui.Tag(this, s, r.GetCenter(), size, k, a); }
     }
 
     // ---------------------------------------------------------------- buoy gates
