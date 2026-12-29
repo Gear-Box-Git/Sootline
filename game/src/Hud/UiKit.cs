@@ -25,7 +25,7 @@ public static class Ui
     public static Color PlayerColour(int player) => PlayerColours[Math.Clamp(player, 0, 3)];
     public static string PlayerName(int player) => PlayerNames[Math.Clamp(player, 0, 3)];
     /// <summary>Readable text colour on a fill.</summary>
-    public static Color On(Color fill) => fill.Luminance > .42f ? Ink : White;
+    public static Color On(Color fill) => fill.Luminance > .58f ? Ink : White;
 
     // ---------------------------------------------------------------- type
     /// <summary>Stencil display face: numbers, names, headings. Cap height is .8 of the size.</summary>
@@ -62,15 +62,48 @@ public static class Ui
     }
     static void Halo(CanvasItem ci, Font f, string s, Vector2 at, int size, float a)
     {
-        // Three stacked outlines read as a blurred shadow and cost no texture.
-        var o = at + new Vector2(0, 1.5f + size * .022f); int u = Math.Max(3, size / 13);
-        ci.DrawStringOutline(f, o, s, HorizontalAlignment.Left, -1, size, u * 3, new Color(.05f, .04f, .03f, .10f * a));
-        ci.DrawStringOutline(f, o, s, HorizontalAlignment.Left, -1, size, u * 2, new Color(.05f, .04f, .03f, .16f * a));
-        ci.DrawStringOutline(f, o, s, HorizontalAlignment.Left, -1, size, u, new Color(.05f, .04f, .03f, .38f * a));
+        // Stacked faint outlines read as a blurred shadow and cost no texture.
+        var o = at + new Vector2(0, 1.5f + size * .02f); float u = Mathf.Max(1.4f, size * .032f);
+        for (int i = 5; i >= 1; i--) ci.DrawStringOutline(f, o, s, HorizontalAlignment.Left, -1, size, Mathf.RoundToInt(u * i * 1.7f), new Color(.05f, .04f, .03f, (i > 3 ? .07f : i > 1 ? .15f : .34f) * a));
     }
     /// <summary>Text whose centre is at x and whose capitals are centred on y.</summary>
     public static void WriteMid(CanvasItem ci, Font f, string s, Vector2 mid, int size, Color c, float shadow = 1)
         => Write(ci, f, s, new(mid.X - Width(f, s, size) * .5f, mid.Y + Cap(f, size) * .5f), size, c, shadow);
+
+    static readonly string[] Chars = [.. Enumerable.Range(0, 128).Select(i => ((char)i).ToString())];
+    /// <summary>
+    /// Figures in fixed digit cells, so running numbers never jitter. Takes a span, so counters need no strings.
+    /// anchor is the baseline point: left end when align is 0, centre at .5, right end at 1. Returns the width.
+    /// </summary>
+    public static float Figures(CanvasItem ci, Font f, ReadOnlySpan<char> s, Vector2 anchor, float align, int size, Color c, float shadow = 1)
+    {
+        float cell = Width(f, "0", size), w = 0;
+        foreach (char ch in s) w += Advance(f, ch, size, cell);
+        float x0 = anchor.X - w * align;
+        for (int pass = shadow > 0 ? 0 : 1; pass < 2; pass++)
+        {
+            float x = x0;
+            foreach (char ch in s)
+            {
+                string g = Chars[ch & 127]; float a = Advance(f, ch, size, cell); var at = new Vector2(x + (a - Width(f, g, size)) * .5f, anchor.Y);
+                if (pass == 0) Halo(ci, f, g, at, size, shadow * c.A); else ci.DrawString(f, at, g, HorizontalAlignment.Left, -1, size, c);
+                x += a;
+            }
+        }
+        return w;
+    }
+    static float Advance(Font f, char ch, int size, float cell) => char.IsAsciiDigit(ch) ? cell : Width(f, Chars[ch & 127], size);
+    /// <summary>Writes m:ss.t into buf. decimals is 1 or 2. Truncates, as stopwatches do.</summary>
+    public static ReadOnlySpan<char> Clock(Span<char> buf, float t, int decimals = 1)
+    {
+        int unit = decimals == 1 ? 10 : 100; int v = (int)(MathF.Max(0, t) * unit + .001f), sec = v / unit % 60, n = 0;
+        (v / unit / 60).TryFormat(buf, out n); buf[n++] = ':'; buf[n++] = (char)('0' + sec / 10); buf[n++] = (char)('0' + sec % 10); buf[n++] = '.';
+        if (decimals == 2) buf[n++] = (char)('0' + v / 10 % 10); buf[n++] = (char)('0' + v % 10);
+        return buf[..n];
+    }
+    public static string Clock(float t, int decimals = 2) { if (!float.IsFinite(t)) return "No time"; Span<char> b = stackalloc char[16]; return new(Clock(b, t, decimals)); }
+    static readonly string[] Ordinals = ["", "1st", "2nd", "3rd", "4th", "5th", "6th", "7th", "8th"];
+    public static string Ordinal(int place) => Ordinals[Math.Clamp(place, 0, 8)];
 
     /// <summary>Slanted pip. slant is how far the top edge leans right.</summary>
     public static void Slant(CanvasItem ci, float x, float y, float w, float h, float slant, Color c)
@@ -90,6 +123,8 @@ public static class Ui
     public static void Pips(CanvasItem ci, Vector2 at, int count, float fill, float pitch, float h, Color lit, bool marked = false, float alpha = 1)
     {
         float w = pitch * .84f, sl = h * .32f;
+        // One dark bed under the whole row keeps lit pips visible against bright sky.
+        Slant(ci, at.X - 3, at.Y - 3, pitch * count - pitch * .16f + 5, h + 6, sl, new Color(.05f, .04f, .03f, .3f * alpha));
         for (int i = 0; i < count; i++)
         {
             float x = at.X + i * pitch, v = Mathf.Clamp(fill - i, 0, 1);
@@ -121,6 +156,17 @@ public static class Ui
         var from = to.Clamp(tag.Position + new Vector2(8, 1), tag.End - new Vector2(8, 1));
         if (from.DistanceSquaredTo(to) > 9) ci.DrawLine(from, to, c, w, true);
         ci.DrawCircle(to, w * 2.1f, c, true, -1, true);
+    }
+
+    /// <summary>
+    /// Coloured edge of a card. Hostile edges are toothed like a saw, friendly ones are smooth, so nobody needs to see red from green.
+    /// </summary>
+    public static void Edge(CanvasItem ci, Rect2 r, bool hostile, float alpha = 1)
+    {
+        var c = (hostile ? Red : Ally) with { A = alpha };
+        ci.DrawRect(r, c); if (!hostile) return;
+        int n = Math.Max(2, (int)(r.Size.Y / (r.Size.X * 1.7f))); float h = r.Size.Y / n, d = r.Size.X * (Settings.ColourSafe ? 1.2f : .7f);
+        for (int i = 0; i < n; i++) { float y = r.Position.Y + i * h; Tri(ci, new(r.End.X - .5f, y), new(r.End.X + d, y + h * .5f), new(r.End.X - .5f, y + h), c); }
     }
 
     /// <summary>Draws an icon in a box of the given height, centred on mid. All are single-colour shapes.</summary>

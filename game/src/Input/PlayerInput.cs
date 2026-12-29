@@ -64,7 +64,7 @@ public static class PlayerInput
         if (players <= 1) Devices[0] = InputDevice.Any;
         else
         {
-            var free = new Queue<InputDevice>(Godot.Input.GetConnectedJoypads().Take(MaxPlayers).Select(InputDevice.ForPad));
+            var free = new Queue<InputDevice>(InputHub.AllPads.Take(MaxPlayers).Select(InputDevice.ForPad));
             free.Enqueue(InputDevice.KeyLeft); free.Enqueue(InputDevice.KeyRight);
             for (int i = 0; i < Math.Min(players, MaxPlayers) && free.Count > 0; i++) Devices[i] = free.Dequeue();
         }
@@ -86,6 +86,8 @@ public static class PlayerInput
     public static bool IsLost(int player) => LostPad[player];
     public static bool AnyLost => LostPad[0] || LostPad[1] || LostPad[2] || LostPad[3];
 
+    /// <summary>Developer demo: shows the lost-pad screen without a pad.</summary>
+    internal static void OnPadDemo() { LostPad[0] = true; PadLost?.Invoke(0); }
     internal static void OnPad(int pad, bool on)
     {
         Touch();

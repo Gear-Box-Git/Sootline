@@ -26,6 +26,7 @@ public partial class InputHub : Node
     public static BindSet LastKeySet { get; private set; } = BindSet.KeyLeft;
     /// <summary>The latest steering came from a stick, so a full reading is real travel and needs no key ramp.</summary>
     public static bool StickAtLimit { get; private set; }
+    public static IEnumerable<int> AllPads => Pads.Order();
     public static int PadCount => Pads.Count;
     public static int PadAt(int i) => Pads[i];
     public static string GuidOf(int pad) => Guids.GetValueOrDefault(pad, "");
