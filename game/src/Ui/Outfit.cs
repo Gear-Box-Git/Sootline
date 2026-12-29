@@ -26,7 +26,7 @@ public static class Outfit
     public static CraftLook Seven(Campaign c, Part? tryOn = null, string? paint = null)
     {
         var fit = c.Garage.Loadout(); if (tryOn != null) fit[(int)tryOn.Slot] = tryOn; var p = Paints.Get(paint ?? c.Garage.Paint);
-        return Scarred(Fit(new CraftLook(p.Body, p.Trim), fit, MetaRules.Seven), c.Data.Grudges, MetaRules.Seven);
+        return Scarred(Fit(CraftLook.Default(MetaRules.Seven).In(p), fit, MetaRules.Seven), c.Data.Grudges, MetaRules.Seven);
     }
     public static CraftLook Rival(string id, GrudgeState g) => Scarred(CraftLook.Default(id), g, id);
     /// <summary>The craft shows one streak a side: the newest colour there, as strong as all of that rival's marks together.</summary>

@@ -24,6 +24,9 @@ public sealed record CraftLook(string Paint, string Trim)
     public bool HasSkids { get; init; }
     /// <summary>Pilot id whose main engine is bolted on, or null for its own. It keeps the donor's paint and number.</summary>
     public string? EngineFrom { get; init; }
+    /// <summary>Painted pattern in the trim colour, 0 plain. It is the place of the paint in <see cref="Paints.All"/>; the shapes are in craft_paint.gdshader.</summary>
+    public int Livery { get; init; }
+    public CraftLook In(Paint p) => this with { Paint = p.Body, Trim = p.Trim, Livery = Math.Max(0, Array.IndexOf(Paints.All, p)) };
     /// <summary>Paint loss, 0 fresh to 1 stripped.</summary>
     public float Age { get; init; } = .5f;
     public static CraftLook Default(string pilotId) { var p = Pilots.Get(pilotId); return new(p.Paint, p.Trim); }

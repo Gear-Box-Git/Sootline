@@ -3,6 +3,13 @@
 Read this first when resuming. Newest at the top.
 
 ## 2026-12-29
+- Every part now shows on Seven's craft. All 30 parts you can buy or win have a model of their own, and so do the starter coil, rack and second engine. Parts won from a rival keep the rival's colours. `ReferenceTests` fails if a part has no model, near or far.
+- See them all: `tools/art/craft_shot.sh out.png --view sheet`, and every paint with `--view paints`. `--fit main.kettle,coil.doc` puts parts on any craft on the bench.
+- Each earned paint has a pattern as well as colours, because several pairs could not be told apart.
+- The distance model is joined from the fitted parts. Borrowed engines and parts take scars, dirt, rain and storm light.
+- The parts page walks round to the right side for second engines and racks.
+- Open: Seven's craft is 25,800 triangles with starter parts and more with big ones. The others are under 25,000.
+- Open: rivals do not show the parts in their loadouts. Guests at a party show only a changed main engine unless they fly Seven's craft.
 - Party review. `tools/walk.sh party2 party3 party4 controls` plays whole nights with made-up pads, keys and the mouse. They pull cables out, play the duel and compare the solo save files byte for byte. `controls` covers rebinding, one hand, full driving help and a mouse tour. Without names `tools/walk.sh` runs all 22.
 - Party duels: `sootsim nights --cases 12 --races 8` plays 36 whole evenings. A duel follows 49 to 50% of races. The old number, 319 of 360, came from first races only.
 - Count flashes with `--mode race --flash 3`. `--storm` adds a hit, burst or strike four times a second, `--calm` reduces flashes. Large flashes in the worst second, limit 3: one player 2, reduced 1. Four players: storm 0.
@@ -14,7 +21,6 @@ Read this first when resuming. Newest at the top.
 - Open: pads were only injected as events. No real pad, no real vibration and no real shared keyboard has been tried.
 - Open: `tools/shot.sh` only checks that the import folder exists. After a broken import run `godot --headless --path game --import`.
 - Rules audit done: every rule, its proof and its verdict are in `docs/RULES_AUDIT.md`. The campaign is in `docs/reports/campaign.md`.
-- Open: 13 of the 30 parts you can buy or win change nothing on the craft (main and second engines, coils, racks). `ReferenceTests` lists them. They need models and a mapping in `Outfit.cs`.
 - Open: the race and season tables in `BALANCE.md` are older than the audit fixes. `reports/campaign.md` has the current numbers.
 - Open: rivals in Unlicensed sometimes press into the wreck near 2,958 m on `sump2` until the rescue comes.
 - `tools/walk.sh` plays the game through its own menus and the real races: 18 walks side by side, each with a user folder of its own. They cover all three endings, season two, duels won, lost, tied and walked away from, all part choices, shop, paint, restart, quit and return, three misses, damaged and newer saves, ghosts, practice, every kind of race in every class, and settings after a restart. A walk fails on a page that will not open, a page showing through another, a stray node, or any error, warning or leak at exit. Name one walk to run only that: `tools/walk.sh duels`.

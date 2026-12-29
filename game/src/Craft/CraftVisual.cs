@@ -81,11 +81,13 @@ public partial class CraftVisual : Node3D
     {
         Shared(); var p = Pilots.Get(id); var m = new ShaderMaterial { Shader = _paintShader };
         m.SetShaderParameter("masks", _masks!); m.SetShaderParameter("bumps", _bumps!); m.SetShaderParameter("numbers", _numbers!);
-        m.SetShaderParameter("paint", new Color(look.Paint)); m.SetShaderParameter("trim", new Color(look.Trim)); m.SetShaderParameter("visor", new Color(p.Visor)); m.SetShaderParameter("flame", new Color(p.Flame));
-        m.SetShaderParameter("number_colour", new Color(id is "doc" ? "26343f" : id is "latch" ? "1d1a16" : id is "silas" ? look.Trim : "e4dbc6"));
+        m.SetShaderParameter("paint", new Color(look.Paint)); m.SetShaderParameter("trim", new Color(look.Trim)); m.SetShaderParameter("livery", look.Livery); m.SetShaderParameter("visor", new Color(p.Visor)); m.SetShaderParameter("flame", new Color(p.Flame));
+        m.SetShaderParameter("number_colour", Figures(id, look));
         m.SetShaderParameter("number_cell", Math.Max(0, Array.FindIndex(Pilots.All, x => x.Id == p.Id))); m.SetShaderParameter("age", look.Age);
         SetScar(m, PScarL, look.Left); SetScar(m, PScarR, look.Right); return m;
     }
+    /// <summary>Colour of the stencilled number: dark on a pale coat, or it could not be read.</summary>
+    static Color Figures(string id, CraftLook look) => new(id is "doc" ? "26343f" : id is "silas" ? look.Trim : new Color(look.Paint).Luminance > .5f ? "1d1a16" : "e4dbc6");
     static void SetScar(ShaderMaterial m, StringName side, Scar s) => m.SetShaderParameter(side, s.Strength <= 0 ? new Color(0, 0, 0, 0) : new Color(new Color(s.Colour), Math.Clamp(s.Strength, 0, 1)));
 
     /// <summary>Applies a paint material and the distance where the full model ends. Handled per view, so split screens each pick their own detail.</summary>
@@ -114,7 +116,7 @@ public partial class CraftVisual : Node3D
     /// <summary>Repaints, swaps parts and sets scars. Cheap enough for a workshop button, not meant for every frame.</summary>
     public void ApplyLook(CraftLook look)
     {
-        Look = look; _paint.SetShaderParameter("paint", new Color(look.Paint)); _paint.SetShaderParameter("trim", new Color(look.Trim));
+        Look = look; _paint.SetShaderParameter("paint", new Color(look.Paint)); _paint.SetShaderParameter("trim", new Color(look.Trim)); _paint.SetShaderParameter("livery", look.Livery); _paint.SetShaderParameter("number_colour", Figures(PilotId, look));
         foreach (var s in Slots)
         {
             // A craft without its own model of a part keeps the piece it has. Slot by slot, exactly one piece shows.

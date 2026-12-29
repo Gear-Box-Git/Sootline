@@ -46,7 +46,7 @@ public partial class PartyScreen(Front f) : Screen
 
 public sealed record JoinSeat(string Pilot, string Paint, bool Own, string Member = "", string Name = "")
 {
-    public CraftLook Look() { if (!Own) return CraftLook.Default(Pilot); var p = Paints.Get(Paint); return new(p.Body, p.Trim); }
+    public CraftLook Look() { if (!Own) return CraftLook.Default(Pilot); return CraftLook.Default(Pilot).In(Paints.Get(Paint)); }
 }
 
 /// <summary>Everyone takes a device and a craft. A place belongs to whoever pressed first; all of them choose at the same time.</summary>

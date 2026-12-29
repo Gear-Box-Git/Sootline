@@ -80,6 +80,8 @@ public class ReferenceTests
     }
     [Fact] public void EveryPaintAndResourcePathResolves()
     {
+        // The pattern of a paint is its place in the list, so a new paint needs a new case at the end.
+        var shapes = Regex.Matches(Read("game/shaders/craft_paint.gdshader"), "case (\\d+):").Select(m => int.Parse(m.Groups[1].Value)); Assert.Equal(Enumerable.Range(1, Paints.All.Length - 1), shapes);
         Assert.Equal(Paints.All.Length, Paints.All.Select(p => p.Id).Distinct().Count());
         foreach (var src in Game())
         {

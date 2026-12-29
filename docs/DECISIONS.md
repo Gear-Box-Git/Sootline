@@ -97,3 +97,7 @@
 | 2026-12-29 | After a party duel one race passes without one. Then the largest debt of two or more duels, as before | A duel after nearly every race wore thin. Letting debts of three skip the rest gave 69 to 98%, because most debts reach three. |
 | 2026-12-29 | On the grid and beside the goal card the radio card keeps left. The finish card stands at the top right, or at the top of a split pane without the best lap | Both hid what the player should look at. |
 | 2026-12-29 | With subtitles off the radio card shrinks to face and name | It was a large empty box. |
+| 2026-12-29 | A part's model is a numbered node in `seven.glb`, and `Outfit.Variants` holds the numbers | One place to look, and a test can check both ends |
+| 2026-12-29 | Whip, rod and ballast always show. The plain mast shows only where there are storms | A part you paid for must be seen |
+| 2026-12-29 | Borrowed engines burn our flame colour | You know a craft by its flame at a distance |
+| 2026-12-29 | Earned paints carry a pattern in the shader | Black, white and yellow pairs looked the same on the road |

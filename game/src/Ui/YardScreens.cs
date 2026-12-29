@@ -47,7 +47,7 @@ public partial class PartsScreen(Front f) : Screen
         }
         AddChild(At(Panel(new ScrollBox(v), 10, 8), 0, 0, 0, 0, Edge, y, Edge + w + 24, Math.Min(y + v.GetCombinedMinimumSize().Y + 18, GetViewportRect().Size.Y - Foot)));
     }
-    void Show(Part p) { _on = p; _card?.QueueFree(); var g = C.Garage; var now = g.Fit(p.Slot); _card = new PartCard(p, g, $"{Words.Slot(p.Slot)}. " + p.Flavour + (_tab == 1 && !now.Essential ? $" Takes the place of {now.Name}." : ""), _tab == 0 ? PartList.Starter(p.Slot) : null, 500 * (1 + (Settings.TextScale - 1) * .4f)); AddChild(At(_card, 1, 0, 1, 0, -Edge - _card.CustomMinimumSize.X, 44, -Edge, 50)); }
+    void Show(Part p) { f.Yard.Face(p.Slot); _on = p; _card?.QueueFree(); var g = C.Garage; var now = g.Fit(p.Slot); _card = new PartCard(p, g, $"{Words.Slot(p.Slot)}. " + p.Flavour + (_tab == 1 && !now.Essential ? $" Takes the place of {now.Name}." : ""), _tab == 0 ? PartList.Starter(p.Slot) : null, 500 * (1 + (Settings.TextScale - 1) * .4f)); AddChild(At(_card, 1, 0, 1, 0, -Edge - _card.CustomMinimumSize.X, 44, -Edge, 50)); }
     void Buy(Part p) { var g = C.Garage; if (!g.TryBuy(p.Id, C.Act)) { Sound.Ui("error"); H.Toast(f.Lines.Pick(Speech.Marl, Moment.LowScrap)?.Text ?? "Not enough scrap.", true); return; } g.TryFit(p.Id); f.Save(); f.Dress(); Sound.Ui("buy"); f.Yard.Weld(p.Slot, 1.6f); H.Toast($"{p.Name} is on the craft."); Rebuild(); }
     public override bool Pressed(Act a)
     {
@@ -60,7 +60,7 @@ public partial class PartsScreen(Front f) : Screen
         }
         return false;
     }
-    public override void Shown(bool again) { f.ShowYard(YardShot.Shop); f.Radio.Centre = .44f; }
+    public override void Shown(bool again) { f.ShowYard(YardShot.Shop); if (_on != null) f.Yard.Face(_on.Slot); f.Radio.Centre = .44f; }
     public override void Closed() => f.Dress();
 }
 

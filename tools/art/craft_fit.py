@@ -34,9 +34,9 @@ def ribbed(m, at, r, h, turns, R=None, slot=HEAT, heat=COPPER, core=.7, n=18):
 
 def rocket(m, at, L=1.0, r=.10, nose=ACCENT, body=BONE):
     """A dumb rocket lying nose to -Z, at = its middle."""
-    x, y, z = at; lathe(m, [(0, -L/2), (r*.5, -L/2+r*.9), (r*.92, -L/2+r*2.0), (r, -L/2+r*2.6), (r, L/2-.10), (r*.7, L/2-.02), (r*.55, L/2), (r*.4, L/2-.05), (0, L/2-.05)], (x, y, z), [nose, nose, nose, body, body, STEEL, STEEL, BLACK, BLACK], n=14, wear=[0, 0, .5, 0, .5, .4, .6, 0, 0], smooth=50)
+    x, y, z = at; lathe(m, [(0, -L/2), (r*.5, -L/2+r*.9), (r*.92, -L/2+r*2.0), (r, -L/2+r*2.6), (r, L/2-.10), (r*.7, L/2-.02), (r*.55, L/2), (r*.4, L/2-.05), (0, L/2-.05)], (x, y, z), [nose, nose, nose, body, body, STEEL, STEEL, BLACK, BLACK], n=11, wear=[0, 0, .5, 0, .5, .4, .6, 0, 0], smooth=50)
     if low(): return
-    lathe(m, [(r*1.0, L*.08), (r*1.06, L*.09), (r*1.06, L*.17), (r*1.0, L*.18)], (x, y, z), HAZARD, n=14)
+    lathe(m, [(r*1.0, L*.08), (r*1.06, L*.09), (r*1.06, L*.17), (r*1.0, L*.18)], (x, y, z), HAZARD, n=11)
     for a in (45, 135, 225, 315): Q = RZ(a); plate(m, [(-.02, 0), (.20, 0), (.24, r*.9), (.12, r*.9)], A(x, y, z+L/2-.24)+Q@A(0, r*.9, 0), A(0, 0, 1), Q@A(0, 1, 0), .018, STEEL, b=.004)
 
 def valve(m, at, r=.18, h=.3, slot=ACCENT):
@@ -55,7 +55,7 @@ def main_engines(b):
         torus(m, c+A(0, 0, z), r, .026, BRIGHT, axis=(0, 0, 1), n=34, k=6)
         for i in range(0 if low() else 18): a = i*TAU/18; n = A(math.cos(a), math.sin(a), 0); bolt(m, c+A(0, 0, z)+n*(r+.02), n, .024)
     tube(m, [c+A(0, .60, .16), c+A(0, .98, .22), c+A(0, 1.06, .62), c+A(0, .98, 1.02), c+A(0, .66, 1.16)], .036, STEEL, n=8, curve=5); tube(m, [c+A(0, 1.055, .42), c+A(0, 1.055, .82)], .062, RUBBER, n=10, curve=0)   # handle
-    tube(m, [c+A(-.58, .30, .60), c+A(-.92, .50, .52), c+A(-.98, .86, .40), c+A(-1.16, 1.04, .20)], lambda t: .125-.055*t, HEAT, n=12, heat=(.5, .42), curve=5); tube(m, [c+A(-1.13, 1.015, .23), c+A(-1.19, 1.07, .16)], .092, BRIGHT, n=12, curve=0)   # spout
+    tube(m, [c+A(-.58, .30, .60), c+A(-.92, .50, .52), c+A(-.98, .86, .40), c+A(-1.16, 1.04, .20)], lambda t: .125-.055*t, HEAT, n=12, heat=(.5, .42), curve=5); tube(m, [c+A(-1.13, 1.015, .23), c+A(-1.19, 1.07, .16)], .092, STEEL, n=12, curve=0)   # spout
     n = unit(A(-.25, .62, .72)); g = c+A(-.18, .50, 1.36); lathe(m, [(0, -.06), (.13, -.06), (.15, .0), (.135, .035), (.12, .03), (0, .03)], g, [STEEL, TRIM, TRIM, TRIM, BONE, BONE], n=18, R=np.stack([unit(np.cross((0, 1, 0), n)), np.cross(n, unit(np.cross((0, 1, 0), n))), n], 1), wear=[.3]*6); tube(m, [g+n*.04+A(-.05, -.04, 0), g+n*.04+A(.06, .05, 0)], .010, ACCENT, n=5, curve=0)
     hoses(m, c+A(.35, .52, .2), c+A(.40, .30, 1.5), n=2, sag=.34, r=.036, slots=(HEAT, RUBBER)); b.markers["Nozzle_Main_1"] = (c+A(0, 0, 2.18), .33); b.markers["Hinge_L_1"] = (c+A(0, .60, 1.26), 1)
     # 2: the long barrel. Half as long again as the hull has room for.
@@ -104,11 +104,11 @@ def second_engines(b):
 
 # ---------------------------------------------------------------- shield coils, standing on the rear deck
 def coils(b):
-    m = b["Coil_0"]; box(m, (-.10, .45, 1.94), (.40, .06, .34), STEEL, b=.012); ribbed(m, (-.10, .47, 1.94), .125, .17, 5); lathe(m, [(0, .17), (.10, .17), (.09, .22), (0, .22)], (-.10, .47, 1.94), BONE, n=14, R=RX(-90), wear=[.4]*4)
+    m = b["Coil_0"]; box(m, (-.10, .45, 1.94), (.40, .06, .34), STEEL, b=.012); ribbed(m, (-.10, .47, 1.94), .125, .17, 3, n=14); lathe(m, [(0, .17), (.10, .17), (.09, .22), (0, .22)], (-.10, .47, 1.94), BONE, n=14, R=RX(-90), wear=[.4]*4)
     # 1: three windings in a row under one bus bar
     m = b["Coil_1"]; X = -.09; box(m, (X, .50, 1.70), (.46, .07, 1.20), STEEL, b=.015)
     for i, z in enumerate((1.29, 1.69, 2.09)):
-        lathe(m, [(0, .0), (.19, .0), (.20, .05), (0, .05)], (X, .53, z), BONE, n=16, R=RX(-90), wear=[.5]*4); ribbed(m, (X, .58, z), .175, .40, 8); lathe(m, [(0, .0), (.19, .0), (.18, .05), (.06, .08), (.05, .20), (0, .20)], (X, .98, z), [BONE, BONE, BONE, STEEL, BRIGHT, BRIGHT], n=16, R=RX(-90), wear=[.5]*6); torus(m, (X, 1.07, z), .105, .026, G_MAST, n=16, k=6)
+        lathe(m, [(0, .0), (.19, .0), (.20, .05), (0, .05)], (X, .53, z), BONE, n=16, R=RX(-90), wear=[.5]*4); ribbed(m, (X, .58, z), .175, .40, 6, n=16); lathe(m, [(0, .0), (.19, .0), (.18, .05), (.06, .08), (.05, .20), (0, .20)], (X, .98, z), [BONE, BONE, BONE, STEEL, BRIGHT, BRIGHT], n=16, R=RX(-90), wear=[.5]*6); torus(m, (X, 1.07, z), .105, .026, G_MAST, n=16, k=6)
     tube(m, [(X, 1.18, 1.18), (X, 1.18, 2.20)], .036, HEAT, n=8, curve=0, heat=(COPPER, COPPER)); tube(m, [(X, 1.18, 1.20), (X-.02, 1.05, 1.04), (X-.20, .52, 1.02)], .03, RUBBER, n=6)
     for s in (-1, 1):
         for z in (1.13, 2.27): bolt(m, (X+s*.18, .535, z), A(0, 1, 0), .026)
@@ -130,12 +130,12 @@ def racks(b):
     def legs(m, zs=(-.42, .92), y=y0, inner=.44):
         for z in zs: tube(m, [(inner, .30 if z < 0 else .40, z), (x-.16, y+.02, z)], .034, STEEL, n=7, curve=0); tube(m, [(x+.10, y+.02, max(z, .30)), (x+.12, .34, max(z, .30))], .030, STEEL, n=7, curve=0)
     # 0: the milk crate
-    m = b["Rack_0"]; legs(m, (-.02, .78)); w, l, h, zc = .25, .36, .26, .38; box(m, (x, y0+.03, zc), (2*w, .03, 2*l), TRIM, b=.006)
+    m = b["Rack_0"]; legs(m, (-.02, .78)); w, l, h, zc = .25, .36, .26, .38; box(m, (x, y0+.03, zc), (2*w, .03, 2*l), TRIM, b=0)
     for yy in (.07, .16, .25):
-        for s in (-1, 1): box(m, (x+s*w, y0+yy, zc), (.028, .045, 2*l), TRIM, b=.006); box(m, (x, y0+yy, zc+s*l), (2*w, .045, .028), TRIM, b=.006)
+        for s in (-1, 1): box(m, (x+s*w, y0+yy, zc), (.028, .045, 2*l), TRIM, b=0); box(m, (x, y0+yy, zc+s*l), (2*w, .045, .028), TRIM, b=0)
     for sx in (-1, 0, 1):
         for sz in (-1, 0, 1):
-            if sx or sz: box(m, (x+sx*w, y0+.15, zc+sz*l), (.05, .28, .05), TRIM, b=.008)
+            if sx or sz: box(m, (x+sx*w, y0+.15, zc+sz*l), (.05, .28, .05), TRIM, b=0)
     for i, dx in enumerate((-.13, .12)): rocket(m, (x+dx, y0+.17+.05*i, zc-.10-.06*i), .92, .085)
     # 1: two lengths of tram rail with a rocket hung on each side
     m = b["Rack_1"]; legs(m, (-.55, .92))

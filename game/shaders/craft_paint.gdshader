@@ -9,6 +9,8 @@ uniform vec3 visor : source_color = vec3(1., .85, .35);
 uniform vec3 flame : source_color = vec3(1., .6, .18);
 uniform vec3 number_colour : source_color = vec3(.88, .84, .75);
 uniform int number_cell = 0;
+/// Pattern of an earned paint, by its place in Paints.All. 0 is plain.
+uniform int livery = 0;
 /// 0 fresh from the yard, 1 a wreck that still runs.
 uniform float age : hint_range(0., 1.) = .5;
 /// 0 full hull, 1 about to wreck.
@@ -32,6 +34,32 @@ const vec3 PRIMER = vec3(.150, .185, .160);
 const vec3 RUST = vec3(.205, .062, .020);
 const vec3 RUST_DARK = vec3(.050, .021, .011);
 
+float edge(float d, float w) { return smoothstep(-w, w, d); }                       // 1 where d > 0
+float strip(float v, float half_width, float w) { return edge(half_width - abs(v), w); }
+/// How much trim colour the livery puts here. p is craft space, nose at -Z.
+float pattern(vec3 p, vec3 n, float r, float w) {
+	w = max(w * .6, .003); float side = abs(n.y) > .6 ? p.x : p.y; r -= .5;
+	switch (livery) {
+		case 1: return max(edge(-2.25 - p.z, w), strip(p.z - 1.95, .16, w));                                               // soot black: hot nose and tail
+		case 2: return edge(-.02 + r * .10 - p.y, w * 2.);                                                                  // bone and rust: rust from the sills up
+		case 3: return max(strip(p.z + 1.75, .22, w), max(strip(p.z + 1.32, .07, w), strip(p.z - .95, .16, w)));             // lamp yellow: black hoops
+		case 4: return max(strip(p.x, .15, w) * edge(n.y - .5, .1), strip(p.z - .62, .20, w));                               // clinic white: blue spine and cuff
+		case 5: return edge(.30 - fract((p.z + abs(p.x) * 1.1) * .46), w * .46);                                            // return to sender: arrows pointing back
+		case 6: { float z = abs(fract(p.z * 1.1) - .5) * .56 - .14; return strip(p.y - .10 - z, .055, w); }                   // storm green: a bolt down each flank
+		case 7: return edge(.25 - abs(fract((p.z + side) * .95) - .5), w);                                                  // hazard stripe
+		case 8: return max(strip(p.y - .20, .022, w), max(strip(p.y - .12, .022, w), strip(abs(p.x) - .22, .018, w) * edge(n.y - .5, .1)));   // oil teal: coach lines
+		case 9: return edge(.03 + .05 * sin(p.z * 5.) - p.y, w);                                                            // low tide: a water line
+		case 10: { vec2 c = floor(vec2(p.z * 1.7, side * 3.2)); return step(.60, fract(sin(dot(c, vec2(12.99, 78.23))) * 437.5)); }   // bare primer: patched in odd tins
+		case 11: return edge(sin(p.z * 2.1 + side * 2.4 + 1.) + .7 * sin(p.z * 3.7 - side * 4.1) + r * .5 - .35, w * 4.);       // magpie: pied
+		case 12: return strip(p.z + 1.45 + p.y * .9, .34, w * 1.5);                                                         // white flag: one green sash
+		case 13: return edge(.07 - abs(fract(side * 4.2) - .5), w * 4.) * .85;                                              // the long bench: planks
+		case 14: return edge(.17 - abs(fract((p.z + side * 1.4) * 2.6) - .5), w * 2.6) * max(strip(p.z + 1.75, .55, w), strip(p.z - .55, .42, w));   // seven to one: claw marks
+		case 15: return max(strip(p.y - .10, .065, w), strip(p.x, .075, w) * edge(n.y - .5, .1));                             // soot line: one line, nose to tail
+		case 16: return mod(floor(p.z * 5.) + floor(side * 5. + .5), 2.) * max(edge(p.z - .75, w), edge(-2.35 - p.z, w));      // unlicensed: a stolen flag
+	}
+	return 0.;
+}
+
 void vertex() {
 	slot = int(COLOR.r * 255. / 8. + .5);
 	cpos = VERTEX + part_offset; cnorm = NORMAL;
@@ -46,7 +74,7 @@ void fragment() {
 	vec3 emit = vec3(0.);
 	vec3 base; float rough = .42, metal = 0., coated = 1., depth = .55;
 	float cover = mix(.05, .23, age);           // how much of the surface has lost its paint
-	if (slot == 0) base = paint;
+	if (slot == 0) base = mix(paint, trim, livery > 0 ? pattern(cpos, cnorm, m.r, fwidth(cpos.z) + fwidth(cpos.y)) : 0.);
 	else if (slot == 1) base = trim;
 	else if (slot == 2) { base = mix(vec3(.052, .049, .046), vec3(.105, .088, .074), m.b); rough = .46; metal = .55; cover *= 1.25; }
 	else if (slot == 3) { base = vec3(.018, .017, .016) * (.7 + .8 * m.b); rough = .72; coated = 0.; depth = .25; }
@@ -70,7 +98,7 @@ void fragment() {
 		else if (slot == 13) emit = vec3(1., .95, .84) * 5.;
 		else if (slot == 14) emit = mix(flame, vec3(1.), .10 + .10 * throttle) * (.25 + 1.5 * throttle);
 		else if (slot == 15) emit = flame * (.5 + 1.3 * throttle);
-		else if (slot == 16) emit = mix(vec3(.30, .26, .55) * .35, vec3(.80, .84, 1.) * 7., charge);
+		else if (slot == 16) { base = vec3(.13, .11, .24); rough = .16; emit = mix(vec3(.30, .26, .55) * (.05 + .5 * pow(1. - clamp(dot(NORMAL, VIEW), 0., 1.), 2.)), vec3(.80, .84, 1.) * 7., charge); }   // violet glass, dark until the storm fills it
 		else emit = vec3(1., .085, .035) * 2.2;
 	}
 	float lamps = float(slot >= 12);
@@ -137,6 +165,6 @@ void fragment() {
 	emit += (slot <= 1 ? base : paint * .25) * rim * .16 * (1. - lamps);
 	emit += vec3(.95, .90, .78) * blink * (.10 + .9 * rim) * (1. - lamps);
 	// a storm charge crawls over the whole craft, borrowed parts too
-	if (charge > .01) { float crawl = pow(1. - abs(sin(cpos.z * 3.1 + cpos.y * 4.7 + cpos.x * 2.3 + m.r * 5. - TIME * 6.)), 14.); emit += vec3(.60, .66, 1.) * charge * (rim * .8 + crawl * (.18 + wear * .9)) * (1. - lamps); }
+	if (charge > .01) { float crawl = pow(1. - abs(sin(cpos.z * 3.1 + cpos.y * 4.7 + cpos.x * 2.3 + m.r * 5. - TIME * 6.)), 14.); emit += vec3(.60, .66, 1.) * charge * (rim * .28 + crawl * (.18 + wear * .9)) * (1. - lamps); }
 	EMISSION = emit;
 }

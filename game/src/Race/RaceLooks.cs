@@ -7,7 +7,7 @@ public static class RaceLooks
     public static CraftLook Season(Campaign c, string pilot)
     {
         var look = CraftLook.Default(pilot); bool seven = pilot == MetaRules.Seven;
-        if (seven) { var p = Paints.Get(c.Garage.Paint); look = Outfit.Fit(look with { Paint = p.Body, Trim = p.Trim }, c.Garage.Loadout(), pilot); }
+        if (seven) { look = Outfit.Fit(look.In(Paints.Get(c.Garage.Paint)), c.Garage.Loadout(), pilot); }
         return Scarred(look, c, pilot);
     }
     /// <summary>Adds the saved scars. Spots 0 to 11 are on the left, the rest on the right. The newest paint shows; older marks add to how much.</summary>

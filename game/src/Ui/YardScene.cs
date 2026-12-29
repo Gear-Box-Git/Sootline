@@ -2,7 +2,7 @@ using Godot;
 using Sootline.Core;
 namespace Sootline.Game;
 
-public enum YardShot : byte { Title, Hub, Part, Shop, Paint, Board, Crew, Bench, Door, Join }
+public enum YardShot : byte { Title, Hub, Part, Shop, Paint, Board, Crew, Bench, Door, Join, ShopRight }
 
 /// <summary>
 /// Yard 9 in 3D: the shed, the street in front of it and Seven's craft on blocks. Every menu plays in front of it; the camera moves between fixed places.
@@ -101,9 +101,11 @@ public partial class YardScene : Node3D, IStageScene
     static (Vector3 at, Vector3 to, float fov) Place(YardShot s) => s switch
     {
         YardShot.Title => (new(-6.4f, 1.55f, -20.5f), new(.1f, 3.3f, -6f), 48), YardShot.Hub => (new(-5.9f, 2.15f, -5.9f), new(-.35f, 1.95f, .2f), 48), YardShot.Part => (new(-5.6f, 1.9f, -5.2f), new(-.9f, 2.55f, .6f), 50),
-        YardShot.Shop => (new(-6.4f, 2.7f, -3.6f), new(-.1f, 1.6f, .1f), 44), YardShot.Paint => (new(-7.4f, 2.0f, -1.6f), new(.2f, 1.5f, -.2f), 40), YardShot.Board => (new(3.4f, 1.9f, -4.4f), new(-1.4f, 2.3f, 6f), 46),
+        YardShot.Shop => (new(-6.4f, 2.7f, -3.6f), new(-.1f, 1.6f, .1f), 44), YardShot.ShopRight => (new(4.9f, 3.1f, -5.6f), new(2.1f, 1.45f, .1f), 46), YardShot.Paint => (new(-7.4f, 2.0f, -1.6f), new(.2f, 1.5f, -.2f), 40), YardShot.Board => (new(3.4f, 1.9f, -4.4f), new(-1.4f, 2.3f, 6f), 46),
         YardShot.Crew => (new(0, 2.5f, -27.5f), new(0, 1.95f, -12f), 42), YardShot.Join => (new(0, 3.2f, -29.5f), new(0, -.26f, -15.2f), 42), YardShot.Bench => (new(-6.9f, 1.75f, .4f), new(-10.6f, 1.45f, 3.3f), 46), _ => (new(1.9f, 1.95f, 7.4f), new(-1.1f, 1.8f, -8f), 50),
     };
+    /// <summary>Walks round to the side of the craft where a part sits.</summary>
+    public void Face(PartSlot s) => Go(s is PartSlot.Second or PartSlot.Rack ? YardShot.ShopRight : YardShot.Shop, seconds: .8f);
     public void Go(YardShot s, bool cut = false, float seconds = 1.15f)
     {
         if (!cut && s == _shot) return; bool street(YardShot x) => x is YardShot.Title or YardShot.Crew or YardShot.Join;
