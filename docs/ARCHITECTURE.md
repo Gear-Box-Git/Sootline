@@ -22,6 +22,7 @@
 ## Running
 `tools/setup.sh` installs the toolchain (Linux). Then:
 - `dotnet test` for rules; `dotnet run -c Release --project tools/Sim -- race stacks1 Rated` for a race report.
+- `sootsim batch --mode all --difficulty all --class all --races 3` runs the campaign. `sootsim fuzz` sends bad driving and broken input to every course and checks each tick. `--cases 1 --from K` repeats one case.
 - `tools/shot.sh out.png --race stacks1 --players 1 --at 12` renders one real frame without a display.
 - `tools/export.sh` builds the Windows download.
 

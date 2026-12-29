@@ -3,6 +3,11 @@
 Read this first when resuming. Newest at the top.
 
 ## 2026-12-29
+- Rules audit done: every rule, its proof and its verdict are in `docs/RULES_AUDIT.md`. The campaign is in `docs/reports/campaign.md`.
+- Open: 13 of the 30 parts you can buy or win change nothing on the craft (main and second engines, coils, racks). `ReferenceTests` lists them. They need models and a mapping in `Outfit.cs`.
+- Open: the race and season tables in `BALANCE.md` are older than the audit fixes. `reports/campaign.md` has the current numbers.
+- Open: rivals in Unlicensed sometimes press into the wreck near 2,958 m on `sump2` until the rescue comes.
+- Open: the lost-controller pause was only read in code. Nobody has pulled out a real pad.
 - `RaceHost` runs every mode from curtain to flag: fly-by, countdown, grudges and radio on the HUD, lessons, goals, ghosts, pause, party duel, finish. It owns the running race. The front end only builds a `RaceRequest` and waits for `Done`.
 - Stage a hosted race with `--mode race|duel|elimination|teams|timeattack|practice|party|partyduel|season N|seasonduel N`. Add `--shot`, `--soak N` or `--poke`. The full list is at the top of `RaceStage.cs`.
 - Measured headless: a restart takes 11 to 22 ms. Eight season races in a row end at the same memory and node counts, with no orphans and nothing in use at exit.

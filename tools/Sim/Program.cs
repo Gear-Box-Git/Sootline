@@ -6,7 +6,7 @@ using Sootline.Sim;
 CultureInfo.DefaultThreadCurrentCulture = CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
 
 const string Usage = """
-sootsim race  [course] [class] [--seed S] [--difficulty easy|normal|hard] [--seven average|good] [--grudges] [--laps N] [--no-weapons] [--log]
+sootsim race  [course] [class] [--seed S] [--difficulty easy|normal|hard] [--seven average|good] [--grudges] [--laps N] [--no-weapons] [--mode race|teams|..] [--log]
 sootsim batch [--races N] [--courses all|test|id,id] [--class all|rated,..] [--seed S] [--difficulty ..] [--seven ..] [--grudges] [--mode all|race,teams,elimination,party,duel,timetrial] [--threads N] [--out folder]
              --difficulty also takes a list or all. --races is per course, class, difficulty and mode
 sootsim line  [course] [class] [--step n]   racing line, corners, jumps and branches
@@ -22,7 +22,7 @@ bool Flag(string k) => Array.IndexOf(args, "--" + k) >= 0;
 var plain = new List<string>(); for (int i = 1; i < args.Length; i++) { if (!args[i].StartsWith("--")) plain.Add(args[i]); else if (args[i] is not ("--grudges" or "--log" or "--no-weapons" or "--trace" or "--feel")) i++; }
 T[] Many<T>(string? s, T one) where T : struct, Enum => s == null ? [one] : s == "all" ? Enum.GetValues<T>() : [.. s.Split(',').Select(x => Enum.Parse<T>(x, true))];
 var levels = Many(Opt("difficulty"), Difficulty.Normal); var kinds = Many(Opt("mode"), Kind.Race);
-var opt = new RunOptions(levels[0], Opt("seven") ?? "average", Flag("grudges"), !Flag("no-weapons"), int.Parse(Opt("laps") ?? "0"));
+var opt = new RunOptions(levels[0], Opt("seven") ?? "average", Flag("grudges"), !Flag("no-weapons"), int.Parse(Opt("laps") ?? "0"), kinds[0]);
 ulong seed = ulong.Parse(Opt("seed") ?? "1");
 SpeedClass Class(string s) => Enum.Parse<SpeedClass>(s, true);
 
@@ -35,7 +35,7 @@ switch (args[0])
             {
                 foreach (var e in sim.Events)
                     if (e.Kind is not (Ev.CountdownBeep or Ev.TurboOn or Ev.TurboEmpty or Ev.Launched or Ev.Landed or Ev.ChargeTick or Ev.GatePassed))
-                        Console.WriteLine($"{sim.Clock,7:F2} {e.Kind,-15} {(e.A >= 0 ? sim.Craft[e.A].PilotId : "-"),-6} {(e.B >= 0 ? sim.Craft[e.B].PilotId : ""),-6} {e.Value:F2}");
+                        Console.WriteLine($"{sim.Clock,7:F2} {e.Kind,-15} {(e.A >= 0 ? sim.Craft[e.A].PilotId : "-"),-6} {(e.B >= 0 ? sim.Craft[e.B].PilotId : ""),-6} {e.Value:F2} {(e.Kind == Ev.Reset ? $"at {sim.Craft[e.A].S:F0} on road {sim.Craft[e.A].RouteId}" : "")}");
             });
             foreach (var c in log.Craft.OrderBy(c => c.Place)) Console.WriteLine($"{c.Place} {c.Pilot,-6} grid {c.Grid} {c.Time:F2} best {c.BestLap:F2} hits {c.Hits}/{c.HitsTaken} slams {c.SlamHits}/{c.Slams} shields {c.Shields} walls {c.WallHits} resets {c.Resets} wrecks {c.Wrecks} branches {c.Branches} air {c.Air:F1} charge {c.Strikes}s {c.Passed}p {c.Grounded}g {c.Burst}b gates missed {c.GatesMissed}");
             Console.WriteLine($"lead changes {log.LeadChanges}, overtakes {log.Overtakes}, {log.ThinkMicros:F2} us per craft per tick, {log.ThinkBytes} bytes, max hunters {log.MaxHunters}. {log.Failure ?? "ok"}");

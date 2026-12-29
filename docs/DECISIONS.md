@@ -61,3 +61,13 @@
 | 2026-12-29 | Practice opens every course and class, with rockets and optional rivals | You cannot learn the shield without someone shooting. |
 | 2026-12-29 | Party pages count down: vote 10 s, backing 10 s, choosing a part 20 s | Nobody waits for one person. |
 | 2026-12-29 | Walking away from a season duel counts as losing it | It is a choice with a price, not a way out. |
+| 2026-12-29 | Later laps shorten the wait between strikes | With a fixed wait the third lap never held three charges at once. |
+| 2026-12-29 | The last craft left in an elimination wins at once | It has outlasted everyone. Driving the other laps alone proves nothing. |
+| 2026-12-29 | A wreck or a burst keeps its full 3 s, also after a fall | A rescue used to end the penalty early, so falling was the better way to be wrecked. |
+| 2026-12-29 | 8 m past the edge of a sea course counts as lost, unless the craft is coming back | The sea has no walls, so nothing brought a stray craft home within 2 s. |
+| 2026-12-29 | After a rescue there is at least 120 m of run-up before a jump | Less could not reach jump speed, and the craft fell again. |
+| 2026-12-29 | An emptied shield stays down until the button is released | It flickered back every few frames and blocked almost for free. |
+| 2026-12-29 | Covering someone who cannot be hit earns no favour | Two friends could clear debts behind a craft that was already safe. |
+| 2026-12-29 | Hounds follow their target down a side road | Taking a branch was a perfect escape from every Hound. |
+| 2026-12-29 | A charge lost in a wreck or an elimination does not count toward the grounding bonus | The bonus asks for a slam. |
+| 2026-12-29 | Craft that fall short between decks at sea land on the water | They sank through it and waited for a rescue. |

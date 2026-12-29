@@ -112,6 +112,7 @@ Verdicts: **holds**, **fixed** (was broken, now holds), **read** (checked by rea
 | A holder's wreck grounds the charge | `RaceSim.Combat` | `SlamOrAWreckGroundsTheChargeAndTheLineDoublesIt` | holds |
 | Stuck or lost craft are back within 2 s | `RaceSim` | `StuckAndLostCraftAreBackWithinTwoSeconds`, `EightCraftFinishWithoutARescue` | fixed: nothing caught a craft far out at sea, or one driving the wrong way at speed |
 | A rescue does not trap you | `RaceSim.SetDown` | `ACraftPutBackBeforeAJumpCanClearIt` | fixed: too short a run-up before some jumps |
+| Falling short between decks at sea | `RaceSim` | `AShortJumpOffADeckEndsOnTheSeaNotUnderIt` | fixed: craft sank through the water. Found by the campaign |
 | Missed buoys slow you | `RaceSim` | `AirIsFasterThanWaterAndAMissedBuoySlowsYou` | holds |
 | Events retry instantly | `RaceSim.Restart`, `RaceHost` | `RestartLeavesNothingBehind`, `RestartForgetsMarksInSeasonAndParty`; 11 to 22 ms in STATUS | holds |
 | Tied duels swap nothing | `Campaign`, `PartySession` | `ATieSwapsNothing`, `TiedPartyDuelMovesNothingAndLeavesOneMark` | holds |
