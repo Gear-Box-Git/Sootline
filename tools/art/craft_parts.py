@@ -32,7 +32,7 @@ def fan(m, c, R, blades=11, hub=.2, twist=58, slot=BRIGHT, cap=BONE):
         V = [Q @ v + c for v in V]; F = [(k*4+j, k*4+(j+1) % 4, k*4+4+(j+1) % 4, k*4+4+j) for k in range(2) for j in range(4)] + [(8, 9, 10, 11), (0, 3, 2, 1)]
         m.add(V, F, slot, [0]*8+[.8, 0], smooth=20)
 
-def turbine(b, stat, fanname, c, R, L, nozzle="cone", rn=None, slots=(PAINT, STEEL), straps=3, blades=11, stators=0, cage=False, heatlen=.3, patches=(), rails=6, mark=None, strap_slot=STEEL, scoop=None, lip=RUBBER, seed=0, num=False, stripe=None):
+def turbine(b, stat, fanname, c, R, L, nozzle="cone", rn=None, slots=(PAINT, STEEL), straps=3, blades=11, stators=0, cage=False, heatlen=.3, patches=(), rails=6, mark=None, strap_slot=STEEL, scoop=None, lip=RUBBER, seed=0, num=False, stripe=None, fine=0.):
     """A full engine can: fat rubber lip, drum with panel breaks, fan with depth, burnt nozzle with vanes and a plug inside."""
     m = b[stat]; c = A(*c); cx = A(c[0], c[1], 0); zf, zr = c[2]-L/2, c[2]+L/2; rn = rn or R*.74; body, dark = slots; rng = np.random.default_rng(seed+5)
     zn = zr - L*heatlen; t = R*.09
@@ -47,6 +47,11 @@ def turbine(b, stat, fanname, c, R, L, nozzle="cone", rn=None, slots=(PAINT, STE
     outer += [(R*.985, zn-.05), (R*.95, zn-.04), (R*.95, zn)]
     sl = [dark, dark, dark, dark, body, body] + [body, body, BLACK, body] * 2 + [body, dark, dark]; we = [.7, .7, .3, .7, .4, 0] + [.7, 0, 0, .7]*2 + [.6, .4, .3]
     if stripe: sl[6+4] = stripe
+    if fine:   # more rings along the drum, so it can be dented
+        O, S_, W_ = [], [], []
+        for i, p in enumerate(outer):
+            q = outer[i+1] if i+1 < len(outer) else p; k = max(1, int((q[1]-p[1])/fine)); O += [(p[0]+(q[0]-p[0])*j/k, p[1]+(q[1]-p[1])*j/k) for j in range(k)]; S_ += [sl[i]]*k; W_ += [we[i]]*k
+        outer, sl, we = O, S_, W_
     # exhaust: outside, lip, deep inside with a hot throat
     d = R*.75
     noz = [(R*.93, zn), (R*.97, zn+.03), (R*.96, zn+.10), (rn*1.10, zr-.09), (rn*1.06, zr-.03), (rn*1.03, zr), (rn*.93, zr), (rn*.88, zr-.05), (rn*.80, zr-d*.5), (rn*.72, zr-d), (0, zr-d)]
@@ -128,7 +133,7 @@ def pod(b, stat, c, L=1.9, w=.24, h=.2, slot=PAINT, style=0, rn=.15, tip=.35, st
         patch(m, H.surf("T"), z0+L*.60, z0+L*.78, -.6, .7, STEEL, th=.012); patch(m, H.surf("R" if cx > 0 else "L"), z0+L*.55, z0+L*.75, .15, .85, BONE if seed % 2 else PRIMER, th=.012)
         for i in range(3): box(m, H.pt("T", z0+L*.30, -.5+i*.5, .008), (.03, .02, .14), BLACK, b=.004)
         box(m, (cx, cy-h-.03, c[2]+.15), (w*.7, .07, .5), STEEL, b=.015)
-    if mark: b.markers["Nozzle_Pod"] = (A(cx, cy, zr-.02), rn*.9)
+    if mark: b.markers["Nozzle_Pod" if mark is True else mark] = (A(cx, cy, zr-.02), rn*.9)
     return H
 
 def fin(m, base, h, chord, tipc, sweep, slot, lean=0, th=.09, top=None, num=False, rib=True, edge=None, notch=False):

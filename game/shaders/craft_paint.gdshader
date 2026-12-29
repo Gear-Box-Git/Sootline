@@ -136,5 +136,7 @@ void fragment() {
 	float rim = pow(1. - clamp(dot(NORMAL, VIEW), 0., 1.), 3.);
 	emit += (slot <= 1 ? base : paint * .25) * rim * .16 * (1. - lamps);
 	emit += vec3(.95, .90, .78) * blink * (.10 + .9 * rim) * (1. - lamps);
+	// a storm charge crawls over the whole craft, borrowed parts too
+	if (charge > .01) { float crawl = pow(1. - abs(sin(cpos.z * 3.1 + cpos.y * 4.7 + cpos.x * 2.3 + m.r * 5. - TIME * 6.)), 14.); emit += vec3(.60, .66, 1.) * charge * (rim * .8 + crawl * (.18 + wear * .9)) * (1. - lamps); }
 	EMISSION = emit;
 }

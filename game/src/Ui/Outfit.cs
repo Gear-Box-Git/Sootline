@@ -4,16 +4,29 @@ namespace Sootline.Game;
 /// <summary>Turns saved parts, paint and scars into the look of a craft.</summary>
 public static class Outfit
 {
-    /// <summary>Which of the three modelled shapes stands for a part.</summary>
+    /// <summary>Number of the modelled shape for a part: the node number in seven.glb. 0 is the starter. The main engine won from Vex is Vex's own model.</summary>
     public static int Variants(Part p) => p.Look switch
     {
-        "nose/plough" or "nose/scoop" => 1, "nose/needle" => 2, "fin/split" or "fin/vane" => 1, "fin/stub" => 2,
-        "pod/tank" or "pod/weight" => 1, "pod/flare" or "pod/lamp" => 2, "wing/broad" or "wing/boards" => 1, "wing/clipped" => 2, _ => 0,
+        "main/kettle" => 1, "main/long" => 2, "main/twinring" => 3, "main/fortyfour" => 0,
+        "second/pump" => 1, "second/siren" => 2, "second/battered" => 3,
+        "pod/tank" => 1, "pod/flare" => 2, "pod/weight" => 3, "pod/lamp" => 4,
+        "nose/plough" => 1, "nose/needle" => 2, "nose/scoop" => 3,
+        "wing/broad" => 1, "wing/clipped" => 2, "wing/boards" => 3,
+        "fin/split" => 1, "fin/stub" => 2, "fin/vane" => 3,
+        "coil/triple" => 1, "coil/clinic" => 2, "coil/bare" => 3,
+        "rack/rail" => 1, "rack/tubes" => 2, "rack/padded" => 3, "rack/bare" => 4,
+        "mast/lead" => 1, "mast/whip" => 2, "mast/rod" => 3, _ => 0,
     };
+    /// <summary>Puts a whole loadout on a look. An engine won from its own pilot is no trophy.</summary>
+    public static CraftLook Fit(CraftLook l, Part[] fit, string pilot)
+    {
+        int V(PartSlot s) => Variants(fit[(int)s]);
+        return l with { Main = V(PartSlot.Main), Second = V(PartSlot.Second), Pod = V(PartSlot.Pod), Nose = V(PartSlot.Nose), Wing = V(PartSlot.Wing), Fin = V(PartSlot.Fin), Coil = V(PartSlot.Coil), Rack = V(PartSlot.Rack), Mast = V(PartSlot.Mast), EngineFrom = fit[(int)PartSlot.Main].Signature is { } o && o != pilot ? o : null };
+    }
     public static CraftLook Seven(Campaign c, Part? tryOn = null, string? paint = null)
     {
-        var fit = c.Garage.Loadout(); if (tryOn != null) fit[(int)tryOn.Slot] = tryOn; var p = Paints.Get(paint ?? c.Garage.Paint); int V(PartSlot s) => Variants(fit[(int)s]); var main = fit[(int)PartSlot.Main]; var mast = fit[(int)PartSlot.Mast];
-        return Scarred(new CraftLook(p.Body, p.Trim) { Nose = V(PartSlot.Nose), Fin = V(PartSlot.Fin), Pod = V(PartSlot.Pod), Wing = V(PartSlot.Wing), EngineFrom = main.Signature, HasMast = !mast.Essential && mast.Id != "mast.lead", Age = .5f }, c.Data.Grudges, MetaRules.Seven);
+        var fit = c.Garage.Loadout(); if (tryOn != null) fit[(int)tryOn.Slot] = tryOn; var p = Paints.Get(paint ?? c.Garage.Paint);
+        return Scarred(Fit(new CraftLook(p.Body, p.Trim), fit, MetaRules.Seven), c.Data.Grudges, MetaRules.Seven);
     }
     public static CraftLook Rival(string id, GrudgeState g) => Scarred(CraftLook.Default(id), g, id);
     /// <summary>The craft shows one streak a side: the newest colour there, as strong as all of that rival's marks together.</summary>
