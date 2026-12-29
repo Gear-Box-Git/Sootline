@@ -107,7 +107,7 @@ public partial class RadioStrip : Control
     string _who = "", _text = ""; bool _hostile; float _t = 99, _life; readonly TextParagraph _p = new(); readonly Queue<(string, string, int)> _next = [];
     /// <summary>Where the strip hangs: its centre line as a share of the width.</summary>
     public float Centre = .5f; public bool Low;
-    public RadioStrip() { SetAnchorsPreset(LayoutPreset.FullRect); MouseFilter = MouseFilterEnum.Ignore; }
+    public RadioStrip() { SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect); MouseFilter = MouseFilterEnum.Ignore; }
     public bool Busy => _t < _life; public string Speaker => Busy ? _who : "";
     public static float Seconds(string s) => 2.6f + s.Length * .062f;
     /// <summary>mood: below 0 hostile, 0 neutral, above 0 friendly.</summary>

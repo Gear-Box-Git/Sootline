@@ -15,7 +15,7 @@ public partial class ActScreen(Front f, int act) : Screen
     ];
     protected override void Build()
     {
-        var evs = SeasonPlan.Events.Where(e => e.Act == act).ToArray(); var v = Col(10, Ui.Label($"Season {f.Career!.Data.Season}, act {act} of 4", Ui.Body, Ui.Amber), Ui.Head(SeasonPlan.ActNames[act - 1], 170), Para(Text[act - 1], Ui.Body + 2, null, 820), Gap(10), Para($"{evs.Length} nights: " + string.Join(", ", evs.Select(e => e.Name)) + ".", Ui.Body - 4, Ui.Ash, 820), Gap(18), new PlateButton("To the yard", () => f.Hub(), 46) { First = true, SizeFlagsHorizontal = SizeFlags.ShrinkBegin });
+        var evs = SeasonPlan.Events.Where(e => e.Act == act).ToArray(); var v = Col(10, Ui.Label($"Season {f.Career!.Data.Season}, act {act} of 4", Ui.Body, Ui.Amber), Ui.Head(SeasonPlan.ActNames[act - 1], 170), Para(Text[act - 1], Ui.Body + 2, null, 820), Gap(10), Para($"{evs.Length} nights: " + string.Join(", ", evs.Select(e => e.Name)) + ".", Ui.Body - 4, Ui.Bone with { A = .85f }, 820), Gap(18), new PlateButton("To the yard", () => f.Hub(), 46) { First = true, SizeFlagsHorizontal = SizeFlags.ShrinkBegin });
         AddChild(At(v, 0, .5f, 0, .5f, Edge + 20, 0, Edge + 860, 0)); v.GrowVertical = GrowDirection.Both;
     }
     public override void Shown(bool again) { if (again) return; f.ShowPlace(act switch { 1 => "stacks1", 2 => "works1", 3 => "sump1", _ => "haul" }, act == 3 ? PlaceShot.Street : PlaceShot.High, [], act switch { 1 => .02f, 2 => .10f, 3 => .06f, _ => .03f }); Sound.PlayMusic("yard"); Sound.Ambience(act switch { 2 => Sfx.AmbStorm, 3 => Sfx.AmbSea, _ => Sfx.AmbCity }, .5f); }
@@ -28,6 +28,7 @@ public partial class EndingScreen(Front f, Ending e) : Screen
 {
     sealed record Page(string Course, PlaceShot Shot, float At, string[] Craft, string? Who, string Text);
     readonly List<Page> _p = []; int _n; float _t; public override string? BackText => null; public override Shade Shade => _n >= _p.Count ? Shade.Left : Shade.None; public override string? AcceptText => _n >= _p.Count ? base.AcceptText : "Go on";
+    static string N(int n, string what) => $"{n} {what}{(n == 1 ? "" : "s")}";
     void Plan()
     {
         var g = f.Career!.Data.Grudges; var m = Core.Lines.EndingMoment(e); var rows = g.Rows(); string Say(string id) => Core.Lines.For(id, m)[0].Text;
@@ -41,7 +42,7 @@ public partial class EndingScreen(Front f, Ending e) : Screen
     {
         if (_p.Count == 0) Plan(); var c = f.Career!;
         if (_n < _p.Count) { if (_p[_n].Who != null) return; var p = Panel(Para(_p[_n].Text, Ui.Body + 2, null, 900), 40, 24); p.GrowHorizontal = GrowDirection.Both; p.GrowVertical = GrowDirection.Begin; AddChild(At(p, .5f, 1, .5f, 1, 0, -Foot - 50, 0, -Foot - 50)); return; }
-        var (title, text) = Endings.Card(e); int T(Stat s) => Totals.Get(c.Data.Totals, s); var v = Col(10, Ui.Label($"Season {c.Data.Season} is over", Ui.Body, Ui.Amber), Ui.Head(title, 150), Para(text, Ui.Body + 2, null, 860), Gap(8), Para($"{T(Stat.Wins)} races won. {T(Stat.DuelsWon)} duels won. {T(Stat.Reflects)} rockets thrown back. {Endings.Feuds(c.Data.Grudges)} feuds and {Endings.Allies(c.Data.Grudges)} friends.", Ui.Body - 4, Ui.Ash, 860), Gap(18));
+        var (title, text) = Endings.Card(e); int T(Stat s) => Totals.Get(c.Data.Totals, s); var v = Col(10, Ui.Label($"Season {c.Data.Season} is over", Ui.Body, Ui.Amber), Ui.Head(title, 150), Para(text, Ui.Body + 2, null, 860), Gap(8), Para($"{N(T(Stat.Wins), "race")} won. {N(T(Stat.DuelsWon), "duel")} won. {N(T(Stat.Reflects), "rocket")} thrown back. {N(Endings.Feuds(c.Data.Grudges), "feud")} and {N(Endings.Allies(c.Data.Grudges), "friend")}.", Ui.Body - 4, Ui.Bone with { A = .85f }, 860), Gap(18));
         v.AddChild(Row(14, new PlateButton("To the yard", () => f.Hub(), 46) { First = true }, new PlateButton("Credits", () => H.Go(new CreditsScreen()), 46))); AddChild(At(v, 0, .5f, 0, .5f, Edge + 20, 0, Edge + 900, 0)); v.GrowVertical = GrowDirection.Both;
     }
     public override void Shown(bool again) { if (again) return; Sound.PlayMusic(e switch { Ending.Feuds => "ending_ash", Ending.Allies => "ending_road", _ => "ending_quiet" }); f.Radio.Low = true; f.Radio.Centre = .5f; Open(); }

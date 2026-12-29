@@ -124,9 +124,9 @@ public partial class YardScene : Node3D, IStageScene
     // ---------------------------------------------------------------- the camera
     static (Vector3 at, Vector3 to, float fov) Place(YardShot s) => s switch
     {
-        YardShot.Title => (new(-6.9f, 1.55f, -20.5f), new(-2.4f, 3.3f, -6f), 48), YardShot.Hub => (new(-5.9f, 2.15f, -5.9f), new(-.35f, 1.95f, .2f), 48), YardShot.Part => (new(-5.6f, 1.9f, -5.2f), new(-.9f, 2.55f, .6f), 50),
+        YardShot.Title => (new(-6.4f, 1.55f, -20.5f), new(.1f, 3.3f, -6f), 48), YardShot.Hub => (new(-5.9f, 2.15f, -5.9f), new(-.35f, 1.95f, .2f), 48), YardShot.Part => (new(-5.6f, 1.9f, -5.2f), new(-.9f, 2.55f, .6f), 50),
         YardShot.Shop => (new(-6.4f, 2.7f, -3.6f), new(-.1f, 1.6f, .1f), 44), YardShot.Paint => (new(-7.4f, 2.0f, -1.6f), new(.2f, 1.5f, -.2f), 40), YardShot.Board => (new(3.4f, 1.9f, -4.4f), new(-1.4f, 2.3f, 6f), 46),
-        YardShot.Crew => (new(0, 2.5f, -27.5f), new(0, 1.95f, -12f), 42), YardShot.Bench => (new(-6.9f, 1.75f, .4f), new(-10.6f, 1.45f, 3.3f), 46), _ => (new(3.6f, 1.5f, 6.8f), new(-.6f, 1.9f, -8f), 50),
+        YardShot.Crew => (new(0, 2.5f, -27.5f), new(0, 1.95f, -12f), 42), YardShot.Bench => (new(-6.9f, 1.75f, .4f), new(-10.6f, 1.45f, 3.3f), 46), _ => (new(1.9f, 1.95f, 7.4f), new(-1.1f, 1.8f, -8f), 50),
     };
     public void Go(YardShot s, bool cut = false, float seconds = 1.15f)
     {

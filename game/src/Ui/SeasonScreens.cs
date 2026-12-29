@@ -7,10 +7,10 @@ public static class EventInfo
 {
     static Label L(string s, int size, Color? c = null) { var l = Ui.Label(s, size, c); l.AutowrapMode = TextServer.AutowrapMode.WordSmart; return l; }
     static Control Line(string head, string text, Color? c = null) { var v = new VBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore }; v.AddThemeConstantOverride("separation", -4); v.AddChild(Ui.Label(head, Ui.Small - 2, Ui.Ash)); v.AddChild(L(text, Ui.Body - 2, c)); return v; }
-    public static PanelContainer Card(Campaign c, SeasonEvent e, float mapHeight = 210, bool lessons = true)
+    public static PanelContainer Card(Campaign c, SeasonEvent e, float mapHeight = 210, bool lessons = true, bool named = true)
     {
         var course = CourseLibrary.Get(e.CourseId); var rec = c.Record(e.Number); var v = new VBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore }; v.AddThemeConstantOverride("separation", 10);
-        v.AddChild(L($"Night {e.Number}, {SeasonPlan.ActNames[e.Act - 1]}", Ui.Small, Ui.Ash)); var name = Ui.Head(e.Name, 54, Ui.Amber); name.AutowrapMode = TextServer.AutowrapMode.WordSmart; v.AddChild(name); if (mapHeight > 0) v.AddChild(new CourseMap(e.CourseId, mapHeight));
+        v.AddChild(L($"Night {e.Number}, {SeasonPlan.ActNames[e.Act - 1]}", Ui.Small, Ui.Ash)); var name = Ui.Head(e.Name, 54, Ui.Amber); name.AutowrapMode = TextServer.AutowrapMode.WordSmart; if (named) v.AddChild(name); if (mapHeight > 0) v.AddChild(new CourseMap(e.CourseId, mapHeight));
         v.AddChild(L($"{course.Name}. {Front.Describe(e.Mode, e.Class, course, e.Laps)}", Ui.Small + 2)); v.AddChild(Line("Goal", c.TargetText(e, course))); v.AddChild(Line("Bonus", e.Bonus.Text + (rec?.Bonus == true ? ". Done" : $", {e.Bonus.Scrap} scrap"), rec?.Bonus == true ? Ui.Ally : null));
         if (lessons && e.Lessons.Length > 0) v.AddChild(Line("New tonight", string.Join(". ", e.Lessons.Select(l => Words.Buttons(l.Prompt))) + "."));
         if (rec is { BestPlace: > 0 }) v.AddChild(Line("Your best", e.Solo ? Ui.Clock(rec.BestTime) : rec.BestTime > 0 ? $"{Ui.Ordinal(rec.BestPlace)}, {Ui.Clock(rec.BestTime)}" : Ui.Ordinal(rec.BestPlace)));
@@ -35,7 +35,7 @@ public partial class HubScreen(Front f) : Screen
     void NextSeason() => H.Ask($"Run it again as season {C.Data.Season + 1}?", "Every race goes up a class and rivals drive better. Parts, paint, scrap and scars stay with you.", ("Not yet", null), ("Start the season", () => { C.StartNextSeason(); f.Save(); f.Dress(); f.Radio.Say(f.Lines.Pick(Speech.Marl, Moment.SeasonTwo)); H.Go(new ActScreen(f, 1)); }));
     public override void Shown(bool again)
     {
-        f.ShowYard(YardShot.Hub); f.Yard.Hang(null); f.Dress(); f.Mood("yard"); f.Radio.Centre = .5f; if (again) return; int last = C.Current - 1;
+        f.ShowYard(YardShot.Hub); f.Yard.Hang(null); f.Dress(); f.Mood("yard"); f.Radio.Centre = .46f; if (again) return; int last = C.Current - 1;
         if (C.Data.LessonsSeen.Contains("met-marl") == false) { C.Data.LessonsSeen.Add("met-marl"); f.Save(); f.Radio.Say(Speech.Marl, Core.Lines.For(Speech.Marl, Moment.Idle)[2].Text); } else f.Radio.Say(f.Lines.Pick(Speech.Marl, Moment.Idle)); _idle = 0; _ = last;
     }
     public override void Tick(float dt) { if ((_idle += dt) > 34 && !f.Radio.Busy) { _idle = 0; f.Radio.Say(f.Lines.Pick(Speech.Marl, Moment.Idle)); } if (_idle > 6 && !f.Yard.Welding && (int)(_idle / 9) % 2 == 1 && GD.Randf() < dt * .5f) f.Yard.Weld((PartSlot)GD.RandRange(0, 5), .9f + GD.Randf(), false); }
@@ -47,7 +47,7 @@ public partial class EventScreen(Front f, SeasonEvent e) : Screen
 {
     protected override void Build()
     {
-        var c = f.Career!; var course = CourseLibrary.Get(e.CourseId); Title(e.Name, $"Night {e.Number}. {course.Name}, {Words.Place(course.Place)}"); var card = EventInfo.Card(c, e, 250); AddChild(At(card, 1, 0, 1, 0, -Edge - 560 * (1 + (Settings.TextScale - 1) * .4f), 36, -Edge, 40)); var left = Col(8);
+        var c = f.Career!; var course = CourseLibrary.Get(e.CourseId); Title(e.Name, $"Night {e.Number}. {course.Name}, {Words.Place(course.Place)}"); var card = EventInfo.Card(c, e, 250, named: false); AddChild(At(card, 1, 0, 1, 0, -Edge - 560 * (1 + (Settings.TextScale - 1) * .4f), 36, -Edge, 40)); var left = Col(8);
         left.AddChild(Para(course.Blurb, Ui.Body - 2, null, 620)); left.AddChild(Gap(6));
         if (e.Solo) left.AddChild(Para("Nobody else on the road. Only the bell.", Ui.Body - 2, Ui.Ash, 620));
         else
@@ -59,7 +59,8 @@ public partial class EventScreen(Front f, SeasonEvent e) : Screen
         var level = SettingRows.Level(); level.MinWide = 420; var bar = Row(16, go, Mid(Panel(level, 6, 2))); AddChild(At(bar, 0, 1, 0, 1, Edge, -44 - go.GetCombinedMinimumSize().Y, Edge + 900, -44)); bar.GrowVertical = GrowDirection.Begin;
     }
     void Start() { SettingsFile.Save(); f.RunEvent(e); }
-    public override void Shown(bool again) { f.ShowYard(YardShot.Door); if (again) return; f.Radio.Centre = .5f; var l = Core.Lines.For(Speech.Marl, Moment.Before, e.Number); if (l.Length > 0) f.Radio.Say(l[0]); if (e.CourseId == "haul") return; }
+    public override void Shown(bool again) { f.ShowYard(YardShot.Door); if (again) return; f.Radio.Centre = .67f; f.Radio.Low = true; var l = Core.Lines.For(Speech.Marl, Moment.Before, e.Number); if (l.Length > 0) f.Radio.Say(l[0]); }
+    public override void Closed() => f.Radio.Low = false;
 }
 /// <summary>A grudge line that only informs.</summary>
 public partial class StaticGrudge : GrudgeCard { public StaticGrudge() { } public StaticGrudge(GrudgeRow r, float wide = 640, float bust = 100) : base(r.Rival, r.Text, r.Score, wide, bust) { MouseFilter = MouseFilterEnum.Ignore; } }
@@ -124,9 +125,8 @@ public partial class BoardScreen(Front f) : Screen
     {
         _info?.QueueFree(); var c = f.Career!; var g = c.Data.Grudges.Get(r.Rival); var p = Pilots.Get(r.Rival); var part = PartList.Signature(r.Rival); string sub = Speech.Cap(Speech.Subject(r.Rival)), has = c.HoldsPartOf(r.Rival) ? $"You have it. {sub} wants it back." : c.Garage.RivalLost.GetValueOrDefault(r.Rival)?.Contains(part.Id) == true ? "Sold. Marl may still have it." : "Still on the craft."; var scars = c.Data.Grudges.ScarsOn(r.Rival).ToList(); int mine = scars.Count(s => s.By == MetaRules.Seven), onMe = c.Data.Grudges.ScarsOn(MetaRules.Seven).Count(s => s.By == r.Rival);
         string feel = r.Band switch { GrudgeBand.Ally => "Holds fire and covers you.", GrudgeBand.Warm => "Mostly leaves you alone.", GrudgeBand.Even => "No side taken.", GrudgeBand.Sore => "Aims for you when it is easy.", _ => "Hunts you before anyone else." }; static string N(int n, string one, string many) => n == 1 ? one : $"{(n == 0 ? "No" : n.ToString())} {many}";
-        var v = Col(10, Row(22, new Bust(r.Rival, 200, 230), Grow(Col(2, Ui.Head(p.Name, 54, Ui.Amber), Para($"Number {p.Number}. {p.Temper}", Ui.Small + 2), Para(feel, Ui.Body - 2, GrudgeCard.ScoreColour(r.Score))))), new ScarStrip(scars, p.Paint), Para($"{N(mine, "1 mark", "marks")} of your paint on this craft. {N(onMe, "1 mark", "marks")} of theirs on yours.", Ui.Small + 2), Para($"You hit {Speech.Object(r.Rival)} {Times(g.HitsBySeven)}. {sub} hit you {Times(g.HitsOnSeven)}. You shielded {Speech.Object(r.Rival)} {Times(g.Favours)}.", Ui.Small + 2), Para($"{part.Name}: {PartList.Effects(part)}. {has}", Ui.Small + 2, Ui.Ash)); if (g.Cooldown > 0) v.AddChild(Para(g.Cooldown == 1 ? "Will not ask for a duel in the next race." : $"Will not ask for a duel in the next {g.Cooldown} races.", Ui.Small + 2, Ui.Ash)); _info = Panel(v, 30, 26); AddChild(At(_info, 0, 0, 1, 0, Edge + 790, Top + 14, -Edge, Top + 20));
+        var v = Col(10, Row(22, new Bust(r.Rival, 200, 230), Grow(Col(2, Ui.Head(p.Name, 54, Ui.Amber), Para($"Number {p.Number}. {p.Temper}", Ui.Small + 2), Para(feel, Ui.Body - 2, GrudgeCard.ScoreColour(r.Score))))), new ScarStrip(scars, p.Paint), Para($"{N(mine, "1 mark", "marks")} of your paint on this craft. {N(onMe, "1 mark", "marks")} of theirs on yours.", Ui.Small + 2), Para($"Hits by you: {g.HitsBySeven}. Hits on you: {g.HitsOnSeven}. Times you covered {Speech.Object(r.Rival)}: {g.Favours}.", Ui.Small + 2), Para($"{part.Name}: {PartList.Effects(part)}. {has}", Ui.Small + 2, Ui.Ash)); if (g.Cooldown > 0) v.AddChild(Para(g.Cooldown == 1 ? "Will not ask for a duel in the next race." : $"Will not ask for a duel in the next {g.Cooldown} races.", Ui.Small + 2, Ui.Ash)); _info = Panel(v, 30, 26); AddChild(At(_info, 0, 0, 1, 0, Edge + 790, Top + 14, -Edge, Top + 20));
     }
-    static string Times(int n) => n switch { 0 => "never", 1 => "once", 2 => "twice", _ => $"{n} times" };
     public override void Shown(bool again) => f.ShowYard(YardShot.Board);
 }
 /// <summary>A side panel of a craft with every scrape on it, in the colour of whoever left it.</summary>

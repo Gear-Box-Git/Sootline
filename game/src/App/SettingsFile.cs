@@ -67,7 +67,7 @@ public partial class BrightView : CanvasLayer
     public override void _Ready()
     {
         _m = new ShaderMaterial { Shader = new Shader { Code = "shader_type canvas_item; uniform sampler2D s : hint_screen_texture, filter_nearest; uniform float g = 1.0; void fragment() { COLOR = vec4(pow(texture(s, SCREEN_UV).rgb, vec3(1.0 / g)), 1.0); }" } };
-        _r = new ColorRect { Material = _m, MouseFilter = Control.MouseFilterEnum.Ignore, Visible = false }; _r.SetAnchorsPreset(Control.LayoutPreset.FullRect); AddChild(_r);
+        _r = new ColorRect { Material = _m, MouseFilter = Control.MouseFilterEnum.Ignore, Visible = false }; _r.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect); AddChild(_r);
     }
     public override void _Process(double delta) { bool on = Math.Abs(Settings.Brightness - 1) > .01f; _r.Visible = on; if (on) _m.SetShaderParameter("g", Settings.Brightness); }
     public override void _ExitTree() { if (_one == this) _one = null; }

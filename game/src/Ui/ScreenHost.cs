@@ -15,7 +15,7 @@ public partial class ScreenHost : CanvasLayer
     /// <summary>Which player steers. -1 is anyone.</summary>
     public int Player = -1;
     public event Action? Changed;
-    static Control Full() { var c = new Control { MouseFilter = Control.MouseFilterEnum.Ignore }; c.SetAnchorsPreset(Control.LayoutPreset.FullRect); return c; }
+    static Control Full() { var c = new Control { MouseFilter = Control.MouseFilterEnum.Ignore }; c.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect); return c; }
     public ScreenHost() { Layer = 20; ProcessMode = ProcessModeEnum.Always; }
     public override void _Ready() { AddChild(_shade = new ShadeView()); AddChild(_pages); AddChild(_over); _over.AddChild(_hints = new HintBar(this)); _over.AddChild(_toast = new Toaster()); }
 
@@ -114,8 +114,8 @@ public partial class ShadeView : Control
     public Shade Want; readonly float[] _a = new float[4]; readonly TextureRect[] _r = new TextureRect[4];
     public override void _Ready()
     {
-        SetAnchorsPreset(LayoutPreset.FullRect); MouseFilter = MouseFilterEnum.Ignore; var ink = new Color(.045f, .038f, .032f);
-        TextureRect G(Vector2 from, Vector2 to, float[] at, float[] al) { var t = new TextureRect { ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, MouseFilter = MouseFilterEnum.Ignore, Modulate = new(1, 1, 1, 0), Texture = new GradientTexture2D { Width = 256, Height = 64, FillFrom = from, FillTo = to, Gradient = new Gradient { Offsets = at, Colors = [.. al.Select(x => new Color(ink, x))] } } }; t.SetAnchorsPreset(LayoutPreset.FullRect); AddChild(t); return t; }
+        SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect); MouseFilter = MouseFilterEnum.Ignore; var ink = new Color(.045f, .038f, .032f);
+        TextureRect G(Vector2 from, Vector2 to, float[] at, float[] al) { var t = new TextureRect { ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, MouseFilter = MouseFilterEnum.Ignore, Modulate = new(1, 1, 1, 0), Texture = new GradientTexture2D { Width = 256, Height = 64, FillFrom = from, FillTo = to, Gradient = new Gradient { Offsets = at, Colors = [.. al.Select(x => new Color(ink, x))] } } }; t.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect); AddChild(t); return t; }
         _r[0] = G(new(0, 0), new(0, 1), [0, .16f, .80f, 1], [.34f, 0, 0, .42f]); _r[1] = G(new(0, 0), new(1, 0), [0, .34f, .62f], [.80f, .52f, 0]); _r[2] = G(new(0, 0), new(1, 0), [0, .30f, .5f, .70f, 1], [.72f, .30f, .06f, .30f, .72f]); _r[3] = G(new(0, 0), new(0, 1), [0, 1], [.80f, .86f]);
     }
     public override void _Process(double delta)
@@ -148,7 +148,7 @@ public partial class HintBar : Control
 public partial class Toaster : Control
 {
     string _s = ""; bool _bad; float _t = 99;
-    public Toaster() { SetAnchorsPreset(LayoutPreset.FullRect); MouseFilter = MouseFilterEnum.Ignore; }
+    public Toaster() { SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect); MouseFilter = MouseFilterEnum.Ignore; }
     public void Say(string s, bool bad) { _s = s; _bad = bad; _t = 0; QueueRedraw(); }
     public override void _Process(double delta) { if (_t > Life) return; _t += (float)delta; QueueRedraw(); }
     float Life => 2.2f + _s.Length * .05f;

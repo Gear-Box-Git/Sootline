@@ -25,7 +25,7 @@ public static class ScreenDemo
         c.CollectPaints(); Canned.SaveProfile(slot, c.Data); return c;
     }
     static void WantDuel(Campaign c) { if (c.Data.Duel != null) return; var r = c.Data.Grudges.Rows()[0]; var g = c.Data.Grudges.Get(r.Rival); g.Score = Math.Max(4, g.Score); c.Data.Duel = new() { Rival = r.Rival, CourseId = "stacks2", Event = c.Current, RivalStake = c.Garage.RivalStake(r.Rival, c.Act), SevenStake = c.Garage.SevenStake(r.Rival), Reason = g.Reason }; }
-    static void WantPart(Campaign c) { c.Data.Duel = null; if (c.Data.Part == null) c.Data.Part = new() { Rival = "vex", PartId = PartList.Signature("vex")!.Id }; }
+    static void WantPart(Campaign c) { c.Data.Duel = null; if (c.Data.Part == null) { var who = Pilots.All.Skip(1).First(p => !c.HoldsPartOf(p.Id) && PartList.Signature(p.Id)!.Slot == PartSlot.Main || p.Id == "nan").Id; c.Data.Part = new() { Rival = who, PartId = PartList.Signature(who)!.Id }; } }
 
     static readonly JoinSeat[] Four = [new("vex", "yard", false, "", "Player 1"), new("hob", "yard", false, "", "Player 2"), new("seven", "yard", false, "", "Player 3"), new("nan", "yard", false, "", "Player 4")];
     static (RaceOutcome o, PartyGrudges live) Night(Front f, int people, bool duel)

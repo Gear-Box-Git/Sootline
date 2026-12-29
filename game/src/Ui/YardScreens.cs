@@ -16,7 +16,7 @@ public partial class PartScreen(Front f) : Screen
         {
             string swap = fitted.Essential ? "Goes on tonight" : $"Replaces {fitted.Name}"; row.AddChild(new PlateButton("Bolt it on", () => Do(PartChoice.Fit)) { Note = $"{swap}. {name} goes to {GrudgeCard.ScoreText(MetaRules.FitScore)}", First = true, Sfx = "" }); row.AddChild(new PlateButton("Sell for scrap", () => Do(PartChoice.Sell)) { Note = $"{p.SellPrice} scrap. {name} goes to {GrudgeCard.ScoreText(MetaRules.SellScore)}", Sfx = "" }); row.AddChild(new PlateButton("Give it back, end the grudge", () => Do(PartChoice.Return)) { Note = $"{name} goes to {GrudgeCard.ScoreText(MetaRules.ReturnScore)}", Sfx = "" });
         }
-        else { row.AddChild(new PlateButton("To the yard", () => { if (c.Data.Duel != null) H.Swap(new DuelScreen(f)); else f.Hub(); }) { First = true }); row.AddChild(Mid(Ui.Label(_score, Ui.Body, GrudgeCard.ScoreColour(_new)))); }
+        else { row.AddChild(new PlateButton("To the yard", () => { if (c.Data.Duel != null) H.Swap(new DuelScreen(f)); else f.Hub(); }) { First = true }); row.AddChild(Panel(Ui.Label(_score, Ui.Body, GrudgeCard.ScoreColour(_new)), 24, 8)); }
         AddChild(At(row, 0, 1, 1, 1, Edge, -Foot - Ui.Px(Ui.Body) * 3.2f, -Edge, -Foot - 10)); row.Alignment = BoxContainer.AlignmentMode.Begin; foreach (var k in row.GetChildren()) ((Control)k).SizeFlagsVertical = SizeFlags.ShrinkEnd;
     }
     public override void Shown(bool again) { if (again) return; f.ShowYard(YardShot.Part); f.Yard.Hang(_w.PartId); f.Mood("yard"); f.Radio.Centre = .40f; f.Radio.Say(Speech.Marl, Core.Lines.For(Speech.Marl, Moment.DuelAdvice)[1].Text); }
@@ -45,7 +45,7 @@ public partial class PartsScreen(Front f) : Screen
             var shop = g.Shop(C.Act).OrderBy(p => p.Slot).ThenBy(p => p.Price).ToList(); if (shop.Count == 0) v.AddChild(Para("Shelf is bare. You have bought everything Marl will admit to.", Ui.Body, null, w));
             foreach (var p in shop) v.AddChild(new PanelRow(p.Name, $"{p.Price}", () => Buy(p)) { MinWide = w, Key = p.Id, OnFocus = () => { Show(p); f.Dress(p); }, Hint = "Buy and fit", Sfx = "", Locked = p.Price > g.Scrap ? $"{p.Price - g.Scrap} scrap short." : null });
         }
-        AddChild(At(Panel(new ScrollBox(v), 10, 8), 0, 0, 0, 1, Edge, y, Edge + w + 24, -Foot));
+        AddChild(At(Panel(new ScrollBox(v), 10, 8), 0, 0, 0, 0, Edge, y, Edge + w + 24, Math.Min(y + v.GetCombinedMinimumSize().Y + 18, GetViewportRect().Size.Y - Foot)));
     }
     void Show(Part p) { _on = p; _card?.QueueFree(); var g = C.Garage; var now = g.Fit(p.Slot); _card = new PartCard(p, g, $"{Words.Slot(p.Slot)}. " + p.Flavour + (_tab == 1 && !now.Essential ? $" Takes the place of {now.Name}." : ""), _tab == 0 ? PartList.Starter(p.Slot) : null, 500 * (1 + (Settings.TextScale - 1) * .4f)); AddChild(At(_card, 1, 0, 1, 0, -Edge - _card.CustomMinimumSize.X, 44, -Edge, 50)); }
     void Buy(Part p) { var g = C.Garage; if (!g.TryBuy(p.Id, C.Act)) { Sound.Ui("error"); H.Toast(f.Lines.Pick(Speech.Marl, Moment.LowScrap)?.Text ?? "Not enough scrap.", true); return; } g.TryFit(p.Id); f.Save(); f.Dress(); Sound.Ui("buy"); f.Yard.Weld(p.Slot, 1.6f); H.Toast($"{p.Name} is on the craft."); Rebuild(); }
@@ -60,7 +60,7 @@ public partial class PartsScreen(Front f) : Screen
         }
         return false;
     }
-    public override void Shown(bool again) { f.ShowYard(YardShot.Shop); f.Radio.Centre = .52f; }
+    public override void Shown(bool again) { f.ShowYard(YardShot.Shop); f.Radio.Centre = .44f; }
     public override void Closed() => f.Dress();
 }
 

@@ -16,7 +16,7 @@ public partial class Stage : CanvasLayer
     public Node3D? Scene => _scene;
     public override void _Ready()
     {
-        Layer = 0; AddChild(_v); _r.SetAnchorsPreset(Control.LayoutPreset.FullRect); _black.SetAnchorsPreset(Control.LayoutPreset.FullRect); AddChild(_r); AddChild(_black); _r.Texture = _v.GetTexture(); _r.Material = _lens = new ShaderMaterial { Shader = GD.Load<Shader>("res://shaders/world_lens.gdshader") }; _lens.SetShaderParameter("blur", 0f); Tune(); GetTree().Root.SizeChanged += Fit; Fit();
+        Layer = 0; AddChild(_v); _r.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect); _black.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect); AddChild(_r); AddChild(_black); _r.Texture = _v.GetTexture(); _r.Material = _lens = new ShaderMaterial { Shader = GD.Load<Shader>("res://shaders/world_lens.gdshader") }; _lens.SetShaderParameter("blur", 0f); Tune(); GetTree().Root.SizeChanged += Fit; Fit();
     }
     public override void _ExitTree() => GetTree().Root.SizeChanged -= Fit;
     void Fit() { var s = GetWindow().Size; float k = Settings.RenderScale * (Settings.Quality == 0 ? .8f : 1); _v.Size = new(Math.Max(64, s.X), Math.Max(64, s.Y)); _v.Scaling3DScale = k; }
