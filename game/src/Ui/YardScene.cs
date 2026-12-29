@@ -2,7 +2,7 @@ using Godot;
 using Sootline.Core;
 namespace Sootline.Game;
 
-public enum YardShot : byte { Title, Hub, Part, Shop, Paint, Board, Crew, Bench, Door }
+public enum YardShot : byte { Title, Hub, Part, Shop, Paint, Board, Crew, Bench, Door, Join }
 
 /// <summary>
 /// Yard 9 in 3D: the shed, the street in front of it and Seven's craft on blocks. Every menu plays in front of it; the camera moves between fixed places.
@@ -113,12 +113,13 @@ public partial class YardScene : Node3D, IStageScene
     {
         for (int i = 0; i < Math.Max(pilots.Count, _guests.Count); i++)
         {
-            string? want = i < pilots.Count ? pilots[i] : null; if (i < _guests.Count && _guests[i] is { } old) { if (old.PilotId == want && look == null) { old.Visible = true; continue; } old.QueueFree(); _guests[i] = null!; }
-            while (_guests.Count <= i) _guests.Add(null!); if (want == null) continue;
+            string? want = i < pilots.Count ? pilots[i] : null; if (i < _guests.Count && _guests[i] is { } old) { if (old.PilotId == want && look == null && _parked == pilots.Count) { old.Visible = true; continue; } old.QueueFree(); _guests[i] = null!; }
+            while (_guests.Count <= i) _guests.Add(null!); if (want != null) _parked = pilots.Count; if (want == null) continue;
             var v = CraftVisual.CreateDisplay(want, look?.Invoke(want) ?? CraftLook.Default(want)); AddChild(v); _guests[i] = v; v.SetWetness(.5f); v.DisplayThrottle = .3f;
-            v.Position = pilots.Count > 4 ? new(-9.6f + i * 4.8f - (i > 3 ? 4 * 4.8f - 2.2f : 0), 1f, i > 3 ? -12.5f : -16.8f) : new(7.35f - i * 4.9f, 1f, -15.2f); v.RotationDegrees = new(0, pilots.Count > 4 ? 0 : 9 - i * 6, 0);
+            v.Position = pilots.Count > 4 ? new(-9.6f + i * 4.8f - (i > 3 ? 4 * 4.8f - 2.2f : 0), 1f, i > 3 ? -12.5f : -16.8f) : pilots.Count == 1 ? new(-.1f, 1f, -15.2f) : pilots.Count == 2 && _shot == YardShot.Crew ? new(2.5f - i * 5.2f, 1f, -11.4f) : new(7.35f - i * 4.9f, 1f, -15.2f); v.RotationDegrees = new(0, pilots.Count > 4 ? 0 : pilots.Count == 1 ? 14 : 9 - i * 6, 0);
         }
     }
+    int _parked;
     public void ClearGuests() { foreach (var g in _guests) g?.QueueFree(); _guests.Clear(); }
 
     // ---------------------------------------------------------------- the camera
@@ -126,11 +127,11 @@ public partial class YardScene : Node3D, IStageScene
     {
         YardShot.Title => (new(-6.4f, 1.55f, -20.5f), new(.1f, 3.3f, -6f), 48), YardShot.Hub => (new(-5.9f, 2.15f, -5.9f), new(-.35f, 1.95f, .2f), 48), YardShot.Part => (new(-5.6f, 1.9f, -5.2f), new(-.9f, 2.55f, .6f), 50),
         YardShot.Shop => (new(-6.4f, 2.7f, -3.6f), new(-.1f, 1.6f, .1f), 44), YardShot.Paint => (new(-7.4f, 2.0f, -1.6f), new(.2f, 1.5f, -.2f), 40), YardShot.Board => (new(3.4f, 1.9f, -4.4f), new(-1.4f, 2.3f, 6f), 46),
-        YardShot.Crew => (new(0, 2.5f, -27.5f), new(0, 1.95f, -12f), 42), YardShot.Bench => (new(-6.9f, 1.75f, .4f), new(-10.6f, 1.45f, 3.3f), 46), _ => (new(1.9f, 1.95f, 7.4f), new(-1.1f, 1.8f, -8f), 50),
+        YardShot.Crew => (new(0, 2.5f, -27.5f), new(0, 1.95f, -12f), 42), YardShot.Join => (new(0, 3.2f, -29.5f), new(0, -.26f, -15.2f), 42), YardShot.Bench => (new(-6.9f, 1.75f, .4f), new(-10.6f, 1.45f, 3.3f), 46), _ => (new(1.9f, 1.95f, 7.4f), new(-1.1f, 1.8f, -8f), 50),
     };
     public void Go(YardShot s, bool cut = false, float seconds = 1.15f)
     {
-        if (!cut && s == _shot) return; bool street(YardShot x) => x is YardShot.Title or YardShot.Crew;
+        if (!cut && s == _shot) return; bool street(YardShot x) => x is YardShot.Title or YardShot.Crew or YardShot.Join;
         var (at, to, fov) = Place(s); _from = _cam.Transform; _fovFrom = _cam.Fov; _to = new Transform3D(Basis.LookingAt(to - at, Vector3.Up), at); _fovTo = fov; _move = cut ? 1 : 0; _moveTime = Settings.ReducedShake ? .01f : street(s) != street(_shot) ? 1.7f : seconds; _shot = s;
         if (cut) { _cam.Transform = _to; _cam.Fov = fov; }
     }

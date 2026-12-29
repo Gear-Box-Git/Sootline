@@ -11,11 +11,13 @@ public abstract partial class RoadScreen(Front f) : Screen
     protected static float InfoWide => 640 * (1 + (Settings.TextScale - 1) * .25f);
     protected ChoiceRow RoadRow(string label = "Course") { var l = Open; if (!l.Contains(CourseId)) CourseId = l[0]; return new(label, [.. l.Select(id => CourseLibrary.Get(id).Name)], l.ToList().IndexOf(CourseId), i => { CourseId = SettingsFile.QuickCourse = l[i]; Picked(); }) { MinWide = RowWide, First = true, Help = l.Count < 10 ? $"{l.Count} of 10 open. The season opens the rest." : "" }; }
     protected ChoiceRow ClassRow() { Cls = Math.Min(Cls, TopClass); return new("Class", [.. Enum.GetValues<SpeedClass>().Take(TopClass + 1).Select(Words.Class)], Cls, i => { Cls = i; Picked(); }) { MinWide = RowWide, Help = "" }; }
+    /// <summary>Leaves the words about the road out, to make room for a list.</summary>
+    protected virtual bool Lean => false;
     protected virtual void Picked() => ShowRoad();
     protected virtual IEnumerable<Control> Extra() => [];
     protected void ShowRoad()
     {
-        Info?.QueueFree(); var c = Road; var v = Col(10, Ui.Head(c.Name, 58, Ui.Amber), new CourseMap(c.Id, Settings.TextScale > 1.2f ? 210 : 300), Para($"{Words.Place(c.Place)}. {c.LapLength / 1000:0.0} km" + (c.Main.Closed ? $" a lap, {c.Laps} laps as a rule." : ", one run."), Ui.Small + 2, Ui.Ash), Para(c.Blurb, Ui.Body - 4), Para($"{Words.Class((SpeedClass)Cls)} class: {Modes.ClassNote((SpeedClass)Cls)}", Ui.Small + 2)); foreach (var x in Extra()) v.AddChild(x);
+        Info?.QueueFree(); var c = Road; var v = Col(10, Ui.Head(c.Name, 58, Ui.Amber), new CourseMap(c.Id, Settings.TextScale > 1.2f || Lean ? 200 : 300), Para($"{Words.Place(c.Place)}. {c.LapLength / 1000:0.0} km" + (c.Main.Closed ? $" a lap, {c.Laps} laps as a rule." : ", one run."), Ui.Small + 2, Ui.Ash), Lean ? null : Para(c.Blurb, Ui.Body - 4), Lean ? null : Para($"{Words.Class((SpeedClass)Cls)} class: {Modes.ClassNote((SpeedClass)Cls)}", Ui.Small + 2)); foreach (var x in Extra()) v.AddChild(x);
         Info = Panel(v, 28, 20); AddChild(At(Info, 1, 0, 1, 0, -Edge - InfoWide, 40, -Edge, 44)); if (Focus != null) FocusMoved();
     }
     Label? _help; protected void Rows(string go, Action start, params Item?[] rows)
@@ -26,7 +28,7 @@ public abstract partial class RoadScreen(Front f) : Screen
     public override void FocusMoved() { if (_help != null && IsInstanceValid(_help)) _help.Text = Focus?.Help ?? ""; }
     protected static RaceConfig With(RaceConfig c, bool weapons) => new() { Course = c.Course, Class = c.Class, Mode = c.Mode, Laps = c.Laps, Entrants = c.Entrants, Seed = c.Seed, Weapons = weapons };
     protected static ulong Seed() => Time.GetTicksUsec() ^ (ulong)(Time.GetUnixTimeFromSystem() * 1000);
-    protected void Park(params string[] pilots) => F.Yard.Park(pilots.Length == 1 ? new string?[] { null, pilots[0] } : pilots, id => id == MetaRules.Seven && F.Career is { } c ? Outfit.Seven(c) : CraftLook.Default(id));
+    protected void Park(params string[] pilots) => F.Yard.Park(pilots, id => id == MetaRules.Seven && F.Career is { } c ? Outfit.Seven(c) : CraftLook.Default(id));
 }
 
 /// <summary>Quick race and duel. Everyone drives a house craft, so only the driving counts.</summary>
@@ -69,7 +71,7 @@ public partial class FreeResultsScreen(Front f, string kind, RaceOutcome o, Acti
     protected override void Build()
     {
         var cfg = o.Sim.Config; var rows = o.Rows!; var people = rows.Where(r => r.Player >= 0).OrderBy(r => r.Place).ToList(); bool many = people.Count > 1; Title(many ? $"{Ui.PlayerName(people[0].Player)} came {Ui.Ordinal(people[0].Place)}" : people[0].Place == 1 ? "You won" : $"You came {Ui.Ordinal(people[0].Place)}", $"{kind}. {cfg.Course.Name}, {Front.Describe(cfg.Mode, cfg.Class, cfg.Course, cfg.Laps)}"); var v = Col(0);
-        for (int i = 0; i < rows.Length; i++) { var x = rows[i]; bool me = x.Player >= 0; v.AddChild(new TableLine(x.Place, x.PilotId, many && me ? $"{Speech.Short(x.PilotId)}, {Ui.PlayerName(x.Player).ToLowerInvariant()}" : me ? $"{Speech.Short(x.PilotId)}, you" : Speech.Short(x.PilotId), float.IsFinite(x.BestLap) && x.BestLap > 0 && cfg.Mode != RaceMode.Duel ? $"Best lap {Ui.Clock(x.BestLap)}" : "", x.Finished ? Ui.Clock(x.Time) : "Out", me, many && me ? Ui.PlayerColour(x.Player) : null, _built ? -1 : (rows.Length - 1 - i) * .1f + .1f)); }
+        for (int i = 0; i < rows.Length; i++) { var x = rows[i]; bool me = x.Player >= 0; v.AddChild(new TableLine(x.Place, x.PilotId, many && me ? $"{Speech.Short(x.PilotId)}, {Ui.PlayerName(x.Player).ToLowerInvariant()}" : me ? $"{Speech.Short(x.PilotId)}, you" : Speech.Short(x.PilotId), float.IsFinite(x.BestLap) && x.BestLap > 0 && cfg.Mode != RaceMode.Duel ? $"Best lap {Ui.Clock(x.BestLap)}" : "", x.Finished ? Ui.Clock(x.Time) : float.IsFinite(x.Time) ? "Still out" : "Out", me, many && me ? Ui.PlayerColour(x.Player) : null, _built ? -1 : (rows.Length - 1 - i) * .1f + .1f)); }
         _built = true; AddChild(At(v, 0, 0, 0, 0, Edge, Top + 20, Edge + 1080, 0)); var bar = Row(14, new PlateButton("Race again", again) { First = true }, new PlateButton("Change the race", () => H.Back())); bar.GrowVertical = GrowDirection.Begin; AddChild(At(bar, 0, 1, 1, 1, Edge, -Foot, -Edge, -Foot));
     }
     public override void Shown(bool again) => f.ShowYard(YardShot.Door);
@@ -90,7 +92,7 @@ public partial class TrialScreen(Front f) : RoadScreen(f)
         var v = Col(2, Ui.Label($"Best times, {Words.Class((SpeedClass)Cls)} class", Ui.Small, Ui.Ash)); var l = Open.Select(id => (id, t: F.Career?.Data.BestTimes.GetValueOrDefault($"{id}/{(SpeedClass)Cls}") ?? 0)).Where(x => x.t > 0).Take(Settings.TextScale > 1.2f ? 3 : 6).ToList(); if (l.Count == 0) v.AddChild(Ui.Label("None yet in this class.", Ui.Small + 4)); foreach (var (id, t) in l) v.AddChild(Row(20, Grow(Ui.Label(CourseLibrary.Get(id).Name, Ui.Small + 4)), Ui.Label(Ui.Clock(t), Ui.Small + 4))); return Panel(v, 24, 14);
     }
     protected override void Picked() { bool c = _class != Cls; _class = Cls; if (c) Rebuild(); else ShowRoad(); }
-    public override void Shown(bool again) { F.ShowYard(YardShot.Crew); F.Yard.Park([null, MetaRules.Seven]); if (again) Rebuild(); }
+    public override void Shown(bool again) { F.ShowYard(YardShot.Crew); Park(MetaRules.Seven); if (again) Rebuild(); }
     void Start()
     {
         SettingsFile.Save(); var course = Road; var cls = (SpeedClass)Cls; F.Run(course.Name, $"Time trial, {Words.Class(cls)} class, " + (course.Main.Closed ? $"{course.Laps} laps" : "one run"), course, course.Blurb, () => { var g = F.Career == null ? null : F.Store.LoadGhost(F.Slot, course, cls, course.Main.Closed ? course.Laps : 1); return new RaceRequest { Config = Modes.TimeTrial(course, cls), Record = true, Ghosts = _ghost && g != null ? [g] : [] }; },
@@ -113,7 +115,7 @@ public partial class PracticeScreen(Front f) : RoadScreen(f)
 {
     static int _class, _company; static readonly int[] Others = [0, 3, 7]; static readonly string[] Words2 = ["Nobody", "Three rivals", "Seven rivals"];
     protected override IReadOnlyList<string> Open => SeasonPlan.CourseIds;
-    protected override int TopClass => 3;
+    protected override int TopClass => 3; protected override bool Lean => true;
     static readonly Skill[] Basic = [Skill.Steer, Skill.AirBrake, Skill.Turbo, Skill.Rockets, Skill.Shield, Skill.Reflect, Skill.Slam], Works = [Skill.PassCharge, Skill.GroundCharge, Skill.Cover], Sump = [Skill.Swell, Skill.Gates, Skill.WaterWall];
     protected override IEnumerable<Control> Extra()
     {
@@ -121,7 +123,7 @@ public partial class PracticeScreen(Front f) : RoadScreen(f)
     }
     protected override void Build() { Cls = _class; Title("Practice"); Rows("Start", Start, RoadRow().Say("Every road is open here, also those your season has not reached."), ClassRow(), new ChoiceRow("Company", Words2, _company, i => _company = i) { Help = "Rivals shoot at you, which is the only way to learn the shield." }, SettingRows.Level()); }
     protected override void Picked() { _class = Cls; ShowRoad(); }
-    public override void Shown(bool again) { F.ShowYard(YardShot.Crew); F.Yard.Park([null, MetaRules.Seven]); }
+    public override void Shown(bool again) { F.ShowYard(YardShot.Crew); Park(MetaRules.Seven); }
     void Start()
     {
         SettingsFile.Save(); var course = Road; var cls = (SpeedClass)Cls; F.Run(course.Name, $"Practice, {Words.Class(cls)} class. Leave through the pause menu", course, course.Blurb, () =>

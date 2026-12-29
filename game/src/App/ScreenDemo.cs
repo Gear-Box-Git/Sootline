@@ -31,7 +31,7 @@ public static class ScreenDemo
     static (RaceOutcome o, PartyGrudges live) Night(Front f, int people, bool duel)
     {
         var seats = Four.Take(people).ToArray(); var s = PartySession.Guests([.. seats.Select(x => x.Pilot)], 5); f.Night = new PartyNight(s, null, seats) { Course = "stacks2" }; PlayerInput.AssignDefaults(people); RaceOutcome o = null!; PartyGrudges g = null!;
-        for (int i = 0; i < 6; i++) { if (s.Duel != null) s.SkipDuel(); var cfg = s.BuildRace(CourseLibrary.Get("stacks2"), SpeedClass.Overdue, RaceMode.Race, 1); g = s.Live!; o = Out(Run(cfg, g.Consume)); s.FinishRace(o.Rows!); f.Night.Races++; if (s.Duel is { } d && (f.Night.Seat(d.Owed) >= 0 || !duel) && f.Night.Seat(d.Owed) >= 0 && f.Night.Seat(d.Debtor) >= 0) break; } Party.DuelRoad = "stacks2"; return (o, g);
+        for (int i = 0; i < (duel ? 9 : 2); i++) { if (s.Duel != null) s.SkipDuel(); var cfg = s.BuildRace(CourseLibrary.Get("stacks2"), SpeedClass.Overdue, RaceMode.Race, 1); g = s.Live!; o = Out(Run(cfg, g.Consume)); s.FinishRace(o.Rows!); f.Night.Races++; if (duel && s.Duel is { } d && f.Night.Seat(d.Owed) >= 0 && f.Night.Seat(d.Debtor) >= 0) break; } Party.DuelRoad = "stacks2"; return (o, g);
     }
 
     public static void Open(Front f, string name, LaunchArgs a)
