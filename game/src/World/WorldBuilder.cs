@@ -11,6 +11,9 @@ public sealed class WorldContext(RaceSim sim, Node3D root)
     public Terrain Land = null!; public PadSet Pads = null!;
     public Rng Rng = new((ulong)sim.Course.SceneSeed);
     public int Quality = Settings.Quality;
+    /// <summary>Stretches of the main road that a landmark spans. The random fill leaves them alone.</summary>
+    public readonly List<(float a, float b)> Spanned = [];
+    public bool Kept(Route r, float s) { if (r.IsMain) foreach (var (a, b) in Spanned) if (s > a && s < b) return true; return false; }
 }
 /// <summary>A street lamp's light. Energy 0 marks an empty slot.</summary>
 public readonly record struct LampSlot(Vector3 Pos, float Energy);
@@ -39,7 +42,7 @@ public static class WorldBuilder
         RoadBuilder.Build(c); Furniture.Build(c); Landmarks.Build(c);
         if (c.Roads.Points.Any(p => p.Zone == Place.Stacks)) StacksCity.Build(c);
         if (c.Roads.Points.Any(p => p.Zone == Place.Works)) WorksField.Build(c);
-        c.Land.Emit(); c.Pads = new PadSet(c); c.Kit.Emit(root);
+        c.Land.Emit(); c.Pads = new PadSet(c); if (args.Has("stats")) WorldCheck.Run(c, c.Kit.All()); c.Kit.Emit(root);
         if (c.Roads.Points.Any(p => p.Kind == SurfaceKind.Water) && SumpWorld.Build(sim) is { } sea) root.AddChild(sea);
         StormAnchors = c.Anchors;
         root.AddChild(new WorldEnv(c));

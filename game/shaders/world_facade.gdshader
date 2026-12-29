@@ -48,13 +48,13 @@ void fragment() {
 		vec3 glass = vec3(0.018, 0.018, 0.017) + smog_colour(reflect(normalize(wp - CAMERA_POSITION_WORLD), wn), zn) * 0.16 * bl;
 		vec3 jamb = wall * 0.35;
 		wall = mix(wall, mix(jamb, vec3(0.03), inner), hole);
-		em = hole * inner * mix(glass, lc * bl * grad * (0.85 + 1.2 * fract(h * 53.0)) * mix(1.0, 0.55, cool), litW);
+		em = hole * inner * mix(glass, lc * bl * grad * (1.5 + 2.0 * fract(h * 53.0)) * mix(1.0, 0.55, cool), litW);
 		// Light spills on the sill.
 		em += wall * lc * litW * has * (1.0 - hole) * 0.9 * box(f, lo - 0.7, hi + 0.7, vec2(0.6)) * lod;
 		col = wall; rough = mix(0.85, 0.3, hole);
 		col *= (0.60 + 0.62 * g.r) * (0.85 + 0.3 * g2.g) * (1.0 - 0.62 * g.b);
 		float r = smoothstep(0.62, 0.86, g.a * 0.42 + g2.r * 0.35 + g.b * 0.45 + (hash1(s) - 0.5) * 0.3) * (1.0 - hole);
-		col = mix(col, vec3(0.17, 0.055, 0.020) * (0.5 + g2.r), r * 0.75);
+		col = mix(col, vec3(0.12, 0.046, 0.022) * (0.5 + g2.r), r * 0.75);
 		// Streets below the road are dark, and lamps warm the first floors above it.
 		float up = uvm.y - cu.w; col *= mix(0.30, 1.0, smoothstep(-14.0, 22.0, up));
 		em += col * vec3(1.0, 0.62, 0.28) * 0.55 * smoothstep(-3.0, 2.0, up) * exp(-max(up, 0.0) / 7.0) * zn.x;

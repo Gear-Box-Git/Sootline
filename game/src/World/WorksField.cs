@@ -18,12 +18,29 @@ public static class WorksField
         var r = c.Rng;
         foreach (var route in c.Course.Routes) foreach (float sg in new[] { -1f, 1f }) Line(c, route, sg);
         foreach (var route in c.Course.Routes) Over(c, route);
+        Mounds(c);
         for (float s = 60; s < c.Course.Main.Length; s += r.Range(70, 150))
         {
             var f = c.Course.Main.At(s); if (ZoneOf(f.Zone) != Place.Works || f.Kind == SurfaceKind.Water) continue; float sg = r.Chance(.5f) ? 1 : -1; int k = r.Int(9); bool big = k >= 6; float size = big ? r.Range(80, 125) : r.Range(18, 30), lat = sg * (big ? r.Range(190, 420) : f.Half + r.Range(16, 60)), foot = big ? size * .42f : size * .55f;
             var p = f.Pos + f.Right * lat; float g = c.Land.Height(p.X, p.Z); if (!c.Land.Dry(p.X, p.Z) || !c.Roads.Clear(p, foot, g, 1e5f, 5) || !c.Roads.Claim(new(p.X, p.Z), V2.UnitX, foot, foot)) continue; var o = new Vector3(p.X, g, p.Z); var b = Upright(f);
             if (k == 8) Landmarks.Make(c, "powerhouse", o, b, size * .5f, f.Pos.Y); else if (big) { Landmarks.Make(c, "coolingtower", o, b, size, f.Pos.Y); var o2 = o + b.Z * size * 1.05f; float g2 = c.Land.Height(o2.X, o2.Z); if (c.Roads.Clear(o2.N(), foot, g2, 1e5f, 5) && c.Roads.Claim(new(o2.X, o2.Z), V2.UnitX, foot, foot)) Landmarks.Make(c, "coolingtower", new(o2.X, g2, o2.Z), b, size, f.Pos.Y); }
             else if (k < 2) Substation(c, o, b, size); else if (k < 5) Transformer(c, o, b, size * .4f); else Landmarks.Make(c, "coil", o, b, size, f.Pos.Y);
+        }
+    }
+
+    /// <summary>Heaped spoil and heather: soft overlapping domes that give the moor its lumpy skyline.</summary>
+    static void Mounds(WorldContext c)
+    {
+        var r = c.Rng; float step = c.Quality == 0 ? 26 : 15;
+        for (float s = 0; s < c.Course.Main.Length; s += step)
+        {
+            var f = c.Course.Main.At(s); if (ZoneOf(f.Zone) != Place.Works || f.Kind == SurfaceKind.Water) continue;
+            foreach (float sg in new[] { -1f, 1f })
+            {
+                float t = r.Next(), d = 30 + 330 * t * t, w = r.Range(7, 15) + d * .15f, h = w * r.Range(.30f, .52f); var p = f.Pos + f.Right * (sg * (f.Half + d + w * .5f)); float g = c.Land.Height(p.X, p.Z);
+                if (!c.Land.Dry(p.X, p.Z) || !c.Roads.Clear(p, w * .5f, g - h, g + h, 9)) continue; float v = r.Range(.75f, 1.25f), a = r.Range(0, 6.28f);
+                c.Kit.Add(Kit.Ball, c.Kit.Grime, new(new Basis(Vector3.Up, a).Scaled(Vector3.One) * Basis.Identity.Scaled(new(w, h * 2, w * r.Range(.7f, 1.2f))), new(p.X, g - h * .38f, p.Z)), new(.046f * v, .050f * v, .031f * v), new(0, 0, 0, -1), d > 120 ? Reach.Far : Reach.Mid);
+            }
         }
     }
 
@@ -36,8 +53,8 @@ public static class WorksField
             var f = route.At(s); if (ZoneOf(f.Zone) != Place.Works || f.Kind == SurfaceKind.Water) { prev = null; continue; } float h = r.Range(40, 56), foot = h * .15f; bool done = false; var b = Upright(f) * new Basis(Vector3.Up, r.Range(-.12f, .12f));
             for (float off = r.Range(8, 14); off < 60 && !done; off += 9)
             {
-                var p = f.Pos + f.Right * (sg * (f.Half + off + foot)); float g = c.Land.Height(p.X, p.Z); if (!c.Land.Dry(p.X, p.Z) || !c.Roads.Clear(p, foot, g, 1e5f) || !c.Roads.Claim(new(p.X, p.Z), V2.UnitX, foot, foot)) continue;
-                var o = new Vector3(p.X, g, p.Z); float hh = h + MathF.Max(0, f.Pos.Y - g); Pylon(c, o, b, hh); done = true; Wires(c, prev, ph, pb, o, hh, b); prev = o; ph = hh; pb = b;
+                var p = f.Pos + f.Right * (sg * (f.Half + off + foot)); float g = c.Land.Height(p.X, p.Z), hh = h + MathF.Max(0, f.Pos.Y - g), wide = MathF.Max(foot, hh * .13f); if (!c.Land.Dry(p.X, p.Z) || !c.Roads.Clear(p, wide, g, 1e5f) || !c.Roads.Claim(new(p.X, p.Z), V2.UnitX, wide, wide)) continue;
+                var o = new Vector3(p.X, g, p.Z); Pylon(c, o, b, hh); done = true; Wires(c, prev, ph, pb, o, hh, b); prev = o; ph = hh; pb = b;
             }
             if (!done) prev = null;
         }
@@ -87,7 +104,7 @@ public static class WorksField
         var rnd = c.Rng; float s = 40; Vector3 pl = default, pr = default; bool have = false; int run = 0;
         while (s < route.Length - 30)
         {
-            var f = route.At(s); if (run == 0) { run = 3 + rnd.Int(5); s += rnd.Range(150, 330); have = false; continue; } run--; s += 58; if (ZoneOf(f.Zone) != Place.Works || f.Kind != SurfaceKind.Road || !PortalAt(c, f, out var l, out var r)) { have = false; continue; }
+            var f = route.At(s); if (c.Kept(route, s)) { s += 40; have = false; continue; } if (run == 0) { run = 3 + rnd.Int(5); s += rnd.Range(150, 330); have = false; continue; } run--; s += 58; if (ZoneOf(f.Zone) != Place.Works || f.Kind != SurfaceKind.Road || !PortalAt(c, f, out var l, out var r)) { have = false; continue; }
             if (have) foreach (float x in new[] { 0f, .25f, .75f, 1f }) { float dy = x is 0 or 1 ? 4 : -2.1f; Vector3 a = pl.Lerp(pr, x) + Vector3.Up * dy, b = l.Lerp(r, x) + Vector3.Up * dy; if (StacksCity.SpanFree(c, a, b, .2f) || x is 0 or 1) c.Kit.Wire(a, b, x is 0 or 1 ? 1.8f : .25f, .05f, 8); }
             pl = l; pr = r; have = true;
         }

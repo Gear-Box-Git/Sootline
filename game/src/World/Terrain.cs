@@ -12,7 +12,7 @@ public sealed class Terrain
         _c = c; float pad = 760; _x0 = c.Roads.Min.X - pad; _z0 = c.Roads.Min.Y - pad;
         _nx = (int)((c.Roads.Max.X - c.Roads.Min.X + 2 * pad) / G) + 2; _nz = (int)((c.Roads.Max.Y - c.Roads.Min.Y + 2 * pad) / G) + 2;
         _h = new float[_nx * _nz]; _city = new float[_h.Length]; _sea = new bool[_h.Length];
-        _n = new FastNoiseLite { Seed = c.Course.SceneSeed, Frequency = 1f / 210, NoiseType = FastNoiseLite.NoiseTypeEnum.SimplexSmooth, FractalType = FastNoiseLite.FractalTypeEnum.None };
+        _n = new FastNoiseLite { Seed = c.Course.SceneSeed, Frequency = 1f / 150, NoiseType = FastNoiseLite.NoiseTypeEnum.SimplexSmooth, FractalType = FastNoiseLite.FractalTypeEnum.None };
         var pts = c.Roads.Points.Where((_, i) => i % 6 == 0).ToArray(); var near = c.Roads.Points.Where((_, i) => i % 2 == 0).ToArray();
         // Splat road influence instead of searching per node, so long courses stay cheap.
         var w = new float[_h.Length]; var d2 = new float[_h.Length]; var cap = new float[_h.Length]; var sea = new float[_h.Length]; Array.Fill(d2, 1e12f); Array.Fill(cap, 1e6f);
@@ -37,13 +37,25 @@ public sealed class Terrain
                     float drop = p.Zone == Place.Stacks ? 11f : 3.2f; cap[a] = MathF.Min(cap[a], p.P.Y - drop + MathF.Max(0, q - p.Half - 26) * .28f);
                 }
         }
+        // A dam: still water held on the left of the road, a deep drop on the right.
+        foreach (var l in Landmarks.Dams(c.Course))
+            for (float s = l.S - l.Size / 2; s < l.S + l.Size / 2; s += 12)
+            {
+                var f = c.Course.Main.At(s); float k = MathX.SmoothStep(0, 60, l.Size / 2 - MathF.Abs(s - l.S)); int ci = (int)((f.Pos.X - _x0) / G), cj = (int)((f.Pos.Z - _z0) / G);
+                for (int j = Math.Max(0, cj - 13); j < Math.Min(_nz, cj + 14); j++)
+                    for (int i = Math.Max(0, ci - 13); i < Math.Min(_nx, ci + 14); i++)
+                    {
+                        var d = new System.Numerics.Vector3(_x0 + i * G, f.Pos.Y, _z0 + j * G) - f.Pos; float al = System.Numerics.Vector3.Dot(d, f.Fwd), lt = System.Numerics.Vector3.Dot(d, f.Right); if (MathF.Abs(al) > 16) continue; int a = j * _nx + i;
+                        cap[a] = MathF.Min(cap[a], f.Pos.Y - MathX.Lerp(4, lt > f.Half * .5f ? 46 : 8, k));
+                    }
+            }
         for (int a = 0; a < _h.Length; a++)
         {
             if (w[a] <= 0) { _sea[a] = true; continue; }
             float x = _x0 + a % _nx * G, z = _z0 + a / _nx * G, d = MathF.Sqrt(d2[a]); _city[a] /= w[a]; float baseY = _h[a] / w[a], s = sea[a] / w[a];
             // Moor: rounded mounds, taller away from the road.
-            float bump = 1 - MathF.Abs(_n.GetNoise2D(x, z)), bump2 = 1 - MathF.Abs(_n.GetNoise2D(x * 2.7f + 900, z * 2.7f)), big = .5f + .5f * _n.GetNoise2D(x * .35f + 5000, z * .35f);
-            float moor = baseY - 7 + (bump * bump * 20 + bump2 * bump2 * 7 - 12) * MathX.SmoothStep(25, 150, d) + big * 52 * MathX.SmoothStep(120, 560, d);
+            float bump = MathF.Sqrt(MathF.Abs(_n.GetNoise2D(x, z))), bump2 = MathF.Sqrt(MathF.Abs(_n.GetNoise2D(x * 2.1f + 900, z * 2.1f))), big = .5f + .5f * _n.GetNoise2D(x * .35f + 5000, z * .35f);
+            float moor = baseY - 7 + (bump * 30 + bump2 * 13 - 14) * MathX.SmoothStep(22, 110, d) + big * 58 * MathX.SmoothStep(90, 460, d);
             float city = baseY - 17;
             _h[a] = MathF.Min(MathX.Lerp(moor, city, _city[a]), cap[a]);
             // The shore slides under the sea.

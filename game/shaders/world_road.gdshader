@@ -14,7 +14,7 @@ void fragment() {
 	vec3 V = wp - cam; float dist = length(V); V /= dist;
 	vec4 t = texture(road, m / vec2(16.0, 64.0)); vec4 g = texture(grunge, m / 9.0), g3 = texture(grunge, m / vec2(37.0, 61.0));
 	vec2 fw = max(fwidth(m), vec2(1e-4));
-	vec3 base = zone_mix(zn, vec3(0.120, 0.104, 0.088), vec3(0.080, 0.080, 0.074), vec3(0.09, 0.09, 0.08));
+	vec3 base = zone_mix(zn, vec3(0.082, 0.073, 0.064), vec3(0.080, 0.080, 0.074), vec3(0.09, 0.09, 0.08));
 	vec3 col = base * (0.45 + 1.0 * t.r) * (0.80 + 0.40 * g.g);
 	// Lighter worn lanes, darker centre, long scorch streaks.
 	float lane = abs(abs(m.x) - hw * 0.42); col *= 0.82 + 0.40 * exp(-lane * lane * 0.09);
@@ -22,7 +22,7 @@ void fragment() {
 	// Slab joints every 12 m, a seam under the centre line and hairline cracks.
 	float j = abs(fract(m.y / 12.0 + 0.5) - 0.5) * 12.0; float jo = 1.0 - smoothstep(0.05, 0.09 + fw.y, j);
 	col *= 1.0 - 0.7 * jo * clamp(0.25 / fw.y, 0.0, 1.0); col *= 1.0 - 0.6 * t.a;
-	col = mix(col, vec3(0.13, 0.045, 0.018), g3.a * g.a * 0.35);
+	col = mix(col, vec3(0.13, 0.045, 0.018), g3.a * g.a * (0.10 + 0.25 * zn.x));
 	// Paint.
 	float wear = smoothstep(0.25, 0.55, g.r * 0.6 + g.g * 0.5 - g3.a * 0.10);
 	float el = abs(m.x) - (hw - 1.55); float line = (1.0 - smoothstep(0.13, 0.13 + fw.x, abs(el))) * (m.x < 0.0 ? COLOR.r : COLOR.g);
@@ -33,8 +33,8 @@ void fragment() {
 	col = mix(col, mix(vec3(0.02), vec3(0.62, 0.36, 0.05), st), hz * wear * 0.9);
 	col = mix(col, pc, line);
 	// Water: puddles where the mask is low, a damp film everywhere.
-	float pud = smoothstep(0.60, 0.80, t.b) * (1.0 - line * 0.6); float gloss = mix(0.42 + 0.30 * g.r, 1.0, pud);
-	col *= mix(0.92, 0.42, pud);
+	float pud = smoothstep(0.50, 1.0, t.b) * (1.0 - line * 0.6); float gloss = mix(0.42 + 0.30 * g.r, 1.0, pud);
+	col *= mix(0.92, 0.66, pud);
 	float rip = sin(m.y * 7.0 + g.g * 9.0 + soot_time * 5.0) * 0.5; vec2 wob = vec2(g.g - 0.5, rip) * mix(0.05, 0.012, pud) * clamp(1.0 - dist / 160.0, 0.1, 1.0);
 	vec3 R3 = cross(F, N); vec3 Nw = normalize(N + R3 * wob.x + F * wob.y);
 	float nv = clamp(-dot(V, Nw), 0.0, 1.0); float fres = 0.025 + 0.975 * pow(1.0 - nv, 5.0);
@@ -60,7 +60,7 @@ void fragment() {
 	}
 	float sF = clamp(fres * 2.2 + 0.10, 0.0, 1.0);
 	ALBEDO = col; ROUGHNESS = mix(0.44, 0.10, pud) ; SPECULAR = 0.5; METALLIC = 0.0;
-	EMISSION = col * pool + refl * fres * gloss * 0.85 + streak * sF * gloss * 1.9;
+	EMISSION = col * pool + refl * fres * gloss * 0.85 + streak * sF * gloss * 3.4;
 	NORMAL = normalize((VIEW_MATRIX * vec4(FRONT_FACING ? Nw : -Nw, 0.0)).xyz);
 	FOG = smog(cam, wp, zn);
 }

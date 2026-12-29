@@ -70,6 +70,12 @@ public sealed class Kit
         void V(Vector3 p, Vector3 n, float u) { st.SetNormal(n); st.SetUV(new(u, r)); st.AddVertex(p); }
     }
 
+    /// <summary>Every part collected so far, for checks.</summary>
+    public IEnumerable<(Mesh, Material, Transform3D)> All()
+    {
+        foreach (var (k, l) in _b) for (int i = 0; i < l.Count; i += 20) yield return (k.Mesh, k.Mat, new(new Basis(new(l[i], l[i + 4], l[i + 8]), new(l[i + 1], l[i + 5], l[i + 9]), new(l[i + 2], l[i + 6], l[i + 10])), new(l[i + 3], l[i + 7], l[i + 11])));
+    }
+
     public void Emit(Node3D root)
     {
         foreach (var (k, l) in _b)

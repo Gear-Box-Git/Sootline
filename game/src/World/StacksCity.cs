@@ -7,8 +7,8 @@ namespace Sootline.Game;
 /// <summary>Fills The Stacks: street walls of tower blocks, a deeper city behind, refinery parts between, and steelwork overhead.</summary>
 public static class StacksCity
 {
-    static readonly Color[] Paint = [new(.17f, .125f, .085f), new(.24f, .115f, .058f), new(.30f, .195f, .105f), new(.105f, .115f, .108f), new(.20f, .165f, .125f), new(.27f, .085f, .042f), new(.13f, .125f, .11f), new(.33f, .24f, .15f)];
-    static readonly Color Steel = Landmarks.Steel, Rust = Landmarks.Rust, Pipe = new(.34f, .085f, .035f);
+    static readonly Color[] Paint = [new(.125f, .100f, .074f), new(.155f, .082f, .048f), new(.20f, .145f, .090f), new(.075f, .088f, .084f), new(.15f, .130f, .104f), new(.165f, .060f, .034f), new(.095f, .096f, .088f), new(.235f, .185f, .128f), new(.085f, .100f, .098f)];
+    static readonly Color Steel = Landmarks.Steel, Rust = Landmarks.Rust, Pipe = new(.17f, .062f, .032f);
 
     public static void Build(WorldContext c)
     {
@@ -39,10 +39,10 @@ public static class StacksCity
             if (c.Roads.Clear(new(p2.X, p2.Z), u, w2 / 2, d2 / 2, g2, g2 + h2) && c.Roads.Claim(new(p2.X, p2.Z), u, w2 / 2, d2 / 2)) Tower(c, new(p2.X, g2, p2.Z), b, new(w2, h2, d2), f.Pos.Y - g2, false);
         }
         // Pipes, risers and signs between the walls and the road.
-        for (float s = 20; s < r.Length; s += rnd.Range(16, 34)) { var f = r.At(s); if (ZoneOf(f.Zone) == Place.Stacks && f.Kind == SurfaceKind.Road) Clutter(c, f, sg); }
+        for (float s = 20; s < r.Length; s += rnd.Range(16, 34)) { var f = r.At(s); if (ZoneOf(f.Zone) == Place.Stacks && f.Kind == SurfaceKind.Road && !c.Kept(r, s)) Clutter(c, f, sg); }
         for (float s = rnd.Range(0, 60); s < r.Length - 40; s += rnd.Range(110, 210)) PipeRun(c, r, s, rnd.Range(50, 120), sg);
         // Tall things a little way back, seen over the roofs.
-        for (float s = rnd.Range(10, 80); s < r.Length; s += rnd.Range(95, 165))
+        for (float s = rnd.Range(10, 80); s < r.Length; s += rnd.Range(58, 110))
         {
             var f = r.At(s); if (ZoneOf(f.Zone) != Place.Stacks || f.Kind == SurfaceKind.Water) continue; var p = f.Pos + f.Right * (sg * (f.Half + rnd.Range(24, 74))); float g = c.Land.Height(p.X, p.Z); int k = rnd.Int(10); float foot = k < 7 ? 4 : 13;
             if (!c.Roads.Clear(p, foot, g, 1e5f) || !c.Roads.Claim(new(p.X, p.Z), V2.UnitX, foot, foot)) continue; var o = new Vector3(p.X, g, p.Z); var b = Upright(f);
@@ -55,7 +55,9 @@ public static class StacksCity
     static void Tower(WorldContext c, Vector3 foot, Basis b, Vector3 size, float deck, bool front)
     {
         var q = c.Kit; var r = c.Rng; var up = Vector3.Up; var col = Paint[r.Int(Paint.Length)]; float v = r.Range(.8f, 1.2f); col = new(col.R * v, col.G * v, col.B * v); float style = r.Next() < .56f ? 0 : r.Next() < .72f ? 1 : 2, h = size.Y;
-        q.Tower(foot, b, size, col, r.Next(), r.Range(.10f, .26f), style, deck);
+        q.Tower(foot, b, size, col, r.Next(), r.Range(.14f, .34f), style, deck);
+        // A block tucked under a deck gets nothing on its roof.
+        if (!c.Roads.Clear(new(foot.X, foot.Z), new(b.X.X, b.X.Z), size.X / 2, size.Z / 2, foot.Y, foot.Y + h + 18)) return;
         var roof = foot + up * h; float hx = size.X / 2, hz = size.Z / 2;
         if (r.Chance(.45f)) { float k = r.Range(.45f, .75f); q.Tower(roof, b, new(size.X * k, r.Range(6, 16), size.Z * k), col * .9f, r.Next(), .2f, style, -40); }
         else for (int i = 0; i < 3; i++) q.Block(roof + b.X * r.Range(-hx, hx) * .7f + b.Z * r.Range(-hz, hz) * .7f + up * 1.2f, b, new(r.Range(2, 6), r.Range(2, 5), r.Range(2, 5)), r.Chance(.5f) ? Steel : Rust, .7f, Reach.Mid);
@@ -101,7 +103,7 @@ public static class StacksCity
         for (int i = 0; i <= n; i++)
         {
             float s = s0 + i * St; if (!r.Closed && s > r.Length) break; var f = r.At(s); var p = On(f, sg * (f.Half + 4.1f)); float g = c.Land.Height(p.X, p.Z);
-            if (ZoneOf(f.Zone) != Place.Stacks || f.Kind != SurfaceKind.Road || !c.Roads.Clear(p.N(), 1.6f, g, p.Y + y + 3, .7f)) { prev = null; continue; }
+            if (c.Kept(r, s) || ZoneOf(f.Zone) != Place.Stacks || f.Kind != SurfaceKind.Road || !c.Roads.Clear(p.N(), 1.6f, g, p.Y + y + 3, .7f)) { prev = null; continue; }
             var up = Vector3.Up; var t = p + up * y; var b = Upright(f); c.Kit.Beam(new(p.X, g, p.Z), t + up * 1.2f, .34f, Steel, .6f); c.Kit.Beam(t - b.X * 1.6f, t + b.X * 1.6f, .3f, Steel, .6f);
             if (prev is { } o) { var side = b.X; float[] rad = [.52f, .3f, .4f]; for (int k = 0; k < 3; k++) c.Kit.Pipe(o + side * ((k - 1) * 1.1f) + up * rad[k], t + side * ((k - 1) * 1.1f) + up * rad[k], rad[k], k == 1 ? Landmarks.Grey : Pipe, .55f, Reach.Mid, false, .25f); }
             prev = t;
@@ -114,12 +116,12 @@ public static class StacksCity
         var rnd = c.Rng; float s = rnd.Range(70, 120);
         while (s < r.Length - 60)
         {
-            var f = r.At(s); s += rnd.Range(75, 150); if (ZoneOf(f.Zone) != Place.Stacks || f.Kind != SurfaceKind.Road) continue;
+            var f = r.At(s); float at = s; s += rnd.Range(62, 118); if (c.Kept(r, at) || ZoneOf(f.Zone) != Place.Stacks || f.Kind != SurfaceKind.Road) continue;
             switch (rnd.Int(9)) { case 0: case 1: case 2: case 3: Bridge(c, f, rnd.Range(14, 23), rnd.Range(2.6f, 4.2f), rnd.Range(-.4f, .4f)); break; case 4: PipeBridge(c, f, rnd.Range(13, 18)); break; case 5: Arch(c, f, rnd.Range(12.5f, 14), rnd.Range(-.05f, .05f)); break; default: break; }
         }
         for (s = 30; s < r.Length - 20; s += rnd.Range(26, 52))
         {
-            var f = r.At(s); if (ZoneOf(f.Zone) != Place.Stacks || f.Kind == SurfaceKind.Water) continue; int n = 1 + rnd.Int(3); float skew = rnd.Range(-16, 16), h = rnd.Range(16, 26), sag = rnd.Range(1.5f, 4.5f), w = f.Half + rnd.Range(9, 20); var fw = f.Fwd.G();
+            var f = r.At(s); if (c.Kept(r, s) || ZoneOf(f.Zone) != Place.Stacks || f.Kind == SurfaceKind.Water) continue; int n = 1 + rnd.Int(3); float skew = rnd.Range(-16, 16), h = rnd.Range(16, 26), sag = rnd.Range(1.5f, 4.5f), w = f.Half + rnd.Range(9, 20); var fw = f.Fwd.G();
             Vector3 a = On(f, -w) + fw * skew + Vector3.Up * h, b = On(f, w) - fw * skew + Vector3.Up * (h + rnd.Range(-3, 3)); if (!SpanFree(c, a, b, sag)) continue;
             for (int i = 0; i < n; i++) c.Kit.Wire(a + fw * i * .7f, b + fw * i * .9f, sag + i * .5f, i == 0 ? .09f : .05f);
         }
@@ -131,10 +133,10 @@ public static class StacksCity
         for (int i = 0; i <= n; i++) { var p = a.Lerp(b, i / (float)n); if (!c.Roads.Clear(p.N(), 1.5f, p.Y - sag, p.Y + 4, .5f)) return false; }
         return true;
     }
-    static bool Ends(WorldContext c, in TrackFrame f, float h, float yaw, out Vector3 a, out Vector3 b)
+    static bool Ends(WorldContext c, in TrackFrame f, float h, float yaw, out Vector3 a, out Vector3 b, float wide = 0)
     {
         a = b = default; var d = (Upright(f) * new Basis(Vector3.Up, yaw)).X; var o = On(f, 0, 0) + Vector3.Up * h;
-        for (float w = f.Half + 5; w < f.Half + 26; w += 4)
+        for (float w = MathF.Max(f.Half + 5, wide); w < f.Half + 34; w += 4)
         {
             a = o - d * w; b = o + d * w; bool ok = true; foreach (var p in new[] { a, b }) ok &= c.Roads.Clear(p.N(), 1.8f, c.Land.Height(p.X, p.Z), p.Y + 4, 1.2f) && c.Land.Dry(p.X, p.Z);
             if (ok && SpanFree(c, a, b, .8f) && c.Roads.Claim(new(a.X, a.Z), V2.UnitX, 2, 2) && c.Roads.Claim(new(b.X, b.Z), V2.UnitX, 2, 2)) return true;
@@ -146,9 +148,9 @@ public static class StacksCity
         float g = c.Land.Height(a.X, a.Z); foreach (float z in new[] { -1.2f, 1.2f }) c.Kit.Beam(new Vector3(a.X, g, a.Z) + b.Z * z, a + b.Z * z, t, col, .7f, Reach.Mid, true);
         for (float y = MathF.Max(g, a.Y - 26); y < a.Y - 3; y += 4) c.Kit.Beam(new Vector3(a.X, y, a.Z) - b.Z * 1.2f, new Vector3(a.X, y + 4, a.Z) + b.Z * 1.2f, t * .5f, col, .7f);
     }
-    public static void Bridge(WorldContext c, in TrackFrame f, float h, float tall, float yaw)
+    public static void Bridge(WorldContext c, in TrackFrame f, float h, float tall, float yaw, float wide = 0)
     {
-        if (!Ends(c, f, h, yaw, out var a, out var b)) return; var d = (b - a).Normalized(); var bs = new Basis(d, Vector3.Up, d.Cross(Vector3.Up)); var col = c.Rng.Chance(.5f) ? new Color(.20f, .085f, .045f) : Steel;
+        if (!Ends(c, f, h, yaw, out var a, out var b, wide)) return; var d = (b - a).Normalized(); var bs = new Basis(d, Vector3.Up, d.Cross(Vector3.Up)); var col = c.Rng.Chance(.5f) ? new Color(.20f, .085f, .045f) : Steel;
         // The girder runs on into the buildings either side. Its solid deck throws a shadow across the road.
         Furniture.Truss(c, a - d * 7, b + d * 7, tall, 3.0f, col, Reach.Far); c.Kit.Block((a + b) / 2 - Vector3.Up * .3f, bs, new(a.DistanceTo(b) + 14, .5f, 3.4f), col, .7f, Reach.Far, true);
         Feet(c, a, .55f, Steel, bs); Feet(c, b, .55f, Steel, bs); if (c.Rng.Chance(.6f)) for (int i = 0; i < 2; i++) c.Kit.Pipe(a - d * 7 + Vector3.Up * (.4f + i * .9f), b + d * 7 + Vector3.Up * (.4f + i * .9f), .35f, Pipe, .5f, Reach.Mid);

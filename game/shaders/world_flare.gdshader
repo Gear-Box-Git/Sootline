@@ -19,8 +19,8 @@ void fragment() {
 		float n = texture(grunge, vec2(UV.x * 0.22 + cu.y, u.y * 0.20 - t * 0.50)).r * 0.65 + texture(grunge, vec2(UV.x * 0.5 - cu.y, u.y * 0.45 - t * 0.95)).r * 0.35;
 		float wd = mix(0.16, 0.62, smoothstep(0.0, 0.35, u.y)) * (1.0 - 0.75 * smoothstep(0.35, 1.0, u.y));
 		float x = u.x + (n - 0.5) * 1.1 * u.y; float a = smoothstep(1.0, 0.45, abs(x) / wd) * smoothstep(1.0, 0.62, u.y + (0.6 - n) * 0.9) * smoothstep(0.0, 0.04, u.y);
-		vec3 c = mix(vec3(1.0, 0.20, 0.03), vec3(1.0, 0.62, 0.18), smoothstep(0.35, 0.95, a * (1.2 - u.y * 0.5))) * 3.4;
-		c = mix(c, fg.rgb * 1.4, fg.a * 0.62); ALBEDO = c * a; ALPHA = a * 0.85;
+		vec3 c = mix(vec3(1.0, 0.20, 0.03), vec3(1.0, 0.62, 0.18), smoothstep(0.35, 0.95, a * (1.2 - u.y * 0.5))) * 5.0;
+		c = mix(c, fg.rgb * 1.6, fg.a * 0.42); ALBEDO = c * a; ALPHA = a * 0.85;
 	} else {
 		float n = texture(grunge, vec2(UV.x * 0.35 + cu.y, u.y * 0.55 - t * 0.022)).r * 0.6 + texture(grunge, vec2(UV.x * 0.9 - cu.y, u.y * 1.4 - t * 0.05)).r * 0.4;
 		float a = smoothstep(1.0, 0.15, abs(u.x)) * smoothstep(0.28, 0.72, n) * smoothstep(0.0, 0.06, u.y) * (1.0 - smoothstep(0.35, 1.0, u.y)) * cu.w;

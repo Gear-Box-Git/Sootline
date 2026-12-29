@@ -24,7 +24,7 @@ public static class RoadBuilder
     {
         var o = new[] { new bool[r.Samples.Length], new bool[r.Samples.Length] };
         for (int i = 0; i < r.Samples.Length; i++)
-            for (int k = 0; k < 2; k++) { var s = r.Samples[i]; o[k][i] = Corridor.Inside(c.Course, c.Sim.Config.Class, r.Id, s.Pos + s.Right * (k == 0 ? -s.Half : s.Half), .4f, out _); }
+            for (int k = 0; k < 2; k++) { var s = r.Samples[i]; float sg = k == 0 ? -1 : 1; o[k][i] = Corridor.Inside(c.Course, c.Sim.Config.Class, r.Id, s.Pos + s.Right * (sg * s.Half), .1f, out _) || Corridor.Inside(c.Course, c.Sim.Config.Class, r.Id, s.Pos + s.Right * (sg * (s.Half + 1.05f)), .1f, out _); }
         return o;
     }
 
@@ -98,6 +98,7 @@ public static class RoadBuilder
                 int j = (i + 1) % n; var a = r.Samples[i]; var b = r.Samples[j]; if (a.Kind != SurfaceKind.Road || open[k][i] || open[k][j]) continue;
                 float sg = k == 0 ? -1 : 1; Vector3 p = On(a, sg * a.Half), q = On(b, sg * b.Half), z = (q - p) * -sg, up = (a.Up + b.Up).G().Normalized(); float len = z.Length(); z /= len;
                 var x = up.Cross(z).Normalized(); var bs = new Basis(x, up, z * (len - .07f)); var mid = (p + q) * .5f;
+                if (Corridor.Inside(c.Course, c.Sim.Config.Class, r.Id, (mid + x * .2f).N(), .1f, out _) || Corridor.Inside(c.Course, c.Sim.Config.Class, r.Id, (mid + x * .9f).N(), .1f, out _)) continue;
                 bool works = ZoneOf(a.Zone) != Place.Stacks; int g = i % 6; Color col = works ? (g < 3 ? Yellow : Dark) : (g < 2 ? Red : Bone);
                 float v = .86f + .28f * c.Rng.Next();
                 c.Kit.Add(_jersey!, c.Kit.Grime, new(bs, mid), new(col.R * v, col.G * v, col.B * v, 1), new(works ? .16f : .24f, 0, .16f, .25f), Reach.Mid);
@@ -130,12 +131,12 @@ public static class RoadBuilder
         for (int i = 0; i < count; i++)
         {
             var f = r.At(i * step); bool works = ZoneOf(f.Zone) != Place.Stacks; float sg = i % 2 == 0 ? 1 : -1; var no = new LampSlot(default, 0);
-            var foot = f.Pos + f.Right * (sg * (f.Half + 1.5f)); var up = Vector3.Up; var bs = Upright(f);
+            var foot = f.Pos + f.Right * (sg * (f.Half + 1.5f)); var up = (f.Up.G() + Vector3.Up * .5f).Normalized(); var bs = Tilted(f);
             if (f.Kind != SurfaceKind.Road || (works && i % 3 != 0) || Corridor.Inside(c.Course, SpeedClass.Unlicensed, r.Id, foot, -1.4f, out _) || !c.Roads.Clear(new System.Numerics.Vector2(foot.X, foot.Z), System.Numerics.Vector2.UnitX, .2f, .2f, foot.Y + 5.2f, foot.Y + 11, .4f)) { c.Lamps[r.Id].Add(no); continue; }
             var p = foot.G(); float hgt = 9.6f; var arm = -bs.X * sg; var head = p + up * hgt + arm * 4.4f; var lit = works ? Cold : Warm;
             c.Kit.Beam(p - up * 2, p + up * hgt, .26f, Steel, .5f, Reach.Mid, true); c.Kit.Beam(p + up * hgt, head + up * .15f, .16f, Steel, .5f, Reach.Mid, true); c.Kit.Beam(p + up * (hgt - 1.6f), p + up * hgt + arm * 1.6f, .10f, Steel);
             c.Kit.Block(head + up * .14f, bs, new(2.7f, .22f, 1.0f), Steel, .5f, Reach.Mid, true); c.Kit.Lamp(head - up * .02f, bs, new(2.5f, .12f, .84f), lit, works ? 2.6f : 5f);
-            c.Kit.Glow(head - up * .3f, works ? 5 : 8.5f, new(lit.R, lit.G * .9f, lit.B * .8f), works ? .28f : .50f, minShare: .006f, reach: Reach.Far);
+            c.Kit.Glow(head - up * .3f, works ? 5 : 8.5f, new(lit.R, lit.G * .9f, lit.B * .8f), works ? .26f : .40f, minShare: .0045f, reach: Reach.Far);
             c.Lamps[r.Id].Add(new(head, works ? .55f : 1f));
         }
     }
@@ -152,7 +153,7 @@ public static class RoadBuilder
                 var q = p + b.X * (x * w); if (!c.Roads.Clear(new System.Numerics.Vector2(q.X, q.Z), System.Numerics.Vector2.UnitX, 1.6f, 1.6f, g, p.Y - 4, .8f)) continue;
                 c.Kit.Block(new(q.X, (q.Y + g) / 2 - 1, q.Z), b, new(3, q.Y - g + 2, 2.4f), con, .35f, Reach.Mid);
             }
-            c.Kit.Block(p - Vector3.Up * .2f, b, new(w * 1.2f, 1.5f, 2.6f), con, .35f);
+            c.Kit.Block(p - f.Up.G() * .75f, Tilted(f), new(w * 1.2f, 1.5f, 2.6f), con, .35f);
         }
     }
 
@@ -186,6 +187,8 @@ public static class RoadBuilder
     /// <summary>Sign on two legs behind the barrier, square to the road.</summary>
     public static void Board(WorldContext c, in TrackFrame f, float lat, float foot, Vector2 size, int cell, float light, bool flip = false, float yaw = 0)
     {
+        if (MathF.Abs(lat) < f.Half + size.X / 2 + .7f) lat = MathF.Sign(lat) * (f.Half + size.X / 2 + .7f);
+        foreach (float x in new[] { -.5f, .5f }) if (Corridor.Inside(c.Course, SpeedClass.Unlicensed, -1, f.Pos + f.Right * (lat + x * size.X), -.3f, out _)) return;
         var p = On(f, lat); if (Corridor.Inside(c.Course, SpeedClass.Unlicensed, -1, p.N(), -.3f, out _)) return;
         var b = Upright(f) * new Basis(Vector3.Up, yaw); var m = p + Vector3.Up * (foot + size.Y / 2); c.Kit.SignBoard(m, b, size, cell, light, flip);
         c.Kit.Block(m - b.Z * .14f, b, new(size.X + .2f, size.Y + .2f, .16f), Steel, .6f);
@@ -199,18 +202,25 @@ public static class RoadBuilder
         // First place where the branch has fully left the main deck.
         for (int i = 0; i < n / 2; i++)
         {
-            var s = r.Samples[i]; if (!Corridor.Lateral(main, s.Pos, out float lat, out float h, out float half, out _) || MathF.Abs(lat) > half + s.Half + .6f || MathF.Abs(h) > 5) { split = i; break; }
+            var s = r.Samples[i]; if (!Corridor.Lateral(main, s.Pos, out float lat, out float h, out float half, out _) || MathF.Abs(lat) > half + s.Half + 2.6f || MathF.Abs(h) > 5) { split = i; break; }
         }
         if (split < 0) return; var e = r.Samples[split]; var m = main.At(r.MainStart + split * r.SampleStep); float sg = MathF.Sign(System.Numerics.Vector3.Dot(e.Pos - m.Pos, m.Right));
         var amber = new Color(1f, .62f, .16f);
         // Nose between the two roads: striped drum wall with a lit arrow each way.
-        var nose = (e.Pos - e.Right * (sg * (e.Half + .8f))); var nb = Tilted(e); var np = nose.G();
+        var nose = (e.Pos - e.Right * (sg * (e.Half + 1.3f))); var nb = Tilted(e); var np = nose.G();
         for (int k = 0; k < 3; k++) c.Kit.Block(np + nb.Z * (k * 1.3f) + nb.Y * .8f, nb, new(1.9f - k * .35f, 1.6f, 1.2f), k % 2 == 0 ? Yellow : Dark, .2f, Reach.Mid, true, .3f);
         c.Kit.SignBoard(np + nb.Y * 3.1f + nb.Z * .4f, nb, new(3.6f, 1.8f), 17, .9f, sg < 0); c.Kit.Beam(np, np + nb.Y * 3.8f, .3f, Steel); c.Kit.Glow(np + nb.Y * 4.4f + nb.Z * .5f, 6, amber, 1.1f, 1.1f, 0, .012f, Reach.Far);
         c.Kit.Lamp(np + nb.Y * 4.3f + nb.Z * .5f, nb, new(.7f, .35f, .35f), amber, 5);
         // Portal over the mouth.
-        var g = r.Samples[Math.Min(n - 1, split + 2)]; var gb = Tilted(g); float hw = g.Half + 1.9f, ht = 9.5f; var shut = new Color(1, .10f, .03f);
-        bool clear = true; foreach (float x in new[] { -hw, hw }) clear &= !Corridor.Inside(c.Course, SpeedClass.Unlicensed, r.Id, g.Pos + g.Right * x, -.8f, out _);
+        // It stands at the first place where both posts clear the main road.
+        var shut = new Color(1, .10f, .03f); var g = r.Samples[Math.Min(n - 1, split + 2)]; float hw = g.Half + 1.9f, ht = 9.5f; bool clear = false;
+        for (int i = split + 1; i < Math.Min(n - 1, split + 22) && !clear; i++)
+        {
+            var t = r.Samples[i]; float w2 = t.Half + 1.9f; if (t.Kind != SurfaceKind.Road) continue; clear = true;
+            foreach (float x in new[] { -w2, w2 }) clear &= !Corridor.Inside(c.Course, SpeedClass.Unlicensed, r.Id, t.Pos + t.Right * x, -.8f, out _);
+            if (clear) { g = t; hw = w2; }
+        }
+        var gb = Tilted(g);
         if (clear)
         {
             Vector3 l = On(g, -hw), q = On(g, hw), up = gb.Y * ht;

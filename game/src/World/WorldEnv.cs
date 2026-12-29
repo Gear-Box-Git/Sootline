@@ -45,7 +45,7 @@ public partial class WorldEnv(WorldContext c) : Node3D
         {
             BackgroundMode = Godot.Environment.BGMode.Sky, Sky = new Sky { SkyMaterial = v.Sky, RadianceSize = Sky.RadianceSizeEnum.Size32, ProcessMode = Sky.ProcessModeEnum.Quality },
             AmbientLightSource = Godot.Environment.AmbientSource.Color, ReflectedLightSource = Godot.Environment.ReflectionSource.Disabled,
-            TonemapMode = Godot.Environment.ToneMapper.Aces, TonemapExposure = 1.25f, TonemapWhite = 5.5f, FogEnabled = true, FogMode = Godot.Environment.FogModeEnum.Exponential, FogSkyAffect = 0,
+            TonemapMode = Godot.Environment.ToneMapper.Agx, TonemapExposure = 1.75f, FogEnabled = true, FogMode = Godot.Environment.FogModeEnum.Exponential, FogSkyAffect = 0,
             GlowEnabled = true, GlowBlendMode = Godot.Environment.GlowBlendModeEnum.Additive, GlowHdrThreshold = 1.05f, GlowIntensity = .55f, GlowStrength = 1.05f, GlowBloom = .02f, GlowHdrScale = 1.6f,
         };
         cam.Environment = v.Env;
@@ -102,17 +102,17 @@ public partial class WorldEnv(WorldContext c) : Node3D
             var z = new Vector4(v.Zone.X, v.Zone.Y, v.Zone.Z, fl); pos[i] = new(p.X, p.Y, p.Z, 0); vel[i] = new(v.Vel.X, v.Vel.Y, v.Vel.Z, 0); zone[i] = z; if ((z - v.Sent).LengthSquared() > 1e-6f) { v.Sent = z; Air(v, z); }
             if (v.Lens is { } l)
             {
-                float sp = v.Vel.Length(), b = Settings.MotionBlur ? MathX.SmoothStep(18, 118, sp) * .24f * (Settings.ReducedShake ? .4f : 1) : 0; if (v.Craft is { TurboOn: true }) b *= 1.2f; v.Blur = Mathf.Lerp(v.Blur, b, 1 - MathF.Exp(-6 * dt)); if (_frames < 3) v.Blur = b;
+                float sp = v.Vel.Length(), b = Settings.MotionBlur ? MathX.SmoothStep(18, 118, sp) * .21f * (Settings.ReducedShake ? .4f : 1) : 0; if (v.Craft is { TurboOn: true }) b *= 1.2f; v.Blur = Mathf.Lerp(v.Blur, b, 1 - MathF.Exp(-6 * dt)); if (_frames < 3) v.Blur = b;
                 l.SetShaderParameter("blur", v.Blur); l.SetShaderParameter("grain", Settings.FilmGrain ? .050f : 0f); l.SetShaderParameter("zone", z);
             }
         }
         RenderingServer.GlobalShaderParameterSet("soot_view_pos", pos); RenderingServer.GlobalShaderParameterSet("soot_view_vel", vel); RenderingServer.GlobalShaderParameterSet("soot_view_zone", zone);
-        var sc = new Vector3(1, .74f, .47f) * mean.X * 1.75f + new Vector3(.80f, .90f, .66f) * mean.Y * .95f + new Vector3(.95f, .92f, .62f) * mean.Z * 1.1f; float e = MathF.Max(sc.X, MathF.Max(sc.Y, sc.Z)); if (e > 0) { _sun.LightColor = new(sc.X / e, sc.Y / e, sc.Z / e); _sun.LightEnergy = e; }
+        var sc = new Vector3(1, .74f, .47f) * mean.X * 1.15f + new Vector3(.86f, .89f, .70f) * mean.Y * .95f + new Vector3(.95f, .92f, .62f) * mean.Z * 1.1f; float e = MathF.Max(sc.X, MathF.Max(sc.Y, sc.Z)); if (e > 0) { _sun.LightColor = new(sc.X / e, sc.Y / e, sc.Z / e); _sun.LightEnergy = e; }
         Lamps(); Stats(dt); _frames++;
     }
     static void Air(View v, Vector4 z)
     {
-        v.Sky.SetShaderParameter("zone", z); var a = new Vector3(.62f, .50f, .385f) * z.X + new Vector3(.36f, .44f, .355f) * z.Y + new Vector3(.42f, .47f, .37f) * z.Z + new Vector3(1.3f, 1.4f, 2.0f) * z.W; float m = MathF.Max(a.X, MathF.Max(a.Y, a.Z));
+        v.Sky.SetShaderParameter("zone", z); var a = new Vector3(.44f, .375f, .30f) * z.X + new Vector3(.385f, .425f, .36f) * z.Y + new Vector3(.42f, .47f, .37f) * z.Z + new Vector3(1.3f, 1.4f, 2.0f) * z.W; float m = MathF.Max(a.X, MathF.Max(a.Y, a.Z));
         v.Env.AmbientLightColor = new(a.X / m, a.Y / m, a.Z / m); v.Env.AmbientLightEnergy = m; var h = new Vector3(.42f, .32f, .21f) * z.X + new Vector3(.22f, .245f, .15f) * z.Y + new Vector3(.2f, .215f, .135f) * z.Z + Vector3.One * z.W * .3f; m = MathF.Max(h.X, MathF.Max(h.Y, h.Z)); v.Env.FogLightColor = new(h.X / m, h.Y / m, h.Z / m); v.Env.FogLightEnergy = m; v.Env.FogDensity = .0021f * z.X + .0015f * z.Y + .0016f * z.Z;
     }
 
