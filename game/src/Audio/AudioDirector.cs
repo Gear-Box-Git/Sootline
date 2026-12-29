@@ -58,7 +58,7 @@ public partial class AudioDirector(RaceView race) : Node
         {
             var e = _ears[i] = new Ear { C = panes[i].Craft, Cam = panes[i].Camera, Shift = panes.Length == 1 ? 0 : i % 2 == 0 ? -.45f : .45f };
             for (int k = 0; k < 6; k++) e.Loop[k] = Emitter(k == 0 ? SoundNode.BusSfx : SoundNode.BusWorld, _s.Bank[(int)LoopIds[k]][0]);
-            e.Slug = Emitter(SoundNode.BusSfx, _s.Bank[(int)Sfx.WarnSlug][0]); e.Hound = Emitter(SoundNode.BusSfx, _s.Bank[(int)Sfx.WarnHound][0]);
+            e.Slug = Emitter(SoundNode.BusAlert, _s.Bank[(int)Sfx.WarnSlug][0]); e.Hound = Emitter(SoundNode.BusAlert, _s.Bank[(int)Sfx.WarnHound][0]);
             e.Slug.Position = e.Hound.Position = At(e.Shift * 1.5f);
         }
     }
@@ -109,7 +109,7 @@ public partial class AudioDirector(RaceView race) : Node
         var b = _s.Bank[k]; int n = b.Length, w = n == 1 ? 0 : (_lastVar[k] + _rng.RandiRange(1, n - 1)) % n; _lastVar[k] = w; _last[k] = _now;
         bool tone = SoundBank.Sfx[k].Tone; float p = (tone ? _s.KeyPitch : 1) * (pitch > 0 ? pitch : tone ? 1 : _rng.RandfRange(.95f, 1.05f));
         ref var s = ref _pool[slot]; s.Id = k; s.Rank = rank; s.Gain = gain; s.Ends = _now + (float)b[w].GetLength() / p;
-        s.P.Stream = b[w]; s.P.VolumeDb = Mathf.LinearToDb(gain); s.P.PitchScale = p; s.P.Position = At(pan); s.P.Play();
+        s.P.Stream = b[w]; var bus = id is Sfx.Lock or Sfx.StrikeWarn or Sfx.Tick or Sfx.FinalLap or Sfx.Count ? SoundNode.BusAlert : SoundNode.BusWorld; if (s.P.Bus != bus) s.P.Bus = bus; s.P.VolumeDb = Mathf.LinearToDb(gain); s.P.PitchScale = p; s.P.Position = At(pan); s.P.Play();
     }
     /// <summary>A sound that belongs to a player: full level, in their pane.</summary>
     void Own(Ear e, Sfx id, float gain = 1, int rank = 2, float pitch = 0, float gap = .05f) => Shot(id, gain * (_ears.Length > 1 ? .8f : 1), e.Shift, rank, pitch, gap);

@@ -57,7 +57,7 @@ public struct MusicMix
 public partial class SoundNode : Node
 {
     public const string Root = "res://assets/audio/";
-    public static readonly StringName BusMusic = "Music", BusSfx = "Sfx", BusVoice = "Voice", BusAmb = "Ambience", BusWorld = "World", BusEngine = "Engines";
+    public static readonly StringName BusMusic = "Music", BusSfx = "Sfx", BusVoice = "Voice", BusAmb = "Ambience", BusWorld = "World", BusEngine = "Engines", BusAlert = "Alert", BusHum = "Hum";
     /// <summary>Loaded streams by effect and variant.</summary>
     public readonly AudioStream[][] Bank = new AudioStream[SoundBank.Sfx.Length][];
     /// <summary>Engine loops by pilot, then low, mid, high.</summary>
@@ -74,7 +74,7 @@ public partial class SoundNode : Node
     readonly AudioStreamPlayer[] _ui = new AudioStreamPlayer[5], _amb = new AudioStreamPlayer[2]; readonly float[] _ambGain = new float[2]; int _uiNext, _ambCur; Sfx? _bed;
     AudioStreamPlayer _sting = null!, _voice = null!, _click = null!, _rain = null!, _air = null!, _humLow = null!, _humHigh = null!;
     float _rainGain, _rainWant, _airGain, _hum, _humDuck, _intensity, _final, _dip, _duckDb, _duckLeft, _voiceLeft, _voiceDuck, _stingLeft, _pause; string _voiceNext = ""; int _voiceNextMood; float _voiceNextSecs;
-    AudioEffectLowPassFilter _muffle = null!; int _bMaster, _bMusic, _bSfx, _bVoice, _bAmb, _bWorld, _bEngine;
+    AudioEffectLowPassFilter _muffle = null!; int _bMaster, _bMusic, _bSfx, _bVoice, _bAmb, _bWorld, _bEngine, _bAlert;
 
     // ------------------------------------------------------------------ set-up
     static int Bus(StringName name, StringName send)
@@ -94,7 +94,7 @@ public partial class SoundNode : Node
     public void Build()
     {
         ProcessMode = ProcessModeEnum.Always; ProcessPriority = 100;
-        _bMaster = 0; _bMusic = Bus(BusMusic, "Master"); _bSfx = Bus(BusSfx, "Master"); _bVoice = Bus(BusVoice, "Master"); _bAmb = Bus(BusAmb, "Master"); _bWorld = Bus(BusWorld, BusSfx); _bEngine = Bus(BusEngine, BusWorld);
+        _bMaster = 0; _bMusic = Bus(BusMusic, "Master"); _bSfx = Bus(BusSfx, "Master"); _bVoice = Bus(BusVoice, "Master"); _bAmb = Bus(BusAmb, "Master"); _bWorld = Bus(BusWorld, BusSfx); _bEngine = Bus(BusEngine, BusWorld); _bAlert = Bus(BusAlert, BusSfx); Bus(BusHum, BusMusic);
         if (AudioServer.GetBusEffectCount(_bMaster) == 0) AudioServer.AddBusEffect(_bMaster, new AudioEffectHardLimiter { CeilingDb = -.6f, Release = .12f });
         if (AudioServer.GetBusEffectCount(_bMusic) == 0) AudioServer.AddBusEffect(_bMusic, _muffle = new AudioEffectLowPassFilter { CutoffHz = 700, Resonance = .4f });
         else _muffle = (AudioEffectLowPassFilter)AudioServer.GetBusEffect(_bMusic, 0);
@@ -120,7 +120,7 @@ public partial class SoundNode : Node
         foreach (var d in _decks) { d.P = Player(BusMusic); d.P.VolumeDb = -80; }
         for (int i = 0; i < _ui.Length; i++) _ui[i] = Player(BusSfx);
         for (int i = 0; i < 2; i++) _amb[i] = Player(BusAmb);
-        _sting = Player(BusMusic); _voice = Player(BusVoice); _click = Player(BusVoice); _rain = Player(BusAmb, One(Sfx.Rain)); _air = Player(BusMusic, Load("music/air.ogg", true)); _humLow = Player(BusMusic, Load("music/hum_low.wav", true)); _humHigh = Player(BusMusic, Load("music/hum_high.wav", true));
+        _sting = Player(BusMusic); _voice = Player(BusVoice); _click = Player(BusVoice); _rain = Player(BusAmb, One(Sfx.Rain)); _air = Player(BusMusic, Load("music/air.ogg", true)); _humLow = Player(BusHum, Load("music/hum_low.wav", true)); _humHigh = Player(BusHum, Load("music/hum_high.wav", true));
     }
     /// <summary>Lets go of every stream when the game closes, so nothing outlives the engine.</summary>
     public override void _ExitTree()
