@@ -12,6 +12,7 @@ sootsim line  [course] [class] [--step n]   racing line, corners, jumps and bran
 sootsim solo  [course] [class] [--races N] [--log] [--trace]   lone pace by skill level, with wall hits or a full trace
 sootsim handling [--feel] [--courses all|id,id] [--class ..] [--races N]   stick response, and drivers with and without lifting and air brakes
 sootsim season [--seasons N] [--difficulty ..] [--style all|average|rough|clean|reformed|good]   whole seasons through real races
+sootsim fuzz  [--cases N] [--from K] [--seed S] [--courses all|test|id,id] [--threads N]   bad driving, broken input and bad luck; every tick is checked. --cases 1 --from K repeats one case
 Races is per course and class. Courses starting with t- are small test courses.
 """;
 if (args.Length == 0) { Console.WriteLine(Usage); return 0; }
@@ -47,6 +48,12 @@ switch (args[0])
             var md = Report.Markdown(logs, opt, sw.Elapsed.TotalSeconds); Console.WriteLine(md);
             if (Opt("out") is { } dir) { Directory.CreateDirectory(dir); File.WriteAllText(Path.Combine(dir, "report.md"), md); File.WriteAllText(Path.Combine(dir, "report.json"), Report.Json(logs, opt)); }
             return logs.Any(l => l.Failure != null) ? 1 : 0;
+        }
+    case "fuzz":
+        {
+            var which = Opt("courses") ?? "all"; string[] ids = which switch { "all" => [.. CourseLibrary.Ids, .. TestCourses.Ids], "test" => TestCourses.Ids, _ => which.Split(',') }; int from = int.Parse(Opt("from") ?? "0"), cases = int.Parse(Opt("cases") ?? "840"), done = 0; var sw = Stopwatch.StartNew(); var bad = new System.Collections.Concurrent.ConcurrentBag<string>();
+            Parallel.For(from, from + cases, new ParallelOptions { MaxDegreeOfParallelism = int.Parse(Opt("threads") ?? "3") }, i => { if (Fuzz.Run(FuzzCase.Make(i, seed, ids), true) is { } b) { bad.Add(b); Console.WriteLine("FAIL " + b); } if (Interlocked.Increment(ref done) % 100 == 0) Console.WriteLine($"{done} done, {bad.Count} failed, {sw.Elapsed.TotalSeconds:F0} s"); });
+            Console.WriteLine($"{cases} cases, each run twice, {ids.Length} courses, seed {seed}: {bad.Count} failed. {sw.Elapsed.TotalSeconds:F0} s."); return bad.IsEmpty ? 0 : 1;
         }
     case "line":
         {

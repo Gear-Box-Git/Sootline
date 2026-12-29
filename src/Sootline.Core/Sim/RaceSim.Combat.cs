@@ -308,7 +308,7 @@ public sealed partial class RaceSim
             if (c.ChargeLeft > 0) continue;
             int from = c.ChargeFrom; c.Charged = false; c.ChargeFrom = -1; c.ChargeImmune = 4;
             Emit(Ev.ChargeBurst, from, c.Index, pos: c.Pos);
-            c.State = CraftState.Spinning; c.StateTime = 0; c.HitsTaken++; c.Protect = Tuning.ChargeBurstSpin + Tuning.ProtectTime;
+            c.State = CraftState.Spinning; c.StateTime = 0; c.ShieldUp = false; c.TurboOn = false; c.HitsTaken++; c.Protect = Tuning.ChargeBurstSpin + Tuning.ProtectTime;
             if (from >= 0) Craft[from].HitsLanded++;
             Damage(c, Tuning.HitDamage, from);
         }
