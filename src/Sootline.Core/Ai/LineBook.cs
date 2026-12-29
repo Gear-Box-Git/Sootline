@@ -145,9 +145,15 @@ public sealed class LineBook
         y = Relax(r, lo, hi, w);
         var k = PathCurvature(r, y);
         // Where a bend really limits speed, straighten it more and solve again.
-        bool tight = false;
-        for (int i = 0; i < n; i++) if (Limit(k[i], r.Samples[i].Kind) < top * 1.08f) { w[i] = MathF.Max(w[i], baseW * 6); tight = true; }
-        if (tight) { Blur(r, w, 8); y = Relax(r, lo, hi, w); k = PathCurvature(r, y); }
+        // The stretch around it counts too, or the solver empties all the bending into the gap between two bends.
+        var firm = new bool[n]; int spread = (int)(90 / h);
+        for (int pass = 0; pass < 4; pass++)
+        {
+            bool more = false;
+            for (int i = 0; i < n; i++) if (!firm[i] && Limit(k[i], r.Samples[i].Kind) < top * 1.08f) { firm[i] = more = true; for (int j = -spread; j <= spread; j++) if (r.Closed || i + j >= 0 && i + j < n) { int c = W(r, i + j); w[c] = MathF.Max(w[c], baseW * 6); } }
+            if (!more) break;
+            var soft = (float[])w.Clone(); Blur(r, soft, 8); y = Relax(r, lo, hi, soft); k = PathCurvature(r, y);
+        }
 
         var p = new LinePoint[n]; float turn = 0;
         for (int i = 0; i < n; i++)
