@@ -31,7 +31,7 @@ public sealed class RaceTally(int craft)
                 case Ev.Strike when b: Add(Stat.Strikes); break;
                 case Ev.ChargePassed when a: Add(Stat.Passes); break;
                 case Ev.ChargeBurst when b: Add(Stat.Bursts); break;
-                case Ev.ChargeGrounded when a: Add(Stat.Grounded); break;
+                case Ev.ChargeGrounded when a && e.Value < .5f: Add(Stat.Grounded); break;
                 case Ev.Overtake when a: Add(Stat.Overtakes); break;
                 case Ev.Landed when a: Add(Stat.AirTenths, (int)(e.Value * 10)); break;
                 case Ev.PadTaken when a: Add(Stat.Pads); break;

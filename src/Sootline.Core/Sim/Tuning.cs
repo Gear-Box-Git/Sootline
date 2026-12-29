@@ -28,7 +28,7 @@ public static class Tuning
     public const float TurboTank = 3f, TurboBoost = .22f, TurboAccel = 30f, TurboPadGain = .8f;
     public const float DraftBoost = .035f, DraftLength = 32f;
 
-    public const float ShieldTank = 3f, ShieldRecharge = .22f, ShieldRocketCost = .75f, ShieldMinRaise = .15f;
+    public const float ShieldTank = 3f, ShieldRecharge = .22f, ShieldRocketCost = .75f, ShieldMinRaise = .15f, ShieldSlamCost = .4f, ShieldWallCost = .8f;
     public const float PerfectWindow = .2f, CoverRadius = 13f;
 
     public const int MaxShots = 3;
@@ -40,11 +40,14 @@ public static class Tuning
     public const float WreckTime = 3f;
 
     public const float ChargeTime = 9f, ChargeBoost = .12f, ChargePassRange = 25f, ChargePassMin = 2f, ChargeBurstSpin = 3f, ChargePassLat = 5.5f, ChargePassImmunity = 1.2f;
+    /// <summary>Seconds from a strike to the next, shared by however many charges the lap allows. At a flat 7 s a third charge could never be alive beside two others.</summary>
     public const float StrikeWarn = 1.1f, StrikeGap = 7f;
 
     /// <summary>Speed lost per hit, sideways kick back, and speed lost per second while pressed along a wall. Dear enough that a wall is never a way round a bend.</summary>
     public const float WallScrub = 1f, WallBounce = .35f, WallGrind = 1f;
     public const float ResetTime = 1.7f, OffCourseDrop = 14f;
+    /// <summary>Metres past the edge of open water that count as off course, and the run-up a rescued craft gets before a jump.</summary>
+    public const float OffCourseSea = 8f, JumpRunUp = 120f;
 
     // Water
     public const float WaterDrag = .085f, AirBoost = .09f;
