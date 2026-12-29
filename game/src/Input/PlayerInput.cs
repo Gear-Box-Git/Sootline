@@ -202,6 +202,7 @@ public static class PlayerInput
     static readonly JsonSerializerOptions Json = new() { WriteIndented = true };
     public static void Save()
     {
+        if (SettingsFile.ReadOnly) return; // a walk or a staged page must not touch the player's own keys
         using var f = FileAccess.Open(File, FileAccess.ModeFlags.Write);
         if (f == null) { GD.PushWarning($"Controls not saved: {FileAccess.GetOpenError()}"); return; }
         f.StoreString(JsonSerializer.Serialize(new FileDto { Players = [.. Profiles.Select(p => p.Save())] }, Json));

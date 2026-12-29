@@ -41,7 +41,7 @@ public partial class Walk
         if (all || kind == "2") await Night("two pads", [PadHand(0), PadHand(1)], false);
         if (_fail == "" && (all || kind == "3")) await Night("two pads and half a keyboard", [PadHand(1), Left, PadHand(0)], false);
         if (_fail == "" && (all || kind == "4")) await Night("two pads and two halves", [Right, PadHand(0), Left, PadHand(1)], true);
-        if (_fail == "" && all) await Controls(); if (_fail == "" && all) await Mouse(); if (_fail == "") Check("the solo save is untouched, byte for byte", Prints() == solo);
+        if (_fail == "" && all) await Controls(); if (_fail == "" && all) await Mouse(); if (_fail == "") { string now = Prints(); if (now != solo) Say("solo files now:\n" + now); Check("the solo save is untouched, byte for byte", now == solo); }
     }
 
     /// <summary>What a night must keep true, whoever plays it.</summary>
@@ -67,7 +67,7 @@ public partial class Walk
             int most = s.Book.Debts.Where(x => night.Seat(x.From) >= 0 || night.Seat(x.To) >= 0).Max(x => x.Marks); Check($"the biggest debt duels ({d.Marks} of {most}): {s.NameOf(d.Debtor)} against {s.NameOf(d.Owed)}", d.Marks == most && f.Host.Top is BackingScreen); if (_fail != "") return; await Frames(30);
             var back = new List<string>(); for (int i = 0; i < n; i++) if (s.CanBet(s.Seats[i].Id)) { bool left = i % 2 == 0; await Tap(who[i], left ? Act.MenuLeft : Act.MenuRight); back.Add(s.Seats[i].Id); Check($"{s.Seats[i].Name} backs a side", s.BetOf(s.Seats[i].Id) == (left ? d.Owed : d.Debtor)); } else await Tap(who[i], Act.Accept);
             var bets = back.ToDictionary(b => b, b => s.BetOf(b)); float clock = 0; if (!await Until(() => f.Race?.View != null, "the duel", 60)) return; var h = f.Race!; var duelSim = h.View.Sim; while (IsInstanceValid(h) && f.Race == h) { clock = h.View.Sim.Clock; await Frames(1); } await Settle(); Check($"the duel is over inside a minute ({clock:0.0} s)", clock <= MetaRules.PartyDuelLimit + 1.7f);
-            if (f.Host.Top is not SpoilsScreen) { Check($"spoils, not {At}", false); return; } int won = PartySession.DuelWinner(duelSim); int stake = won < 0 ? 0 : s.Spoils(won == 0 ? d.Debtor : d.Owed).Length; string[] before = [.. s.Seats.Select(x => string.Join(",", s.Loadout(x.Id).Select(q => q.Id)))]; await Frames(8); await Tap(who[0], Act.Accept); await Tap(who[1], Act.Accept); for (int i = 2; i < n && f.Host.Top is SpoilsScreen && s.Duel != null; i++) await Tap(who[i], Act.Accept); await Until(() => s.Duel == null, "a part to be chosen", 25); await Settle();
+            if (f.Host.Top is not SpoilsScreen) { Check($"spoils, not {At}", false); return; } int won = PartySession.DuelWinner(duelSim); int stake = won < 0 ? 0 : s.Spoils(won == 0 ? d.Debtor : d.Owed).Length; string[] before = [.. s.Seats.Select(x => string.Join(",", s.Loadout(x.Id).Select(q => q.Id)))]; await Frames(8); for (int i = 0; i < n && f.Host.Top is SpoilsScreen && s.Duel != null; i++) await Tap(who[i], Act.Accept); await Until(() => s.Duel == null, "a part to be chosen", 25); await Settle();
             string[] after = [.. s.Seats.Select(x => string.Join(",", s.Loadout(x.Id).Select(q => q.Id)))]; if (stake > 0) Check("a part changed hands for the night", !before.SequenceEqual(after)); else Say("nothing to win: a dead heat, or the loser had no part to lose"); var full = back.Where(s.StartsFull).ToArray(); Check($"right guesses start full: {full.Length} of {back.Count}", back.Count == 0 || full.Select(x => bets[x]).Distinct().Count() <= 1);
             for (int g = 0; g < 6 && f.Host.Top is SpoilsScreen; g++) { if (f.Host.Top is SpoilsScreen) await Tap(one, Act.Accept); await Settle(); } _lent = after; _full = full;
         }
@@ -103,7 +103,7 @@ public partial class Walk
         var s = f.Night!.S; int races = f.Night.Races; var had = s.Table.Table().ToDictionary(r => r.Id, r => r.Points); if (!await PadTo(who.First(h => h.Pad >= 0), "Vote for the road")) return; await Tap(who.First(h => h.Pad >= 0), Act.Accept); await Settle(); if (f.Host.Top is not VoteScreen) { _fail = $"no vote, but {At}"; return; }
         _hold = true; for (int i = 0; i < who.Length; i++) await Tap(who[i], i % 3 == 0 ? Act.MenuLeft : i % 3 == 1 ? Act.MenuUp : Act.MenuRight); if (!await Until(() => f.Race?.View != null && f.Race.Racing || SkipFly(who), "the race", 90)) return; var h = f.Race!; _ids = [.. Enumerable.Range(0, h.View.Sim.Craft.Length).Select(s.IdOf)]; await during(h); var live = s.Live!; _hold = false; if (_fail != "") return;
         float home = -1; ResultRow[]? rows = null; while (IsInstanceValid(h) && f.Race == h) { var sim = h.View.Sim; if (home < 0 && sim.Craft.Any(c => c.Player >= 0 && (c.Finished || c.State == CraftState.Eliminated))) home = sim.Clock; if (sim.Over && rows == null) { rows = sim.Results(); float wait = sim.Clock - home; _longest = Math.Max(_longest, wait); Check($"nobody waits a minute ({wait:0.0} s after the first one home)", wait <= 60); } await Frames(1); }
-        await Settle(); if (rows == null) { _fail = "the race never ended"; return; } var now = s.Table.Table().ToDictionary(r => r.Id, r => r.Points); bool right = rows.All(r => now[Id(r)] - had.GetValueOrDefault(Id(r)) == r.Points + live.BonusPoints(r.Craft)); string Id(ResultRow r) => _ids[r.Craft];
+        await Settle(); if (rows == null) { _fail = "the race never ended"; return; } if (f.Host.Top is not PartyResultsScreen page) { _fail = $"no table, but {At}"; return; } rows = page.Table; bool places = rows.Length == _ids.Length && rows.All(r => r.Points == RaceSim.PlacePoints[r.Place - 1] * (r.DoubledByCharge ? 2 : 1)); var now = s.Table.Table().ToDictionary(r => r.Id, r => r.Points); bool right = places && rows.All(r => now[Id(r)] - had.GetValueOrDefault(Id(r)) == r.Points + live.BonusPoints(r.Craft)); string Id(ResultRow r) => _ids[r.Craft];
         var ch = live.Changes; Check($"place and grudge points add up. Marks {ch.Count(c => c.What == PartyEvent.NewMark)}, paid back {ch.Count(c => c.What == PartyEvent.Payback)}, thrown back {ch.Count(c => c.What == PartyEvent.Reflected)}, covers {ch.Count(c => c.What is PartyEvent.Covered or PartyEvent.CoveredOnly)}, at the cap {ch.Count(c => c.What == PartyEvent.AtCap)}", right && f.Night.Races == races + 1);
         Check("no debt is above the cap, and every pair owes one way", s.Book.Debts.All(d => d.Marks is >= 1 and <= MetaRules.MaxMarks && s.Book.Owes(d.To, d.From) == 0));
     }
@@ -144,7 +144,7 @@ public partial class Walk
     /// <summary>Changed keys, layouts for one hand and each kind of driving help.</summary>
     async Task Controls()
     {
-        Say("--- controls"); f.Host.Go(new CreditsScreen()); await Settle(); var p = PlayerInput.Profile(0); await Frames(2); CaptureResult? got = null; Binding Get(Act a) => p.Get(BindSet.KeyLeft, a);
+        Say("--- controls"); f.Host.Go(new CreditsScreen()); await Settle(); f.Host.Player = 3; var p = PlayerInput.Profile(0); await Frames(2); CaptureResult? got = null; Binding Get(Act a) => p.Get(BindSet.KeyLeft, a);
         async Task Bind(Act a, Key k) { got = null; InputHub.BeginCapture(0, BindSet.KeyLeft, a, 0, r => got = r); await Pause(.2f); foreach (bool down in new[] { true, false }) { Input.ParseInputEvent(new InputEventKey { Keycode = k, PhysicalKeycode = k, Pressed = down }); await Frames(3); } }
         Binding fire = Get(Act.Fire), shield = Get(Act.Shield); await Bind(Act.Fire, (Key)shield.Code); Check("a key already in use changes places", got?.Outcome == CaptureOutcome.Swapped && Get(Act.Fire) == shield && Get(Act.Shield) == fire);
         await Bind(Act.Fire, Key.Escape); Check("Escape cancels", got?.Outcome == CaptureOutcome.Cancelled && Get(Act.Fire) == shield); await Bind(Act.Fire, Key.G); Check("a free key is taken", got?.Outcome == CaptureOutcome.Bound && Get(Act.Fire) == Binding.K(Key.G));
@@ -167,6 +167,6 @@ public partial class Walk
             for (int t = 0; t < 60 * 400 && !me.Finished && !sim.Over; t++) { inp[me.Index] = PlayerInput.Read(sim, me); sim.Tick(inp); if (t % 3000 == 0) await Frames(1); }
             Check($"full help drives {id} home with no hands ({me.FinishTime:0} s)", me.Finished); PlayerInput.SetHelp(0, null);
         }
-        await Home();
+        f.Host.Player = -1; Check("the menus stayed put", f.Host.Top is CreditsScreen); await Home(); await Pause(.3f);
     }
 }

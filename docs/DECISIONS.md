@@ -61,3 +61,13 @@
 | 2026-12-29 | Practice opens every course and class, with rockets and optional rivals | You cannot learn the shield without someone shooting. |
 | 2026-12-29 | Party pages count down: vote 10 s, backing 10 s, choosing a part 20 s | Nobody waits for one person. |
 | 2026-12-29 | Walking away from a season duel counts as losing it | It is a choice with a price, not a way out. |
+| 2026-12-29 | Turbo on the keyboard is Ctrl, with Shift second | Windows asks about Sticky Keys after five taps of Shift. Ctrl also has its own wire on most keyboards, so two people do not block each other. |
+| 2026-12-29 | Driving help is chosen per player on the join page | One child or beginner should not change how everyone else drives. |
+| 2026-12-29 | A device that changes hands does not count as pressed until it is let go | One press went through two pages. |
+| 2026-12-29 | Two pads of one model go back by their old number | They share an id, so the players would have swapped craft. |
+| 2026-12-29 | Crews may play with someone away. Their debts stay | Otherwise one missing friend ends the evening. |
+| 2026-12-29 | After a knockout the others get 55 s, not 30 | The race ended before the next knockout. It is still under a minute. |
+| 2026-12-29 | With three players the fourth quarter shows map, order and biggest debt | An empty quarter looked broken, and the map helps everybody. |
+| 2026-12-29 | The stakes of a party duel stand in the bottom strip, not over the road | The banner hid one player's place and the other's clock. |
+| 2026-12-29 | Big flashes are at least 0.62 s apart. Bolts, fire and scorch marks dim with them | Three large flashes a second is the limit in web and broadcast rules. The staged worst case had five. |
+| 2026-12-29 | A click on a party page chooses for whoever has not chosen | A mouse has no owner, and nobody should be stuck. |

@@ -240,6 +240,7 @@ public partial class Clock9 : Control { readonly Func<float>? _f; public Clock9(
 public partial class PartyResultsScreen(Front f, RaceOutcome o, int[] bonus, List<PartyChange> changes) : Screen
 {
     bool _built; PartyNight N => f.Night!; public override string? BackText => null; public override Shade Shade => Shade.Full;
+    internal ResultRow[] Table => o.Rows!;
     protected override void Build()
     {
         var n = N; var rows = o.Rows!; Party.DuelRoad = o.Sim.Course.Id; string win = n.S.NameOf(n.S.IdOf(rows[0].Craft)); Title($"{win} won", $"Race {n.Races}. {o.Sim.Course.Name}. Points for the place, then for scores settled on the road"); var v = Col(0); float w = 960;
