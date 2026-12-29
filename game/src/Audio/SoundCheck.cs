@@ -6,7 +6,7 @@ namespace Sootline.Game;
 
 /// <summary>
 /// Developer scene: records what the game really mixes. tools/audio/ingame.sh runs it without a display or a sound card.
-/// --place Stacks|Works|Sump|Haul, --players 1-4, --calm (no weapons used), --seconds 60, --out file.wav, or --menu for the front-end sounds.
+/// --place Stacks|Works|Sump|Haul, --players 1-4, --calm (no weapons used), --seconds 60, --out file.wav, --menu for the front-end sounds, or --loop id for one track alone.
 /// </summary>
 public partial class SoundCheck : Node
 {
@@ -40,7 +40,7 @@ public partial class SoundCheck : Node
         var a = new LaunchArgs(OS.GetCmdlineUserArgs()); _len = a.Num("seconds", 60); _out = Path.GetFullPath(a.Get("out", "/tmp/sound.wav"));
         var sw = Stopwatch.StartNew(); Sound.Init(); GD.Print($"preload {sw.ElapsedMilliseconds} ms");
         AudioServer.AddBusEffect(0, _rec = new AudioEffectRecord { Format = AudioStreamWav.FormatEnum.Format16Bits });
-        if (a.Has("menu")) Menu(); else Race(Enum.Parse<Place>(a.Get("place", "Stacks"), true), (int)a.Num("players", 1), a.Has("calm"));
+        if (a.Has("loop")) Sound.PlayMusic(a.Get("loop", "results")); else if (a.Has("menu")) Menu(); else Race(Enum.Parse<Place>(a.Get("place", "Stacks"), true), (int)a.Num("players", 1), a.Has("calm"));
         _rec.SetRecordingActive(true);
     }
     void Race(Place p, int players, bool calm)

@@ -240,7 +240,7 @@ public partial class SoundNode : Node
                     if (Math.Abs(d.Stem[k] - d.Sent[k]) > .002f || (d.Stem[k] == _want[k] && d.Sent[k] != _want[k])) { d.Sent[k] = d.Stem[k]; s.SetSyncStreamVolume(k, Db(d.Stem[k])); }
                 }
             }
-            else if (i == _cur && !d.P.Playing && d.Then != "") { string next = d.Then; d.Then = ""; PlayMusic(next, .05f); }
+            else if (i == _cur && d.Then != "" && (!d.P.Playing || d.P.GetPlaybackPosition() > d.P.Stream.GetLength() - 2.4)) { string next = d.Then; d.Then = ""; PlayMusic(next, 1.6f); } // comes in under the last chord
         }
 
         if (_voiceLeft > 0) { _voiceLeft -= dt; if (_voiceLeft <= 0) { if (_voiceNext != "") Radio(_voiceNext, _voiceNextMood, _voiceNextSecs); else if (_voice.Playing && _voice.GetPlaybackPosition() < _voice.Stream.GetLength() - .15) { _voice.Stop(); _click.Stream = One(Sfx.SquelchOff); _click.Play(); } } }
