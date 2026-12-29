@@ -214,7 +214,7 @@ public static class Party
 /// <summary>Three roads, one vote each, on everyone's own device.</summary>
 public partial class VoteScreen(Front f) : Screen
 {
-    string[] _o = []; readonly int[] _v = [-1, -1, -1, -1]; float _left = 10; string? _won; float _wait; Control? _draw; PartyNight N => f.Night!; readonly ulong _seed = PartyScreen.Seed();
+    string[] _o = []; readonly int[] _v = [-1, -1, -1, -1]; float _left = 10; string? _won; float _wait; Control? _draw; PartyNight N => f.Night!; bool Gone => f.Night == null; readonly ulong _seed = PartyScreen.Seed();
     public override bool OwnInput => true; public override Shade Shade => Shade.Full; public override string? AcceptText => null;
     protected override void Build()
     {
@@ -224,7 +224,7 @@ public partial class VoteScreen(Front f) : Screen
     /// <summary>The mouse belongs to nobody, so it speaks for whoever has not voted yet.</summary>
     internal int Voted => _v.Count(v => v >= 0);
     void Point(int road) { if (_won != null || H.Top != this || H.Frozen) return; for (int i = 0; i < N.S.Seats.Count; i++) if (_v[i] < 0) _v[i] = road; Sound.Ui("confirm"); }
-    partial class Votes : Control { readonly VoteScreen _s = null!; readonly int _i; public Votes() { } public Votes(VoteScreen s, int i) { _s = s; _i = i; MouseFilter = MouseFilterEnum.Ignore; } public override void _Process(double d) => QueueRedraw(); public override void _Draw() { float x = 0; for (int p = 0; p < _s.N.S.Seats.Count; p++) if (_s._v[p] == _i) { var c = Ui.PlayerColour(p); string s = _s.N.S.Seats[p].Name; int px = Ui.Px(Ui.Small); float w = Ui.Width(Ui.Text, s, px) + 24; if (x + w > Size.X && x > 0) break; DrawRect(new(x, 6, w, px * 1.5f), c); Ui.WriteMid(this, Ui.Text, s, new(x + w * .5f, 6 + px * .75f), px, Ui.On(c), 0); x += w + 8; } } }
+    partial class Votes : Control { readonly VoteScreen _s = null!; readonly int _i; public Votes() { } public Votes(VoteScreen s, int i) { _s = s; _i = i; MouseFilter = MouseFilterEnum.Ignore; } public override void _Process(double d) => QueueRedraw(); public override void _Draw() { if (_s.Gone) return; float x = 0; for (int p = 0; p < _s.N.S.Seats.Count; p++) if (_s._v[p] == _i) { var c = Ui.PlayerColour(p); string s = _s.N.S.Seats[p].Name; int px = Ui.Px(Ui.Small); float w = Ui.Width(Ui.Text, s, px) + 24; if (x + w > Size.X && x > 0) break; DrawRect(new(x, 6, w, px * 1.5f), c); Ui.WriteMid(this, Ui.Text, s, new(x + w * .5f, 6 + px * .75f), px, Ui.On(c), 0); x += w + 8; } } }
     public override void Tick(float dt)
     {
         if (_won != null) { if ((_wait -= dt) <= 0 && _wait > -50) { _wait = -100; N.Course = _won; Party.Race(f); } return; } _left -= dt; int n = N.S.Seats.Count; bool all = true; for (int i = 0; i < n; i++) { int k = PlayerInput.Pressed(Act.MenuLeft, i) ? 0 : PlayerInput.Pressed(Act.MenuUp, i) ? 1 : PlayerInput.Pressed(Act.MenuRight, i) ? 2 : -1; if (k >= 0 && _v[i] != k) { _v[i] = k; Sound.Ui("confirm"); } if (_v[i] < 0) all = false; if (PlayerInput.Pressed(Act.Back, i)) { Back(); return; } }
