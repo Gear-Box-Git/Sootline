@@ -191,7 +191,7 @@ public partial class CraftVisual : Node3D
                 foreach (int i in a[(int)Mesh.ArrayType.Index].AsInt32Array()) ix.Add(i + b);
             }
             if (pos.Count == 0) continue; var arr = new Godot.Collections.Array(); arr.Resize((int)Mesh.ArrayType.Max); owners.Add(g.Key);
-            arr[(int)Mesh.ArrayType.Vertex] = pos.ToArray(); arr[(int)Mesh.ArrayType.Normal] = nor.ToArray(); arr[(int)Mesh.ArrayType.Tangent] = tan.ToArray(); arr[(int)Mesh.ArrayType.Color] = col.ToArray(); arr[(int)Mesh.ArrayType.TexUV] = uv.ToArray(); arr[(int)Mesh.ArrayType.TexUV2] = uv2.ToArray(); arr[(int)Mesh.ArrayType.Index] = ix.ToArray(); mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arr);
+            arr[(int)Mesh.ArrayType.Vertex] = pos.ToArray(); arr[(int)Mesh.ArrayType.Normal] = nor.ToArray(); arr[(int)Mesh.ArrayType.Tangent] = tan.ToArray(); arr[(int)Mesh.ArrayType.Color] = col.ToArray(); arr[(int)Mesh.ArrayType.TexUV] = uv.ToArray(); arr[(int)Mesh.ArrayType.TexUV2] = uv2.ToArray(); arr[(int)Mesh.ArrayType.Index] = ix.ToArray(); mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arr, null, null, Mesh.ArrayFormat.FlagCompressAttributes); // packed like the imported meshes, so no new shader pipeline is needed in a race
         }
         return (mesh, [.. owners]);
     }
