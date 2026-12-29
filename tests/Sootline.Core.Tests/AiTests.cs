@@ -74,7 +74,8 @@ public class AiTests
     [Fact] public void PersonalitiesShowInWhatTheyDo()
     {
         var kinds = new[] { Ev.SlamHit, Ev.RocketReflected, Ev.ShieldUp, Ev.ChargePassed, Ev.ChargeGrounded };
-        var totals = Many(16, k =>
+        // Sixteen races gave only two throws each, so chance decided. Forty-eight are enough.
+        var totals = Many(48, k =>
         {
             var (sim, f) = Setup(k % 2 == 0 ? "stacks1" : "t-works", (ulong)k + 200, turn: k); var n = new int[kinds.Length, 8];
             Run(sim, f, () => { foreach (var e in sim.Events) { int q = Array.IndexOf(kinds, e.Kind); if (q >= 0 && e.A >= 0) n[q, Array.IndexOf(Everyone, sim.Craft[e.A].PilotId)]++; } });
