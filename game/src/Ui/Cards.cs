@@ -85,8 +85,8 @@ public partial class BarRow : Control
 /// <summary>One line of the grudge board, as on the grid picture: portrait, name, why, and the score.</summary>
 public partial class GrudgeCard : Item
 {
-    readonly string _id = "", _text = ""; readonly int _score; readonly float _wide, _bust; readonly TextParagraph _p = new();
-    public GrudgeCard() { } public GrudgeCard(string id, string text, int score, float wide = 640, float bust = 122) { _id = id; _text = text; _score = score; _wide = wide; Key = id; Hint = null; _bust = Math.Max(bust, Ui.Px(Ui.Large) * 1.0f + Ui.Px(Ui.Small) * 2.35f + 14); }
+    readonly string _id = "", _text = ""; readonly int _score, _lines = 2; readonly float _wide, _bust; readonly TextParagraph _p = new();
+    public GrudgeCard() { } public GrudgeCard(string id, string text, int score, float wide = 640, float bust = 122, int lines = 2) { _lines = lines; _id = id; _text = text; _score = score; _wide = wide; Key = id; Hint = null; _bust = Math.Max(bust, Ui.Px(Ui.Large) * 1.0f + Ui.Px(Ui.Small) * (lines == 1 ? 1.15f : 2.35f) + 14); }
     public override Vector2 _GetMinimumSize() => new(_wide, _bust);
     public static Color ScoreColour(int s) => s > 0 ? Ui.RedText : s < 0 ? Ui.Ally : Ui.Ash;
     public static string ScoreText(int s) => s > 0 ? $"+{s}" : s < 0 ? $"−{-s}" : "0";
@@ -94,7 +94,7 @@ public partial class GrudgeCard : Item
     {
         var r = new Rect2(default, Size); Ui.Plate(this, r, Ui.PanelColor); if (Lit01 > 0) { DrawRect(new(_bust, 0, Size.X - _bust, Size.Y), Ui.Bone with { A = .10f * Lit01 }); DrawRect(new(Size.X - 8 * Lit01, 0, 8 * Lit01, Size.Y), Ui.Lamp with { A = Lit01 }); }
         Faces.Draw(this, _id, new(0, 0, _bust, Size.Y)); int n = Ui.Px(Ui.Large), t = Ui.Px(Ui.Small), sc = Ui.Px(64); string s = ScoreText(_score); float sw = Math.Max(Ui.Width(Ui.Stencil, s, sc), sc * .8f), x = _bust + 20, w = Size.X - x - sw - 40;
-        _p.Clear(); _p.AddString(_text, Ui.Text, t); _p.Width = w; _p.MaxLinesVisible = 2; int lines = Math.Min(2, _p.GetLineCount()); float block = n * .9f + lines * t * 1.12f + 6, y = (Size.Y - block) * .5f;
+        _p.Clear(); _p.AddString(_text, Ui.Text, t); _p.Width = w; _p.MaxLinesVisible = _lines; _p.TextOverrunBehavior = TextServer.OverrunBehavior.TrimWordEllipsis; int lines = Math.Min(_lines, _p.GetLineCount()); float block = n * .9f + lines * t * 1.12f + 6, y = (Size.Y - block) * .5f;
         Ui.Write(this, Ui.Stencil, Faces.Name(_id), new(x, y + n * .82f), n, Ui.Bone, 0); _p.Draw(GetCanvasItem(), new(x, y + n * .9f + 6), Ui.Bone); Ui.Write(this, Ui.Stencil, s, new(Size.X - 26 - Ui.Width(Ui.Stencil, s, sc), Size.Y * .5f + sc * .4f), sc, ScoreColour(_score), 0);
     }
 }

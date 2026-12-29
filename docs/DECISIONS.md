@@ -61,3 +61,7 @@
 | 2026-12-29 | Practice opens every course and class, with rockets and optional rivals | You cannot learn the shield without someone shooting. |
 | 2026-12-29 | Party pages count down: vote 10 s, backing 10 s, choosing a part 20 s | Nobody waits for one person. |
 | 2026-12-29 | Walking away from a season duel counts as losing it | It is a choice with a price, not a way out. |
+| 2026-12-29 | The Long Haul asks for a win, then 3rd, then 5th, then only to reach the sea. This replaces one place per miss | One run takes six minutes. An average driver needed seven of them, and a weak one more than eight. |
+| 2026-12-29 | Goals read "5th or better", not "First 5" | "First 5" can be read as a count. |
+| 2026-12-29 | The yard shows how many enemies and friends you have out of the four that decide the ending | The rule was only in the code, so an ending felt random. |
+| 2026-12-29 | One way out of the game, `Leaving.Go`, for Quit, the window button and tests | Everything is saved and let go before the engine stops, so a leak report means a real leak. |
