@@ -9,8 +9,8 @@ public static class Leaving
     {
         if (_going) return; _going = true; SettingsFile.Save(); tree.Paused = false;
         foreach (var n in tree.Root.GetChildren()) n.QueueFree();
-        // Voices and tweens let go of their sounds a few frames after they stop.
-        for (int i = 0; i < 12; i++) await tree.ToSignal(tree, SceneTree.SignalName.ProcessFrame);
+        // The sound thread lets go of its voices in its own time, so this waits on the clock and not only for frames.
+        ulong from = Time.GetTicksMsec(); for (int i = 0; i < 12 || Time.GetTicksMsec() - from < 150; i++) { OS.DelayMsec(5); await tree.ToSignal(tree, SceneTree.SignalName.ProcessFrame); }
         GC.Collect(); GC.WaitForPendingFinalizers(); for (int i = 0; i < 4; i++) await tree.ToSignal(tree, SceneTree.SignalName.ProcessFrame);
         if (OS.IsStdOutVerbose()) Node.PrintOrphanNodes(); tree.Quit(code);
     }

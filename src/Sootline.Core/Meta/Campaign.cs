@@ -217,7 +217,7 @@ public sealed class Campaign(ProfileSave data)
                 text = lost != null ? $"{name} takes {PartList.Get(lost).Name}." : $"{name} looks over your craft and finds nothing worth taking.";
                 break;
             default:
-                data.Grudges.Set(d.Rival, MetaRules.TieScore, MarkKind.Duel, "A dead heat. Nobody is happy."); text = "Dead heat. Nothing changes hands."; break;
+                data.Grudges.Set(d.Rival, MetaRules.TieScore, MarkKind.Duel, "A dead heat. Nobody is happy."); text = "Nothing changes hands, and the grudge stays."; break;
         }
         var rep = new DuelReport { Rival = d.Rival, Outcome = outcome, PartWon = won, PartLost = lost, Scrap = scrap, Text = text }; rep.Paints.AddRange(NewPaints()); return rep;
     }

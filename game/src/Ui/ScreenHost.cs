@@ -62,7 +62,7 @@ public partial class ScreenHost : CanvasLayer
     /// <summary>A question with a few answers. The first is the safe one. Back picks it.</summary>
     public void Ask(string title, string text, params (string label, Action? act)[] answers) => Go(new AskScreen(title, text, answers));
     /// <summary>Redraws every page, after text size or colours changed.</summary>
-    public void Restyle() { foreach (var s in _stack) if (s.Visible) s.Rebuild(); _hints.QueueRedraw(); }
+    public void Restyle() { foreach (var s in _stack) if (s.Visible && s.GetParent() != null) s.Rebuild(); _hints.QueueRedraw(); }
 
     // ---------------------------------------------------------------- input
     bool _mouse = true;
