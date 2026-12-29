@@ -10,6 +10,8 @@ public partial class RaceOverlay : Control
     string _title = "", _sub = "", _hint = "", _bannerBig = "", _bannerSmall = "", _count = ""; string[] _lines = []; float _titleAge = -1, _titleLife, _flag = -1, _bannerAge = -1, _bannerLife, _t; bool _drew; readonly float _strip;
     /// <summary>Text sizes to rasterise while the curtain is closed. Null once done.</summary>
     public Hud.Metrics? Warming;
+    /// <summary>Two players side by side: the right one's name tab sits under the middle of the top edge, so banners start below it.</summary>
+    public bool Below;
     public RaceOverlay(float strip) { _strip = strip; SetAnchorsPreset(LayoutPreset.FullRect); MouseFilter = MouseFilterEnum.Ignore; }
 
     public void Title(string title, string sub, string[] lines, string hint, float life) { _title = title; _sub = sub; _lines = lines; _hint = hint; _titleAge = 0; _titleLife = life; }
@@ -50,7 +52,7 @@ public partial class RaceOverlay : Control
     void DrawBanner()
     {
         float a = Fade(_bannerAge, _bannerLife, .15f, .3f), up = (1 - Ease(_bannerAge / .35f)) * 40 + (1 - Mathf.Clamp((_bannerLife - _bannerAge) / .3f, 0, 1)) * 40; int big = Ui.PxBig(86), small = Ui.Px(36);
-        float w = Mathf.Max(Ui.Width(Ui.Stencil, _bannerBig, big), Ui.Width(Ui.Text, _bannerSmall, small)) + 76, h = big * 1.05f + (_bannerSmall == "" ? 0 : small * 1.35f) + 14; var r = new Rect2((Size.X - w) * .5f, 22 - up, w, h);
+        float w = Mathf.Max(Ui.Width(Ui.Stencil, _bannerBig, big), Ui.Width(Ui.Text, _bannerSmall, small)) + 76, h = big * 1.05f + (_bannerSmall == "" ? 0 : small * 1.35f) + 14; var r = new Rect2((Size.X - w) * .5f, (_strip > 0 || Below ? 70 : 22) - up, w, h);
         Ui.Plate(this, r, Ui.PanelColor with { A = .94f * a }); DrawRect(new(r.Position, new(w, 7)), Ui.Red with { A = a }); Ui.WriteMid(this, Ui.Stencil, _bannerBig, new(Size.X * .5f, r.Position.Y + 7 + big * .56f), big, Ui.Bone with { A = a }, 0); if (_bannerSmall != "") Ui.WriteMid(this, Ui.Text, _bannerSmall, new(Size.X * .5f, r.Position.Y + 7 + big * 1.02f + small * .45f), small, Ui.Lamp with { A = a }, 0);
     }
     void DrawFlag()

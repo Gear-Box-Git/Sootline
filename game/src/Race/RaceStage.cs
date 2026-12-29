@@ -1,0 +1,138 @@
+using System.Diagnostics;
+using Godot;
+using Sootline.Core;
+namespace Sootline.Game;
+
+/// <summary>
+/// Developer switches for hosted races. The computer drives.
+/// --mode race|duel|elimination|teams|timeattack|practice|party|partyduel|season N|seasonduel, with --race, --class, --players, --laps, --seed.
+/// --shot file.png with --at seconds, --frames, --every. Also --intro s (fly-by at s), --pause (menu open), --again (restart first).
+/// --soak N runs N races to the end and prints what each leaves behind. --rush K runs K ticks per frame, --restarts K restarts each race K times.
+/// </summary>
+public partial class RaceStage(LaunchArgs args) : Node
+{
+    public static bool Wants(LaunchArgs a) => a.Has("mode") || a.Has("soak");
+    sealed record Setup(RaceRequest Request, Func<RaceOutcome, string> Settle);
+    RaceHost _host = null!; RaceOutcome? _out; readonly Stopwatch _frame = new(); double _worst; int _slow, _count; bool _timing;
+
+    public override void _Ready() { if (args.Has("shot")) Shoot(); else Soak(); }
+    static void Say(string s) => GD.Print("STATS " + s);
+    RaceHost Open(Setup s, bool manual)
+    {
+        _out = null; _host = new RaceHost(s.Request) { Auto = !args.Has("drive"), Manual = manual, Rush = manual ? 0 : (int)args.Num("rush", 0) };
+        _host.Built += () => _host.View.Ticked += s => { foreach (var e in s.Events) if (e.Kind == Ev.Arrived) Say($"{s.Craft[e.A].PilotId} arrived at {s.Clock:0.0} s, place {s.Craft[e.A].Place}, {s.Craft[e.A].Progress - s.Craft[e.B].Progress:0} m ahead"); };
+        _host.Done += o => { _out = o; try { Say(s.Settle(o)); } catch (Exception e) { GD.PushError(e.ToString()); GetTree().Quit(1); } _ended?.TrySetResult(); }; AddChild(_host); return _host;
+    }
+
+    // ---------------------------------------------------------------- what to run
+    static readonly string[] Party = ["seven", "vex", "doc", "hob"];
+    Setup Make(int run)
+    {
+        string[] words = args.Get("mode", "race").Split(' '); string mode = words[0]; ulong seed = (ulong)args.Num("seed", 7) + (ulong)run; int players = (int)args.Num("players", 1), laps = (int)args.Num("laps", 0);
+        var course = CourseLibrary.Get(args.Get("race", "stacks1")); var cls = Enum.Parse<SpeedClass>(args.Get("class", "Rated"), true); bool intro = !args.Has("nointro");
+        Setup Plain(RaceConfig cfg, Ghost[]? ghosts = null, bool record = false) => new(new() { Config = cfg, Ghosts = ghosts ?? [], Record = record, Intro = intro }, o => Rows(o) + (record ? $", ghost {(o.Ghost is { } g ? $"{g.Count} samples {g.Time:0.00} s" : "none")}" : ""));
+        switch (mode)
+        {
+            case "race": return Plain(Modes.Quick(course, cls, RaceMode.Race, Party[..players], seed, 8, laps));
+            case "elimination": return Plain(Modes.Quick(course, cls, RaceMode.Elimination, Party[..players], seed, 8, laps));
+            case "teams": return Plain(Modes.Quick(course, cls, RaceMode.Teams, Party[..players], seed, 8, laps));
+            case "duel": return Plain(Modes.Duel(course, cls, "seven", "vex", players > 1, seed));
+            case "practice": return Plain(Modes.Practice(course, cls, new CraftStats()));
+            case "timeattack": { var cfg = Modes.TimeTrial(course, cls); return Plain(cfg, [Record(cfg)], true); }
+            case "party": case "partyduel": return Night(mode == "partyduel", course, cls, Math.Clamp(players < 2 ? 4 : players, 2, 4), seed, laps, intro);
+            case "season": case "seasonduel": return Season(words.Length > 1 ? int.Parse(words[1]) : 3, mode == "seasonduel", seed, intro);
+            default: throw new ArgumentException("Unknown mode " + mode);
+        }
+    }
+    static string Rows(RaceOutcome o) => $"done {o.Exit} at {o.Sim.Clock:0.0} s: " + (o.Rows == null ? "no rows" : string.Join(" ", o.Rows.Select(r => $"{r.Place}.{r.PilotId}{(r.Finished ? "" : "(out)")}")));
+    /// <summary>late keeps everyone's hands off for that many seconds, so a staged ghost is not the same run as the one on screen.</summary>
+    static ResultRow[] RunCore(RaceConfig cfg, Action<RaceSim> each, float late = 0)
+    {
+        var sim = new RaceSim(cfg); var p = Rivals.Field(sim, Difficulty.Normal); var inp = new CraftInput[p.Length];
+        for (int t = 0; t < 60 * 900 && !sim.Over; t++) { for (int i = 0; i < p.Length; i++) inp[i] = sim.Clock < late ? default : p[i].Think(sim, sim.Craft[i]); sim.Tick(inp); each(sim); }
+        return sim.Results();
+    }
+    static Ghost Record(RaceConfig cfg) { var rec = new GhostRecorder(0); Ghost? g = null; RunCore(cfg, s => { rec.Tick(s); if (s.Over) g ??= rec.Finish(s); }, .7f); return g ?? throw new InvalidOperationException("The ghost run did not finish."); }
+
+    static Setup Night(bool duel, Course course, SpeedClass cls, int players, ulong seed, int laps, bool intro)
+    {
+        var night = PartySession.Guests(Party[..players], seed); night.Book.Set("p2", "p1", 2); night.Book.Set("p1", "vex", 1);
+        if (duel)
+        {
+            night.Book.Set("p2", "p1", 3); var first = night.BuildRace(course, cls, laps: 1); var rows = RunCore(first, s => night.Live!.Consume(s));
+            if (night.FinishRace(rows) is not { } d) throw new InvalidOperationException("No duel came of it.");
+            int n = 0; foreach (var s in night.Seats) if (night.CanBet(s.Id)) night.Bet(s.Id, n++ == 0 ? d.Owed : d.Debtor);
+            return new(new() { Config = night.BuildDuel(course, cls), Party = night, PartyDuel = true, Intro = intro }, o =>
+            { if (o.Exit != RaceExit.Finished) return Rows(o); int w = PartySession.DuelWinner(o.Sim); string? id = w < 0 ? null : w == 0 ? d.Owed : d.Debtor; var part = night.FinishDuel(id); return $"{Rows(o)}, winner {id ?? "nobody"} takes {part?.Id ?? "nothing"}"; });
+        }
+        return new(new() { Config = night.BuildRace(course, cls, laps: laps), Party = night, Intro = intro }, o => Rows(o) + (o.Rows == null ? "" : $", duel next: {night.FinishRace(o.Rows)?.ToString() ?? "none"}"));
+    }
+    static Setup Season(int number, bool duel, ulong seed, bool intro)
+    {
+        var c = new Campaign(new ProfileSave()); var g = c.Data.Grudges; g.Set("vex", 4, MarkKind.Opening, "Staged"); g.Set("silas", 3, MarkKind.Opening, "Staged"); g.Set("hob", -2, MarkKind.Opening, "Staged");
+        for (int i = 1; i < number; i++) c.Data.Events[i.ToString()] = new() { Vouched = true };
+        var e = c.Event(number);
+        if (duel)
+        {
+            c.Data.Duel = new() { Rival = "vex", CourseId = Modes.DuelCourse(e.CourseId), Event = number, Reason = "Staged", RivalStake = PartList.Signature("vex")?.Id };
+            var dc = c.BuildDuel(CourseLibrary.Get(c.Data.Duel.CourseId), seed); var dw = c.Watch(dc);
+            return new(new() { Config = dc, Campaign = c, Watch = dw, Event = e, Intro = intro }, o => Rows(o) + (o.Rows == null ? "" : $", {c.CompleteDuel(o.Rows, dw).Text}"));
+        }
+        var cfg = c.Build(e, CourseLibrary.Get(e.CourseId), seed); var w = c.Watch(cfg);
+        return new(new() { Config = cfg, Campaign = c, Watch = w, Event = e, Intro = intro }, o =>
+        { if (o.Rows == null) return Rows(o); var r = c.Complete(e, o.Rows, w, cfg); return $"{Rows(o)}, met {r.Met}, bonus {r.Bonus}, marks {r.Grudges.Count}, scars {g.Scars.Count}, lessons {c.Data.LessonsSeen.Count}"; });
+    }
+
+    // ---------------------------------------------------------------- pictures
+    async void Shoot()
+    {
+        var h = Open(Make(0), true); int frames = (int)args.Num("frames", 1); float at = args.Num("at", 10); string path = args.Get("shot", "shot.png"); var v = h.View; v.Manual = true;
+        if (args.Has("intro")) { h.StageIntro(); v.Advance(args.Num("intro", 1)); }
+        else
+        {
+            if (args.Has("again")) { v.FastForward(at); v.Advance(.5f); h.Restart(); }
+            v.FastForward(Mathf.Max(0, at - 1.5f)); v.Advance(Mathf.Min(at, 1.5f));
+            if (args.Has("pause")) { h.Pause(); v.Refresh(); }
+        }
+        for (int n = 0; n < frames; n++)
+        {
+            if (n > 0) v.Advance(args.Num("every", .1f));
+            for (int i = 0; i < (n == 0 ? 8 : 3); i++) await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
+            GetViewport().GetTexture().GetImage().SavePng(frames == 1 ? path : path.Replace(".png", $"_{n}.png"));
+        }
+        Say($"clock {v.Sim.Clock:0.00}, places {string.Join(" ", v.Sim.Order.Select(i => v.Sim.Craft[i].PilotId))}"); GetTree().Quit();
+    }
+
+    // ---------------------------------------------------------------- soak
+    /// <summary>Frame time as seen by the main loop, from one _Process to the next. Counted only while racing.</summary>
+    public override void _Process(double delta)
+    {
+        double ms = _frame.Elapsed.TotalMilliseconds; _frame.Restart(); bool on = _timing && _host.Racing;
+        if (on && _was) { _count++; if (ms > _worst) _worst = ms; if (ms > 25) _slow++; } _was = on;
+    }
+    bool _was; System.Threading.Tasks.TaskCompletionSource? _ended;
+    async System.Threading.Tasks.Task Frames(int n) { for (int i = 0; i < n; i++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); }
+    static double Mon(Performance.Monitor m) => Performance.GetMonitor(m);
+    async void Soak()
+    {
+        try
+        {
+            int runs = Math.Max(1, (int)args.Num("soak", 1)), restarts = (int)args.Num("restarts", 0);
+            for (int run = 0; run < runs; run++)
+            {
+                var setup = Make(run); _worst = 0; _slow = _count = 0; var h = Open(setup, false); var open = Stopwatch.StartNew(); while (!h.Racing) await Frames(1); double load = open.Elapsed.TotalSeconds;
+                for (int k = 0; k < restarts; k++)
+                {
+                    await Frames(120); int before = GetTree().GetNodeCount(); var t = Stopwatch.StartNew(); h.Restart(); double call = t.Elapsed.TotalMilliseconds; await Frames(2); Say($"restart {k}: call {call:0.0} ms, two frames later {t.Elapsed.TotalMilliseconds:0.0} ms, nodes {before} -> {GetTree().GetNodeCount()}");
+                }
+                await Frames(2); _timing = true; int g0 = GC.CollectionCount(0), g1 = GC.CollectionCount(1), g2 = GC.CollectionCount(2); long bytes = GC.GetTotalAllocatedBytes(); var wall = Stopwatch.StartNew();
+                if (_out == null) { _ended = new(); await _ended.Task; }
+                _timing = false; double min = wall.Elapsed.TotalMinutes; string gc = $"gc/min {(GC.CollectionCount(0) - g0) / min:0.0} {(GC.CollectionCount(1) - g1) / min:0.0} {(GC.CollectionCount(2) - g2) / min:0.0}, alloc {(GC.GetTotalAllocatedBytes() - bytes) / 1024.0 / Math.Max(1, _count):0.0} KB/frame";
+                RemoveChild(h); h.QueueFree(); _host = null!; await Frames(4); GC.Collect(); GC.WaitForPendingFinalizers(); GC.Collect(); await Frames(2);
+                Say($"soak {run + 1}/{runs}: load {load:0.0} s, frames {_count}, worst {_worst:0.0} ms, over 25 ms {_slow}, {gc}, managed {GC.GetTotalMemory(false) / 1048576.0:0.0} MB, native {Mon(Performance.Monitor.MemoryStatic) / 1048576:0.0} MB, video {Mon(Performance.Monitor.RenderVideoMemUsed) / 1048576:0.0} MB, nodes {Mon(Performance.Monitor.ObjectNodeCount)}, orphans {Mon(Performance.Monitor.ObjectOrphanNodeCount)}, objects {Mon(Performance.Monitor.ObjectCount)}, resources {Mon(Performance.Monitor.ObjectResourceCount)}");
+            }
+        }
+        catch (Exception e) { GD.PushError(e.ToString()); GetTree().Quit(1); return; }
+        GetTree().Quit();
+    }
+}

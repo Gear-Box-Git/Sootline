@@ -23,9 +23,9 @@ public partial class HudBoard : Control
     public void Present(float dt) { _age += dt; bool on = _age < _life; if (on || _drew) QueueRedraw(); _drew = on; }
 
     int Size1 => Ui.Px(_h.M.Lap * .8f);
-    float Top => _h.Safe.Position.Y + Ui.Px(_h.M.Lap) * (_h.ShowsBest ? 3.75f : 2.55f);
+    float Top => _h.Safe.Position.Y + Ui.Px(_h.M.Lap) * (_h.ShowsBest ? 4.35f : 3.1f);
     /// <summary>Room the rows take, so notices can start below them.</summary>
-    public float Height => _count * Size1 * 1.2f + (_h.ShowsBest ? Ui.Px(_h.M.Lap) * 1.2f : 0);
+    public float Height => _count * Size1 * 1.25f + (_count > 0 ? Ui.Px(_h.M.Lap) * .5f : 0) + (_h.ShowsBest ? Ui.Px(_h.M.Lap) * 1.2f : 0);
 
     public override void _Draw()
     {
@@ -34,7 +34,7 @@ public partial class HudBoard : Control
         {
             if (r.Label == "") continue;
             float w = r.Value == "" ? 0 : Ui.Figures(this, Ui.Text, r.Value, new(s.End.X, y), 1, size, r.Tint) + size * .4f;
-            Ui.Write(this, Ui.Text, r.Label, new(s.End.X - w - Ui.Width(Ui.Text, r.Label, size), y), size, r.Value == "" ? r.Tint : Ui.Bone); y += size * 1.2f;
+            Ui.Write(this, Ui.Text, r.Label, new(s.End.X - w - Ui.Width(Ui.Text, r.Label, size), y), size, r.Value == "" ? r.Tint : Ui.Bone); y += size * 1.25f;
         }
         if (_age < _life) DrawGoals();
     }

@@ -57,6 +57,9 @@ public partial class RaceHost(RaceRequest request) : Node
     /// <summary>Time is stepped by hand: no curtain, no fly-by.</summary>
     public bool Manual { get; init; }
     public int Rush { get; init; }
+    /// <summary>Puts a hand-stepped host at the start of the fly-by.</summary>
+    internal void StageIntro() { View.Hold(PauseWhy.Intro, true); StartIntro(); }
+    internal bool Racing => _phase == Phase.Race;
 
     Phase _phase; int _frames; float _over, _resume; bool _menu; ulong _menuAt; double _limitShown = -1; ResultRow[]? _rows;
     readonly RaceOverlay _top = new(StripOf(request)); readonly List<IRaceDesk> _desks = []; readonly List<GhostCraft> _ghosts = []; GhostRecorder? _rec; Flyby[] _fly = []; Task? _jit;
@@ -81,7 +84,7 @@ public partial class RaceHost(RaceRequest request) : Node
         View.Hold(PauseWhy.Intro, true); AddChild(View); MoveChild(View, 0); View.Ticked += OnTick; View.Presented += Frame; View.RaceOver += OnOver;
         if (StripOf(Request) > 0) { var strip = new CanvasLayer { Layer = 1, Name = "Strip" }; AddChild(strip); strip.AddChild(new DuelStrip(Request.Party!, StripShare)); }
         for (int i = 0; i < Request.Ghosts.Length; i++) { var g = new GhostCraft(View, Request.Ghosts[i], i); View.World.AddChild(g); _ghosts.Add(g); }
-        Staff();
+        _top.Below = View.Panes.Length == 2; Staff();
     }
     string? PartyName(int craft)
     {

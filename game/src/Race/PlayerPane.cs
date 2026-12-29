@@ -40,5 +40,15 @@ public partial class PlayerPane : SubViewportContainer
         Camera.On(new RaceEvent(Ev.Reset, Craft.Index, -1, 0, default));
     }
     public void On(in RaceEvent e) { Camera.On(e); Hud.On(e); }
-    public void Present(float alpha, float dt) { Camera.Present(dt); CameraPass?.Invoke(this, dt); Hud.Present(dt); }
+    static bool _warned;
+    /// <summary>
+    /// Vector3.Slerp throws when two directions are almost the same, and the chase camera uses it on the craft's up vector. The camera then
+    /// keeps its last view for that frame, instead of the whole picture stopping. The cause is in ChaseCamera; once it is fixed there this can go.
+    /// </summary>
+    void Chase(float dt)
+    {
+        try { Camera.Present(dt); }
+        catch (ArgumentException e) { if (!_warned) { _warned = true; GD.PushWarning("Chase camera skipped a frame: " + e.Message); } }
+    }
+    public void Present(float alpha, float dt) { Chase(dt); CameraPass?.Invoke(this, dt); Hud.Present(dt); }
 }

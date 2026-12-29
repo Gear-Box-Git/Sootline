@@ -112,13 +112,14 @@ public partial class RaceView : Node
     public override void _Process(double delta)
     {
         if (Manual) return;
-        if (Rush > 0) { for (int i = 0; i < Rush && Holds == 0; i++) Step(); Show(1, Rush * Tuning.Dt); return; }
+        if (Rush > 0) { for (int i = 0; i < Rush && Holds == 0; i++) Step(); Show(1, Mathf.Min(Rush * Tuning.Dt, .033f)); return; }
         if (Holds == 0)
         {
             _acc = Math.Min(_acc + delta, .1);
             while (_acc >= Tuning.Dt && Holds == 0) { Step(); _acc -= Tuning.Dt; }
         }
-        Show((float)Math.Min(1, _acc / Tuning.Dt), (float)delta);
+        // After a hitch the picture moves on by as much as the race did. The camera's springs cannot take longer steps.
+        Show((float)Math.Min(1, _acc / Tuning.Dt), (float)Math.Min(delta, .1));
     }
     /// <summary>Draws the current state again without moving time. For warming up.</summary>
     public void Refresh() => Show(1, Tuning.Dt);
