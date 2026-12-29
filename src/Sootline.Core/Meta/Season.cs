@@ -57,7 +57,7 @@ public static class SeasonPlan
         new(14, 4, "Old scores", "stacks3", RaceMode.Race, U, 0, Top(4), new(Stat.Wrecks, 0, 50, "Finish without a wreck", true),
             [new(Skill.Everything, "Unsafe class. Brake earlier than you think", Ev.LapDone, 1, 12)], .7f),
         new(15, 4, "Permit night", "works3", RaceMode.Elimination, U, 5, Top(3), new(Stat.Blocks, 2, 50, "Block 2 rockets"), [], .75f),
-        new(16, 4, "The Long Haul", "haul", RaceMode.Race, U, 1, Top(2), new(Stat.Overtakes, 10, 80, "Overtake 10 times"),
+        new(16, 4, "The Long Haul", "haul", RaceMode.Race, U, 1, Top(1), new(Stat.Overtakes, 10, 80, "Overtake 10 times"),
             [new(Skill.LongHaul, "One run, no laps. Turbo refills at every quarter", Ev.LapDone, 1, 20)], .68f),
     ];
     public static SeasonEvent Get(int number) => Events[number - 1];

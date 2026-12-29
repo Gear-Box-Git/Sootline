@@ -42,3 +42,4 @@
 | 2026-12-29 | Grudges move after the race too: a hit not returned -1, being hit more than you hit -1, small grudges left alone -1 | Scores only ever rose, and 65 to 100% of test seasons ended in feuds whatever the style. From +3 up they do not cool on their own. |
 | 2026-12-29 | Two races, not one, between duels | Rough seasons had 8 to 12 duels. Now they have 4 to 8. |
 | 2026-12-29 | The Long Haul asks for a place in the first two | Even good hands never won it at the first try, and it is six minutes long. The second season still asks for the win. |
+| 2026-12-29 | The Long Haul must be won, easing one place per retry from the second miss | The story says win it. The easing keeps the ending reachable. |

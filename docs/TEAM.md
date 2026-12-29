@@ -26,4 +26,5 @@ Each builder owns some paths and changes only those. If you need a change elsewh
 - Work in your own worktree and branch. Commit often in plain messages ending with the two trailer lines from the latest commit. Do not push, merge or open PRs: the lead integrates. Rebase nothing.
 - Before reporting: build passes, `dotnet test` passes if you touched Core, worktree committed.
 - Report in under 250 words: branch name, what works (with evidence), what does not, changes outside your area, and what you would do next.
+- Run tests with `dotnet test -c Release` (several times faster); while iterating, run only the affected tests with `--filter`.
 - Do not start further agents.
