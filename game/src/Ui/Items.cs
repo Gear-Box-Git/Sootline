@@ -43,12 +43,12 @@ public abstract partial class Item : Control
 /// <summary>Bone plate, as in the workshop picture. For the few big choices on a page.</summary>
 public partial class PlateButton : Item
 {
-    public string Text; readonly int _size; public bool Wide; public string? Note;
+    public string Text; readonly int _size; int Size9 => _size > Ui.Body ? Ui.PxBig(_size) : Ui.Px(_size); public bool Wide; public string? Note;
     public PlateButton() { Text = ""; } public PlateButton(string text, Action? act, int size = Ui.Body) { Text = text; Act = act; _size = size; Key = text; }
-    public override Vector2 _GetMinimumSize() { int px = Ui.Px(_size); float w = Ui.Width(Ui.Text, Text, px) + px * 1.25f; if (Note != null) w = Math.Max(w, Ui.Width(Ui.Text, Note, Ui.Px(Ui.Small)) + px * 1.25f); return new(w, px * 1.9f + (Note != null ? Ui.Px(Ui.Small) * 1.15f : 0)); }
+    public override Vector2 _GetMinimumSize() { int px = Size9; float w = Ui.Width(Ui.Text, Text, px) + px * 1.25f; if (Note != null) w = Math.Max(w, Ui.Width(Ui.Text, Note, Ui.Px(Ui.Small)) + px * 1.25f); return new(w, px * 1.9f + (Note != null ? Ui.Px(Ui.Small) * 1.15f : 0)); }
     public override void _Draw()
     {
-        var r = new Rect2(default, Size); int px = Ui.Px(_size); Ui.Plate(this, r, Locked != null ? new(Ui.Ink, .82f) : Ui.Bone); Glow(r); var c = Locked != null ? Ui.Ash : Ui.Ink.Lerp(Ui.White, Lit01); if (Locked != null && Lit01 > 0) c = Ui.White;
+        var r = new Rect2(default, Size); int px = Size9; Ui.Plate(this, r, Locked != null ? new(Ui.Ink, .82f) : Ui.Bone); Glow(r); var c = Locked != null ? Ui.Ash : Ui.Ink.Lerp(Ui.White, Lit01); if (Locked != null && Lit01 > 0) c = Ui.White;
         if (Note == null) { if (Wide) Ui.Write(this, Ui.Text, Text, new(px * .62f, Size.Y * .5f + px * .35f), px, c, 0); else Ui.WriteMid(this, Ui.Text, Text, r.GetCenter(), px, c, 0); }
         else { int s = Ui.Px(Ui.Small); Ui.Write(this, Ui.Text, Text, new(px * .62f, px * 1.28f), px, c, 0); Ui.Write(this, Ui.Text, Note, new(px * .62f, px * 1.28f + s * 1.25f), s, c with { A = .85f }, 0); }
     }
@@ -59,10 +59,10 @@ public partial class MenuRow : Item
 {
     public string Text, Side = ""; readonly int _size;
     public MenuRow() { Text = ""; } public MenuRow(string text, Action act, int size = 58) { Text = text; Act = act; _size = size; Key = text; }
-    public override Vector2 _GetMinimumSize() { int px = Ui.Px(_size); return new(Ui.Width(Ui.Stencil, Text, px) + px + (Side == "" ? 0 : Ui.Width(Ui.Text, Side, Ui.Px(Ui.Small)) + 30), px * 1.24f); }
+    public override Vector2 _GetMinimumSize() { int px = Ui.PxBig(_size); return new(Ui.Width(Ui.Stencil, Text, px) + px + (Side == "" ? 0 : Ui.Width(Ui.Text, Side, Ui.Px(Ui.Small)) + 30), px * 1.24f); }
     public override void _Draw()
     {
-        int px = Ui.Px(_size); float w = Ui.Width(Ui.Stencil, Text, px); Glow(new(0, 0, Size.X, Size.Y)); float x = 18 + 8 * Lit01; Ui.Write(this, Ui.Stencil, Text, new(x, Size.Y * .5f + px * .4f), px, Locked != null ? Ui.Ash : Ui.Bone.Lerp(Ui.White, Lit01), 1 - Lit01);
+        int px = Ui.PxBig(_size); float w = Ui.Width(Ui.Stencil, Text, px); Glow(new(0, 0, Size.X, Size.Y)); float x = 18 + 8 * Lit01; Ui.Write(this, Ui.Stencil, Text, new(x, Size.Y * .5f + px * .4f), px, Locked != null ? Ui.Ash : Ui.Bone.Lerp(Ui.White, Lit01), 1 - Lit01);
         if (Side != "") { int s = Ui.Px(Ui.Small); Ui.Write(this, Ui.Text, Side, new(Size.X - 18 - Ui.Width(Ui.Text, Side, s), Size.Y * .5f + s * .35f), s, (Lit01 > .5f ? Ui.White : Ui.Lamp), 1 - Lit01); }
     }
 }
@@ -72,7 +72,7 @@ public partial class PanelRow : Item
 {
     public string Label = "", Value = ""; public Color? ValueColour; public float MinWide = 420; public UiIcon? Mark;
     public PanelRow() { } public PanelRow(string label, string value = "", Action? act = null) { Label = label; Value = value; Act = act; Key = label; }
-    public override Vector2 _GetMinimumSize() { int px = Ui.Px(Ui.Body - 2); return new(MinWide, px * 1.62f); }
+    public override Vector2 _GetMinimumSize() { int px = Ui.Px(Ui.Body - 2); return new(MinWide, px * (Big.Loud ? 1.4f : 1.62f)); }
     protected Color Ink01 => Locked != null && Lit01 < .5f ? Ui.Ash : Ui.Bone.Lerp(Ui.White, Lit01);
     protected void Base() { Glow(new(default, Size)); DrawRect(new(0, Size.Y - 2, Size.X, 2), Ui.Rule with { A = Ui.Rule.A * (1 - Lit01) }); int px = Ui.Px(Ui.Body - 2); Ui.Write(this, Ui.Text, Label, new(16 + 6 * Lit01, Size.Y * .5f + px * .35f), px, Ink01, 0); }
     public override void _Draw() { Base(); int px = Ui.Px(Ui.Body - 2); if (Value != "") Ui.Write(this, Ui.Text, Value, new(Size.X - 16 - Ui.Width(Ui.Text, Value, px), Size.Y * .5f + px * .35f), px, Lit01 > .5f ? Ui.White : ValueColour ?? (Locked != null ? Ui.Ash : Ui.Bone), 0); }

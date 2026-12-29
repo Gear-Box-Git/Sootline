@@ -166,7 +166,7 @@ public partial class AskScreen(string title, string text, (string label, Action?
     protected override void Build()
     {
         var row = Row(14); foreach (var (l, a) in answers) row.AddChild(new PlateButton(l, () => { H.Close(); a?.Invoke(); }) { Sfx = a == null ? "back" : "confirm" });
-        var body = Col(18, Ui.Head(title, Ui.Heading + 8), Para(text, Ui.Body, null, 860), Gap(4), row); var p = Panel(body, 44, 36, .97f); p.GrowHorizontal = GrowDirection.Both; p.GrowVertical = GrowDirection.Both; AddChild(At(p, .5f, .5f, .5f, .5f, 0, 0, 0, 0));
+        var body = Col(18, Big.Head(title, Ui.Heading + 8), Para(text, Ui.Body, null, 860), Gap(4), row); var p = Panel(body, 44, 36, .97f); p.GrowHorizontal = GrowDirection.Both; p.GrowVertical = GrowDirection.Both; AddChild(At(p, .5f, .5f, .5f, .5f, 0, 0, 0, 0));
     }
     public override void Back() { Sound.Ui("back"); H.Close(); answers[0].act?.Invoke(); }
 }

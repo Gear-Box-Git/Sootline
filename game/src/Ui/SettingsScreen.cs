@@ -58,7 +58,7 @@ public partial class SettingsScreen : Screen
     public override IEnumerable<(Act, string)> Hints => _tab == 2 && Focus is BindRow ? [(Act.Extra, "Set a second button")] : [];
     protected override void Build()
     {
-        Title("Settings"); _bar = new TabBar9(Tabs, _tab, Turn); float y = 40 + Ui.Px(Ui.Title) * 1.12f; AddChild(At(_bar, 0, 0, 0, 0, Edge, y, Edge + _bar.GetCombinedMinimumSize().X, y + Ui.Px(Ui.Body) * 1.7f)); y += Ui.Px(Ui.Body) * 1.7f + 18;
+        Title("Settings"); _bar = new TabBar9(Tabs, _tab, Turn); float y = 40 + Ui.PxBig(Ui.Title) * 1.12f; AddChild(At(_bar, 0, 0, 0, 0, Edge, y, Edge + _bar.GetCombinedMinimumSize().X, y + Ui.Px(Ui.Body) * 1.7f)); y += Ui.Px(Ui.Body) * 1.7f + 18;
         var v = Col(0); foreach (var r in Rows()) v.AddChild(r); var s = new ScrollBox(v); AddChild(At(s, 0, 0, .64f, 1, Edge, y, 0, -Foot - 10)); _help = Para("", Ui.Body - 2); var card = Panel(_help, 30, 24); AddChild(At(card, .64f, 0, 1, 0, 34, y, -Edge, y + 60));
     }
     void Turn(int n) { _tab = n; Focus = null; Rebuild(); }
@@ -130,7 +130,7 @@ public partial class PauseScreen(string title, Action<RaceExit?> done) : Screen
     public override Shade Shade => Shade.Full; public override string? BackText => "Resume";
     protected override void Build()
     {
-        var v = Col(4, Ui.Head(title, 110), Gap(20)); void Add(string s, Action a) => v.AddChild(new MenuRow(s, a, 62) { CustomMinimumSize = new(560, 0) });
+        var v = Col(4, Big.Head(title, 110), Gap(20)); void Add(string s, Action a) => v.AddChild(new MenuRow(s, a, 62) { CustomMinimumSize = new(560, 0) });
         Add("Resume", () => done(null)); Add("Restart", () => H.Ask("Start this race again?", "Nothing from this run will be kept.", ("Go on racing", null), ("Restart", () => done(RaceExit.Restart)))); Add("Settings", () => H.Go(new SettingsScreen())); Add("Quit race", () => H.Ask("Leave this race?", "Nothing from this run will be kept.", ("Go on racing", null), ("Quit race", () => done(RaceExit.Quit))));
         v.GrowVertical = GrowDirection.Both; AddChild(At(v, 0, .5f, 0, .5f, 120, 0, 700, 0));
     }

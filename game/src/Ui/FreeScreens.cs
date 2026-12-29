@@ -17,13 +17,13 @@ public abstract partial class RoadScreen(Front f) : Screen
     protected virtual IEnumerable<Control> Extra() => [];
     protected void ShowRoad()
     {
-        Info?.QueueFree(); var c = Road; var v = Col(10, Ui.Head(c.Name, 58, Ui.Amber), new CourseMap(c.Id, Settings.TextScale > 1.2f || Lean ? 200 : 300), Para($"{Words.Place(c.Place)}. {c.LapLength / 1000:0.0} km" + (c.Main.Closed ? $" a lap, {c.Laps} laps as a rule." : ", one run."), Ui.Small + 2, Ui.Ash), Lean ? null : Para(c.Blurb, Ui.Body - 4), Lean ? null : Para($"{Words.Class((SpeedClass)Cls)} class: {Modes.ClassNote((SpeedClass)Cls)}", Ui.Small + 2)); foreach (var x in Extra()) v.AddChild(x);
+        Info?.QueueFree(); var c = Road; var v = Col(10, Big.Head(c.Name, 58, Ui.Amber), new CourseMap(c.Id, Big.Loud && Lean ? 130 : Big.Loud || Lean ? 200 : 300), Para($"{Words.Place(c.Place)}. {c.LapLength / 1000:0.0} km" + (c.Main.Closed ? $" a lap, {c.Laps} laps as a rule." : ", one run."), Ui.Small + 2, Ui.Ash), Lean ? null : Para(c.Blurb, Ui.Body - 4), Lean ? null : Para($"{Words.Class((SpeedClass)Cls)} class: {Modes.ClassNote((SpeedClass)Cls)}", Ui.Small + 2)); foreach (var x in Extra()) v.AddChild(x);
         Info = Panel(v, 28, 20); AddChild(At(Info, 1, 0, 1, 0, -Edge - InfoWide, 40, -Edge, 44)); if (Focus != null) FocusMoved();
     }
     Label? _help; protected void Rows(string go, Action start, params Item?[] rows)
     {
         var v = Col(0); foreach (var r in rows) if (r != null) { if (r is PanelRow p) p.MinWide = RowWide; v.AddChild(r); } _help = Para("", Ui.Small + 2, null, RowWide); var b = new PlateButton(go, start, 48) { SizeFlagsHorizontal = SizeFlags.ShrinkBegin, CustomMinimumSize = new(280, 0), Key = "go" };
-        AddChild(At(Col(16, Panel(v, 10, 8), b, _help), 0, 0, 0, 0, Edge, Top + 16, Edge + RowWide + 20, 0)); ShowRoad();
+        AddChild(At(Col(16, Panel(v, 10, 8), b, _help), 0, 0, 0, 0, Edge, 56 + Ui.PxBig(Ui.Title) * 1.12f, Edge + RowWide + 20, 0)); ShowRoad();
     }
     public override void FocusMoved() { if (_help != null && IsInstanceValid(_help)) _help.Text = Focus?.Help ?? ""; }
     protected static RaceConfig With(RaceConfig c, bool weapons) => new() { Course = c.Course, Class = c.Class, Mode = c.Mode, Laps = c.Laps, Entrants = c.Entrants, Seed = c.Seed, Weapons = weapons };
@@ -84,7 +84,7 @@ public partial class TrialScreen(Front f) : RoadScreen(f)
     protected override IEnumerable<Control> Extra()
     {
         _best = F.Career == null ? null : F.Store.LoadGhost(F.Slot, Road, (SpeedClass)Cls, Road.Main.Closed ? Road.Laps : 1); float t = 0; F.Career?.Data.BestTimes.TryGetValue($"{CourseId}/{(SpeedClass)Cls}", out t); yield return Gap(2);
-        yield return Row(30, Col(0, Ui.Label("Your best", Ui.Small, Ui.Ash), Ui.Head(t > 0 ? Ui.Clock(t) : "Not driven yet", t > 0 ? 64 : 44)), Col(0, Ui.Label("Best lap", Ui.Small, Ui.Ash), Ui.Head(_best != null ? Ui.Clock(_best.BestLap) : "None", _best != null ? 64 : 44)));
+        yield return Row(30, Col(0, Ui.Label("Your best", Ui.Small, Ui.Ash), Big.Head(t > 0 ? Ui.Clock(t) : "Not driven yet", t > 0 ? 64 : 44)), Col(0, Ui.Label("Best lap", Ui.Small, Ui.Ash), Big.Head(_best != null ? Ui.Clock(_best.BestLap) : "None", _best != null ? 64 : 44)));
     }
     protected override void Build() { Cls = _class; Title("Time trial"); Rows("Start", Start, RoadRow(), ClassRow(), ChoiceRow.Toggle("Ghost", _ghost, v => _ghost = v).Say("Your best run drives beside you. It cannot be touched.")); var all = Best(); AddChild(At(all, 0, 1, 0, 1, Edge, -Foot - 10, Edge + RowWide + 20, -Foot - 10)); all.GrowVertical = GrowDirection.Begin; }
     Control Best()
@@ -104,7 +104,7 @@ public partial class TrialResultScreen(Front f, RaceOutcome o, float old, bool b
     public override string? BackText => "Change the road";
     protected override void Build()
     {
-        var me = o.Rows!.First(r => r.Player == 0); var c = o.Sim.Course; Title(best ? "New best" : me.Finished ? "Run over" : "Not home", $"Time trial. {c.Name}, {Words.Class(o.Sim.Config.Class)} class"); float d = me.Time - old; var v = Col(6, Ui.Label("Time", Ui.Body, Ui.Ash), Ui.Head(me.Finished ? Ui.Clock(me.Time) : "No time", 170, best ? Ui.Lamp : Ui.Bone));
+        var me = o.Rows!.First(r => r.Player == 0); var c = o.Sim.Course; Title(best ? "New best" : me.Finished ? "Run over" : "Not home", $"Time trial. {c.Name}, {Words.Class(o.Sim.Config.Class)} class"); float d = me.Time - old; var v = Col(6, Ui.Label("Time", Ui.Body, Ui.Ash), Big.Head(me.Finished ? Ui.Clock(me.Time) : "No time", 170, best ? Ui.Lamp : Ui.Bone));
         if (me.Finished && old > 0) v.AddChild(Ui.Label($"{Math.Abs(d):0.000} s {(d < 0 ? "faster" : "slower")} than your best before", Ui.Body, d < 0 ? Ui.Ally : Ui.RedText)); else if (me.Finished) v.AddChild(Ui.Label("Your first time here. The ghost will wait for you.", Ui.Body)); if (float.IsFinite(me.BestLap) && me.BestLap > 0) v.AddChild(Ui.Label($"Best lap {Ui.Clock(me.BestLap)}", Ui.Body)); v.AddChild(Gap(16)); v.AddChild(Row(14, new PlateButton("Go again", again, 46) { First = true }, new PlateButton("Change the road", () => H.Back(), 46))); AddChild(At(v, 0, 0, 0, 0, Edge, Top + 60, Edge + 900, 0));
     }
     public override void Shown(bool again) => f.ShowYard(YardShot.Door);

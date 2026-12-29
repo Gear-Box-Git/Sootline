@@ -60,7 +60,7 @@ public partial class PartCard : PanelContainer
     public PartCard(Part p, Garage g, string? foot = null, Part? against = null, float width = 560)
     {
         MouseFilter = MouseFilterEnum.Ignore; AddThemeStyleboxOverride("panel", new StyleBoxFlat { BgColor = Ui.PanelColor, ContentMarginLeft = 30, ContentMarginRight = 30, ContentMarginTop = 20, ContentMarginBottom = 24 }); CustomMinimumSize = new(width, 0);
-        var v = new VBoxContainer(); v.AddThemeConstantOverride("separation", 0); AddChild(v); var name = Ui.Head(p.Name, 50, Ui.Amber); name.AutowrapMode = TextServer.AutowrapMode.WordSmart; v.AddChild(name); var then = g.Preview(p).then; var now = against == null ? g.Preview(p).now : g.Preview(against).then;
+        var v = new VBoxContainer(); v.AddThemeConstantOverride("separation", 0); AddChild(v); var name = Big.Head(p.Name, 50, Ui.Amber); name.AutowrapMode = TextServer.AutowrapMode.WordSmart; v.AddChild(name); var then = g.Preview(p).then; var now = against == null ? g.Preview(p).now : g.Preview(against).then;
         for (int i = 0; i < Bars.Names.Length; i++) v.AddChild(new BarRow(Bars.Names[i], now[i], then[i] - now[i]));
         v.AddChild(new Control { CustomMinimumSize = new(0, 12) }); var e = Text(PartList.Effects(p) + ".", Ui.Bone); v.AddChild(e); v.AddChild(Text(foot ?? p.Flavour, Ui.Ash));
     }
@@ -106,7 +106,7 @@ public partial class RadioStrip : Control
 {
     string _who = "", _text = ""; bool _hostile; float _t = 99, _life; readonly TextParagraph _p = new(); readonly Queue<(string, string, int)> _next = [];
     /// <summary>Where the strip hangs: its centre line as a share of the width.</summary>
-    public float Centre = .5f; public bool Low;
+    public float Centre = .5f; public bool Low; public float Lift = 118;
     public RadioStrip() { SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect); MouseFilter = MouseFilterEnum.Ignore; }
     public bool Busy => _t < _life; public string Speaker => Busy ? _who : "";
     public static float Seconds(string s) => 2.6f + s.Length * .062f;
@@ -120,8 +120,8 @@ public partial class RadioStrip : Control
     public override void _Process(double delta) { if (_t > _life + .1f) { if (_next.Count > 0) { var (a, b, c) = _next.Dequeue(); Say(a, b, c); } return; } _t += (float)delta; QueueRedraw(); }
     public override void _Draw()
     {
-        if (_t >= _life) return; float a = Mathf.Clamp(Math.Min(_t / .14f, (_life - _t) / .25f), 0, 1), slide = (1 - a) * -18; int n = Ui.Px(Ui.Body + 2), t = Ui.Px(Ui.Body - 2); float bust = 118 * (1 + (Settings.TextScale - 1) * .6f), w = Math.Min(820 * (1 + (Settings.TextScale - 1) * .5f), Size.X - 100);
-        _p.Clear(); _p.AddString("“" + _text + "”", Ui.Text, t); _p.Width = w - bust - 58; _p.LineSpacing = -2; var sz = _p.GetSize(); float h = Math.Max(bust, n * 1.1f + sz.Y + 30), x = Math.Clamp(Size.X * Centre - w * .5f, 30, Size.X - w - 30), y = (Low ? Size.Y - h - 118 : 34) + slide; var r = new Rect2(x, y, w, h);
+        if (_t >= _life) return; float a = Mathf.Clamp(Math.Min(_t / .14f, (_life - _t) / .25f), 0, 1), slide = (1 - a) * -18; int n = Ui.Px(Ui.Body + 2), t = Ui.Px(Ui.Body - 2); float bust = 118 * (1 + (Settings.TextScale - 1) * .6f), w = Math.Min(Big.Loud && Low ? 960 : 820, Size.X - 100);
+        _p.Clear(); _p.AddString("“" + _text + "”", Ui.Text, t); _p.Width = w - bust - 58; _p.LineSpacing = -2; var sz = _p.GetSize(); float h = Math.Max(bust, n * 1.1f + sz.Y + 30), x = Math.Clamp(Size.X * Centre - w * .5f, 30, Size.X - w - 30), y = (Low ? Size.Y - h - Lift : 34) + slide; var r = new Rect2(x, y, w, h);
         Ui.Plate(this, r, Ui.PanelColor with { A = .95f * a }); Faces.Draw(this, _who, new(x, y, bust, h), a); Ui.Edge(this, new(x + bust, y, 7, h), _hostile, a); Ui.Write(this, Ui.Stencil, Faces.Name(_who), new(x + bust + 32, y + 14 + n * .8f), n, Ui.Amber with { A = a }, 0); _p.Draw(GetCanvasItem(), new(x + bust + 32, y + 16 + n * 1.02f), Ui.Bone with { A = a });
     }
 }

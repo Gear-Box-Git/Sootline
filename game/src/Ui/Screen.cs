@@ -1,6 +1,13 @@
 using Godot;
 namespace Sootline.Game;
 
+/// <summary>Headings are large to begin with, so they take only part of the text size setting. Loud is true at the two largest sizes, where pages drop what they can spare.</summary>
+public static class Big
+{
+    public static bool Loud => Settings.TextScale > 1.2f;
+    public static Label Head(string s, int size = Ui.Heading, Color? c = null) => Ui.Head(s, Mathf.RoundToInt(Ui.PxBig(size) / Settings.TextScale), c);
+}
+
 public enum Shade : byte { None, Left, Sides, Full }
 
 /// <summary>
@@ -60,10 +67,10 @@ public abstract partial class Screen : Control
     /// <summary>Page title in the top left corner, as on the workshop picture, with an optional line under it.</summary>
     protected Control Title(string s, string? under = null)
     {
-        var v = Col(2, Ui.Head(s, Ui.Title)); if (under != null) v.AddChild(Ui.Label(under, Ui.Small + 4, Ui.Bone with { A = .86f })); AddChild(At(v, 0, 0, 0, 0, Edge, 26, Edge + 900, 26)); return v;
+        var v = Col(2, Big.Head(s, Ui.Title)); if (under != null) v.AddChild(Ui.Label(under, Ui.Small + 4, Ui.Bone with { A = .86f })); AddChild(At(v, 0, 0, 0, 0, Edge, 26, Edge + 900, 26)); return v;
     }
     /// <summary>Height left clear for the title and the hint line at the current text size.</summary>
-    protected static float Top => 40 + Ui.Px(Ui.Title) * 1.12f + Ui.Px(Ui.Small + 4) * 1.3f;
+    protected static float Top => 40 + Ui.PxBig(Ui.Title) * 1.12f + Ui.Px(Ui.Small + 4) * 1.3f;
     protected static float Foot => 38 + Ui.Px(Ui.Small) * 1.7f;
 }
 

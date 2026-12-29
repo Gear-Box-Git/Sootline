@@ -30,7 +30,7 @@ public partial class FirstRunScreen(Action done) : Screen
     protected override void Build()
     {
         Title("Before you start", "All of this can be changed later in Settings."); var rows = SettingRows.Comfort(this).Concat(SettingRows.Assist()).ToArray(); var col = Col(0, rows); var go = new PlateButton("Continue", () => { SettingsFile.FirstRunDone = true; SettingsFile.Save(); done(); }) { First = true };
-        var scroll = new ScrollBox(col); var side = Col(14, Ui.Head("Controls found", 46, Ui.Amber), Para(Devices(), Ui.Body - 2), Gap(6), Para("This is how text looks at this size. Red means trouble, and trouble also has teeth.", Ui.Body - 2), Sample(), Gap(10), go); AddChild(At(scroll, 0, 0, .60f, 1, Edge, Top + 10, -20, -Foot)); AddChild(At(Panel(side, 34, 26), .60f, 0, 1, 0, 20, Top + 10, -Edge, Top + 20));
+        var scroll = new ScrollBox(col); var side = Col(14, Big.Head("Controls found", 46, Ui.Amber), Para(Devices(), Ui.Body - 2), Gap(6), Big.Loud ? null : Para("This is how text looks at this size. Red means trouble, and trouble also has teeth.", Ui.Body - 2), Sample(), Gap(10), go); AddChild(At(scroll, 0, 0, .60f, 1, Edge, Top + 10, -20, -Foot)); AddChild(At(Panel(side, 34, 26), .60f, 0, 1, 0, 20, Top + 10, -Edge, Top + 20));
     }
     static Control Sample() { var c = new HBoxContainer(); c.AddThemeConstantOverride("separation", 14); c.AddChild(new UiTag("Vex", TagStyle.Red)); c.AddChild(new UiTag("Hob", TagStyle.Ally)); c.AddChild(new UiPips(12, 7) { CustomMinimumSize = new(220, 26), SizeFlagsVertical = SizeFlags.ShrinkCenter }); return c; }
     static string Devices() { var l = InputHub.AllPads.Select(p => $"Pad {p + 1}: {InputHub.NameOf(p)}").ToList(); l.Add("Keyboard. One can seat two players."); if (InputHub.PadCount == 0) l.Insert(0, "No pad yet. Plug one in at any time."); return string.Join("\n", l); }
@@ -43,14 +43,14 @@ public partial class TitleScreen(Front f) : Screen
     void AskQuit() => H.Ask("Leave the yard?", "Everything is saved.", ("Stay", null), ("Quit", () => GetTree().Quit()));
     protected override void Build()
     {
-        AddChild(At(Ui.Head("Sootline", 190), 0, 0, 0, 0, Edge, 30, 1200, 260)); var v = Col(0); AddChild(At(v, 0, 1, 0, 1, Edge - 14, -Foot - Rows() * Ui.Px(56) * 1.24f - 60, 640, 0));
+        AddChild(At(Big.Head("Sootline", Big.Loud ? 120 : 190), 0, 0, 0, 0, Edge, 30, 1200, 260)); var v = Col(0); AddChild(At(v, 0, 1, 0, 1, Edge - 14, -Foot - Rows() * Ui.PxBig(Line) * 1.24f - 60, 640, 0));
         string Side() => f.Career is { } c ? c.Data.Duel != null ? $"{Speech.Short(c.Data.Duel.Rival)} is waiting" : $"Night {c.Current}" : "";
-        void Add(string s, string note, Action a, string side = "") { var r = new MenuRow(s, a, 56) { Side = side, CustomMinimumSize = new(500, 0), OnFocus = () => _note!.Text = note }; v.AddChild(r); }
+        void Add(string s, string note, Action a, string side = "") { var r = new MenuRow(s, a, Line) { Side = side, CustomMinimumSize = new(500, 0), OnFocus = () => _note!.Text = note }; v.AddChild(r); }
         _note = Ui.Label("", Ui.Body - 2, Ui.Bone); AddChild(At(_note, 0, 1, 1, 1, Edge + 4, -Foot - 14, -Edge, -Foot + 40));
         Add("Season", Modes.Get(GameMode.Season).Blurb, f.Season, Side()); Add("Quick race", Modes.Get(GameMode.QuickRace).Blurb, () => H.Go(new QuickScreen(f, false))); Add("Party", Modes.Get(GameMode.Party).Blurb, () => H.Go(new PartyScreen(f))); Add("Time trial", Modes.Get(GameMode.TimeTrial).Blurb, () => H.Go(new TrialScreen(f))); Add("Duel", Modes.Get(GameMode.Duel).Blurb, () => H.Go(new QuickScreen(f, true)));
         Add("Practice", "No clock and nobody to beat. Try every move.", () => H.Go(new PracticeScreen(f))); Add("Settings", "Picture, sound, controls, comfort and driving help.", () => H.Go(new SettingsScreen())); Add("Credits", "Who and what this is made of.", () => H.Go(new CreditsScreen())); Add("Quit", "Back to dry land.", AskQuit);
     }
-    static int Rows() => 9;
+    static int Rows() => 9; static int Line => Big.Loud ? 52 : 56;
     public override void Shown(bool again) { f.Night = null; if (f.Yard.Shot != YardShot.Title || f.Stage.Scene != f.Yard) f.ShowYard(YardShot.Title); f.Mood("menu"); f.Radio.Hush(); PlayerInput.AssignDefaults(1); }
 }
 
@@ -68,7 +68,7 @@ public partial class SavesScreen(Front f) : Screen
         }
         AddChild(At(v, 0, 0, 0, 0, Edge, Top + 16, Edge + 900, 0));
     }
-    static string About(ProfileSave p) { var c = new Campaign(p); var e = c.Event(c.Current); return $"Season {p.Season}, night {e.Number}: {e.Name}. {p.Garage.Scrap} scrap, {Totals.Get(p.Totals, Stat.Wins)} wins, {Totals.Get(p.Totals, Stat.DuelsWon)} duels won"; }
+    static string About(ProfileSave p) { var c = new Campaign(p); var e = c.Event(c.Current); return $"Season {p.Season}, night {e.Number}: {e.Name}. {p.Garage.Scrap} scrap, {N(Stat.Wins, "win")}, {N(Stat.DuelsWon, "duel")} won"; string N(Stat s, string w) { int n = Totals.Get(p.Totals, s); return $"{n} {w}{(n == 1 ? "" : "s")}"; } }
     public override IEnumerable<(Act, string)> Hints => [(Act.Extra, "Delete")];
     public override bool Pressed(Act a)
     {
@@ -86,15 +86,15 @@ public partial class CreditsScreen : Screen
     static string Read(string name) { using var s = typeof(CreditsScreen).Assembly.GetManifestResourceStream(name); if (s == null) return ""; using var r = new StreamReader(s); return r.ReadToEnd(); }
     protected override void Build()
     {
-        Title("Credits"); var v = Col(12); v.AddChild(Ui.Head("Sootline", 70, Ui.Amber)); v.AddChild(Para("Race patched-up cargo craft through a dying industrial city, and settle every score you start.", Ui.Body)); Label Plain(string s, Color? c = null) => Para(s.Replace("`", ""), Ui.Small + 2, c);
+        Title("Credits"); var v = Col(12); v.AddChild(Big.Head("Sootline", 70, Ui.Amber)); v.AddChild(Para("Race patched-up cargo craft through a dying industrial city, and settle every score you start.", Ui.Body)); Label Plain(string s, Color? c = null) => Para(s.Replace("`", ""), Ui.Small + 2, c);
         bool head = true; foreach (var raw in Read("CREDITS.md").Split('\n'))
         {
-            var s = raw.Trim(); if (s == "" || s.StartsWith("|--")) continue; if (s.StartsWith('#')) { string t = s.TrimStart('#', ' '); v.AddChild(Gap(14)); v.AddChild(Ui.Head(t, 50, Ui.Amber)); continue; }
+            var s = raw.Trim(); if (s == "" || s.StartsWith("|--")) continue; if (s.StartsWith('#')) { string t = s.TrimStart('#', ' '); v.AddChild(Gap(14)); v.AddChild(Big.Head(t, 50, Ui.Amber)); continue; }
             if (s.StartsWith('|')) { if (head) { head = false; continue; } var p = s.Trim('|').Split('|').Select(x => x.Trim()).ToArray(); v.AddChild(Col(0, Ui.Label(p[0], Ui.Body), Plain(string.Join(". ", p.Skip(1)), Ui.Ash))); continue; } v.AddChild(Plain(s.TrimStart('-', ' ')));
         }
-        v.AddChild(Gap(14)); v.AddChild(Ui.Head("Godot Engine licence", 50, Ui.Amber)); v.AddChild(Plain(Engine.GetLicenseText(), Ui.Ash)); v.AddChild(Ui.Head("Parts of the engine by others", 50, Ui.Amber));
+        v.AddChild(Gap(14)); v.AddChild(Big.Head("Godot Engine licence", 50, Ui.Amber)); v.AddChild(Plain(Engine.GetLicenseText(), Ui.Ash)); v.AddChild(Big.Head("Parts of the engine by others", 50, Ui.Amber));
         foreach (var d in Engine.GetCopyrightInfo()) { var parts = d["parts"].AsGodotArray<Godot.Collections.Dictionary>(); v.AddChild(Col(0, Ui.Label(d["name"].AsString(), Ui.Small + 2), Plain(string.Join("; ", parts.SelectMany(q => q["copyright"].AsStringArray()).Distinct().Take(4)) + ". " + string.Join(", ", parts.Select(q => q["license"].AsString()).Distinct()), Ui.Ash))); }
-        v.AddChild(Ui.Head("Fonts: SIL Open Font License 1.1", 50, Ui.Amber)); v.AddChild(Plain(Read("OFL-BigShouldersStencil.txt"), Ui.Ash)); v.AddChild(Plain(Read("OFL-BarlowCondensed.txt").Split('\n')[0], Ui.Ash)); v.AddChild(Gap(60)); _s = new ScrollBox(v); AddChild(At(_s, 0, 0, 0, 1, Edge, Top - 20, Edge + 1240, -Foot));
+        v.AddChild(Big.Head("Fonts: SIL Open Font License 1.1", 50, Ui.Amber)); v.AddChild(Plain(Read("OFL-BigShouldersStencil.txt"), Ui.Ash)); v.AddChild(Plain(Read("OFL-BarlowCondensed.txt").Split('\n')[0], Ui.Ash)); v.AddChild(Gap(60)); _s = new ScrollBox(v); AddChild(At(_s, 0, 0, 0, 1, Edge, Top - 20, Edge + 1240, -Foot));
     }
     public override void Tick(float dt) { float d = 0; if (PlayerInput.Held(0, Act.MenuDown)) d = 1; if (PlayerInput.Held(0, Act.MenuUp)) d = -1; _hold = Mathf.Lerp(_hold, d, 1 - Mathf.Exp(-9 * dt)); if (Math.Abs(_hold) > .02f) _s.ScrollVertical += (int)Math.Round(_hold * 1500 * dt); }
 }

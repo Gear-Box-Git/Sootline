@@ -21,7 +21,7 @@ public partial class ResultsScreen(Front f, RaceReport r, RaceOutcome o, int act
         }
         AddChild(At(left, 0, 0, 0, 0, Edge, y, Edge + w, 0)); var right = Col(12); var sc = new ScrollBox(right); AddChild(At(sc, 0, 0, 1, 1, Edge + w + 40, 44, -Edge, -Foot - Ui.Px(Ui.Body) * 2.1f - 20)); void Add(Control k, string sfx = "", float gap = .3f) { right.AddChild(k); if (still) return; k.Modulate = new(1, 1, 1, 0); _show.Add((t, () => { k.CreateTween().TweenProperty(k, "modulate:a", 1f, .14); if (sfx != "") Sound.Ui(sfx); })); t += gap; }
         // scrap
-        _sum = r.Scrap.Sum(l => l.Amount); var box = Col(4); var total = _scrap = Ui.Head($"{(still ? _sum : 0)} scrap", 52, Ui.Amber); box.AddChild(total); foreach (var l in r.Scrap) box.AddChild(Pair(l.Text, "+" + l.Amount)); box.AddChild(Pair(r.Event.Bonus.Text, r.Bonus ? "Bonus done" : "Bonus missed", r.Bonus ? Ui.Ally : Ui.Ash)); box.AddChild(Pair("In your tin now", c.Garage.Scrap.ToString())); Add(Panel(box, 26, 14), "scrap", .45f); _shown = still ? _sum : 0;
+        _sum = r.Scrap.Sum(l => l.Amount); var box = Col(4); var total = _scrap = Big.Head($"{(still ? _sum : 0)} scrap", 52, Ui.Amber); box.AddChild(total); foreach (var l in r.Scrap) box.AddChild(Pair(l.Text, "+" + l.Amount)); box.AddChild(Pair(r.Event.Bonus.Text, r.Bonus ? "Bonus done" : "Bonus missed", r.Bonus ? Ui.Ally : Ui.Ash)); box.AddChild(Pair("In your tin now", c.Garage.Scrap.ToString())); Add(Panel(box, 26, 14), "scrap", .45f); _shown = still ? _sum : 0;
         if (r.Vouched) Add(Note("Marl signed you through to the next night."), "confirm");
         // grudges: one line for each rival, with what happened in order
         foreach (var g in r.Grudges.GroupBy(x => x.Rival).Select(g => (id: g.Key, all: g.ToList())).Where(g => g.all.Sum(x => x.Delta) != 0).OrderByDescending(g => Math.Abs(g.all.Sum(x => x.Delta)))) { int d = g.all.Sum(x => x.Delta), end = c.Data.Grudges.Score(g.id); string why = c.Data.Grudges.Get(g.id).Reason; Add(new GrudgeMove(g.id, end - d, end, why), "move", .38f); }
@@ -35,9 +35,9 @@ public partial class ResultsScreen(Front f, RaceReport r, RaceOutcome o, int act
     static Control Note(string s, Color? c = null) => Panel(Para(s, Ui.Body - 2, c), 26, 12);
     public override void Shown(bool again)
     {
-        if (again) return; f.Radio.Centre = .5f; f.Radio.Low = true; if (r.Vouched) f.Radio.Say(f.Lines.Pick(Speech.Marl, Moment.Vouched)); else if (!r.Met) f.Radio.Say(f.Lines.Pick(Speech.Marl, Moment.Missed)); else if (Core.Lines.For(Speech.Marl, Moment.After, r.Event.Number) is { Length: > 0 } l) f.Radio.Say(l[0]);
+        if (again) return; f.Radio.Centre = Big.Loud ? .27f : .5f; f.Radio.Lift = Big.Loud ? 36 : 118; f.Radio.Low = true; if (r.Vouched) f.Radio.Say(f.Lines.Pick(Speech.Marl, Moment.Vouched)); else if (!r.Met) f.Radio.Say(f.Lines.Pick(Speech.Marl, Moment.Missed)); else if (Core.Lines.For(Speech.Marl, Moment.After, r.Event.Number) is { Length: > 0 } l) f.Radio.Say(l[0]);
     }
-    public override void Closed() { f.Radio.Low = false; }
+    public override void Closed() { f.Radio.Low = false; f.Radio.Lift = 118; }
     public override void Tick(float dt)
     {
         _t += dt; while (_show.Count > 0 && _show[0].at <= _t) { var a = _show[0].act; _show.RemoveAt(0); a(); } if (_show.Count == 0) _all = true;
@@ -66,8 +66,8 @@ public partial class DuelScreen(Front f) : Screen
     public override Shade Shade => Shade.Sides; public override string? BackText => "To the yard";
     protected override void Build()
     {
-        var c = f.Career!; var d = c.Data.Duel!; var rows = c.Data.Grudges.Rows(); var top = rows.Where(r => r.Rival == d.Rival).Concat(rows.Where(r => r.Rival != d.Rival)).Take(Settings.TextScale > 1.2f ? 2 : 3); Title("Grudges"); var v = Col(12); foreach (var r in top) v.AddChild(new StaticGrudge(r, 620, 122)); AddChild(At(v, 0, 0, 0, 0, Edge, 40 + Ui.Px(Ui.Title) * 1.1f, Edge + 620, 0));
-        string who = Speech.Short(d.Rival); var right = Col(4, Right(Ui.Head("Settle it", 126)), Right(Ui.Label("One lap. Loser hands over a part.", Ui.Body)), Gap(14)); string win = d.RivalStake != null ? PartList.Get(d.RivalStake).Name : $"{Campaign.EmptyHandsPurse} scrap", lose = d.SevenStake != null ? PartList.Get(d.SevenStake).Name : "Nothing. You have only starter parts";
+        var c = f.Career!; var d = c.Data.Duel!; var rows = c.Data.Grudges.Rows(); var top = rows.Where(r => r.Rival == d.Rival).Concat(rows.Where(r => r.Rival != d.Rival)).Take(Settings.TextScale > 1.2f ? 2 : 3); Title("Grudges"); var v = Col(12); foreach (var r in top) v.AddChild(new StaticGrudge(r, 620, 122)); AddChild(At(v, 0, 0, 0, 0, Edge, 40 + Ui.PxBig(Ui.Title) * 1.1f, Edge + 620, 0));
+        string who = Speech.Short(d.Rival); var right = Col(4, Right(Big.Head("Settle it", 126)), Right(Ui.Label("One lap. Loser hands over a part.", Ui.Body)), Gap(14)); string win = d.RivalStake != null ? PartList.Get(d.RivalStake).Name : $"{Campaign.EmptyHandsPurse} scrap", lose = d.SevenStake != null ? PartList.Get(d.SevenStake).Name : "Nothing. You have only starter parts";
         var stake = Panel(Col(2, Ui.Label("If you win, you get", Ui.Small, Ui.Ash), Para(win, Ui.Body + 2, Ui.Lamp, 420), Gap(6), Ui.Label($"If {who} wins, {Speech.Subject(d.Rival)} gets", Ui.Small, Ui.Ash), Para(lose, Ui.Body + 2, null, 420)), 26, 16); stake.SizeFlagsHorizontal = SizeFlags.ShrinkEnd; right.AddChild(stake); right.GrowHorizontal = GrowDirection.Begin; AddChild(At(right, 1, 0, 1, 0, -Edge, 34, -Edge, 34));
         var bar = Row(14, new PlateButton("Settle it", f.RunDuel, 48) { First = true }, new PlateButton("Walk away", Walk, 48)); bar.GrowVertical = GrowDirection.Begin; AddChild(At(bar, 0, 1, 0, 1, Edge, -44, Edge + 600, -44));
         static Label Right(Label l) { l.HorizontalAlignment = HorizontalAlignment.Right; return l; }
@@ -75,7 +75,7 @@ public partial class DuelScreen(Front f) : Screen
     }
     public override void Shown(bool again)
     {
-        var c = f.Career!; var d = c.Data.Duel!; f.ShowPlace(Modes.DuelCourse(d.CourseId), PlaceShot.Grid, [(MetaRules.Seven, Outfit.Seven(c)), (d.Rival, Outfit.Rival(d.Rival, c.Data.Grudges))]); Sound.PlayMusic("duel"); Sound.Ambience(Sfx.AmbCity, .5f); if (again) return; Sound.Sting("duel_sting"); f.Radio.Centre = .5f; f.Radio.Low = true;
+        var c = f.Career!; var d = c.Data.Duel!; f.ShowPlace(Modes.DuelCourse(d.CourseId), PlaceShot.Grid, [(MetaRules.Seven, Outfit.Seven(c)), (d.Rival, Outfit.Rival(d.Rival, c.Data.Grudges))]); Sound.PlayMusic("duel"); Sound.Ambience(Sfx.AmbCity, .5f); if (again) return; Sound.Sting("duel_sting"); f.Radio.Centre = Big.Loud ? .6f : .5f; f.Radio.Low = true;
         f.Radio.Say(f.Lines.Pick(d.Rival, Moment.DuelDemand), -1); if (!c.Data.LessonsSeen.Contains(nameof(Skill.Duel))) { c.Data.LessonsSeen.Add(nameof(Skill.Duel)); f.Save(); f.Radio.Say(Core.Lines.For(Speech.Marl, Moment.Lesson, (int)Skill.Duel)[0], 0, true); }
     }
     public override void Closed() => f.Radio.Low = false;
@@ -88,7 +88,7 @@ public partial class DuelResultScreen(Front f, DuelReport r) : Screen
     protected override void Build()
     {
         string who = Speech.Short(r.Rival); Title(r.Outcome switch { DuelOutcome.Won => "You won it", DuelOutcome.Lost => $"{who} won it", _ => "Dead heat" }, r.Text); var v = Col(16); var g = f.Career!.Data.Grudges.Rows().First(x => x.Rival == r.Rival); v.AddChild(new StaticGrudge(g, 700, 130));
-        if (r.PartLost != null) v.AddChild(Panel(Col(4, Ui.Label("Gone from your craft", Ui.Small, Ui.Ash), Ui.Head(PartList.Get(r.PartLost).Name, 50, Ui.RedText), Para($"{who} races with it now. Beat {Speech.Object(r.Rival)} in another duel to get it back.", Ui.Small + 4, null, 640)))); foreach (var p in r.Paints) v.AddChild(Panel(Ui.Label($"New paint: {p.Name}", Ui.Body, Ui.Lamp), 26, 12));
+        if (r.PartLost != null) v.AddChild(Panel(Col(4, Ui.Label("Gone from your craft", Ui.Small, Ui.Ash), Big.Head(PartList.Get(r.PartLost).Name, 50, Ui.RedText), Para($"{who} races with it now. Beat {Speech.Object(r.Rival)} in another duel to get it back.", Ui.Small + 4, null, 640)))); foreach (var p in r.Paints) v.AddChild(Panel(Ui.Label($"New paint: {p.Name}", Ui.Body, Ui.Lamp), 26, 12));
         v.AddChild(new PlateButton(r.PartWon != null ? "Bring it to the yard" : "To the yard", () => f.Hub(), 46) { First = true, SizeFlagsHorizontal = SizeFlags.ShrinkBegin }); AddChild(At(v, 0, 0, 0, 0, Edge, Top + 30, Edge + 700, 0));
     }
     public override void Shown(bool again) { if (again) return; f.Radio.Centre = .62f; f.Radio.Say(f.Lines.Pick(r.Rival, r.Outcome == DuelOutcome.Won ? Moment.DuelLost : Moment.DuelWon, 0, Campaign.IsOwnPart(r.Rival, r.PartWon ?? r.PartLost)), r.Outcome == DuelOutcome.Won ? 0 : -1); Sound.RivalSting(r.Rival); }

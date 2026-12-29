@@ -70,7 +70,7 @@ public partial class PaintScreen(Front f) : Screen
     Label? _name, _how; Campaign C => f.Career!;
     protected override void Build()
     {
-        var g = C.Garage; Title("Paint", $"{g.Paints.Count} of {Paints.All.Length} earned"); _name = Ui.Head("", 54, Ui.Amber); _how = Para("", Ui.Body - 2, null, 520); var grid = new GridContainer { Columns = 3, MouseFilter = MouseFilterEnum.Ignore }; grid.AddThemeConstantOverride("h_separation", 10); grid.AddThemeConstantOverride("v_separation", 10);
+        var g = C.Garage; Title("Paint", $"{g.Paints.Count} of {Paints.All.Length} earned"); _name = Big.Head("", 54, Ui.Amber); _how = Para("", Ui.Body - 2, null, 520); var grid = new GridContainer { Columns = 3, MouseFilter = MouseFilterEnum.Ignore }; grid.AddThemeConstantOverride("h_separation", 10); grid.AddThemeConstantOverride("v_separation", 10);
         foreach (var p in Paints.All) { bool have = g.Paints.Contains(p.Id); int n = Math.Min(p.Count, Totals.Get(C.Data.Totals, p.Need)); grid.AddChild(new PaintTin(p, have, g.Paint == p.Id, have ? "" : $"{Count(p, n)} of {Count(p, p.Count)}", () => { g.Paint = p.Id; f.Save(); f.Dress(); H.Toast($"{p.Name} it is."); Rebuild(); }) { First = g.Paint == p.Id, OnFocus = () => { f.Dress(null, p.Id); _name.Text = p.Name; _how.Text = p.How; } }); }
         AddChild(At(new ScrollBox(grid), 0, 0, 0, 1, Edge, Top + 16, Edge + 724, -Foot)); var card = Panel(Col(4, _name, _how)); AddChild(At(card, 1, 0, 1, 0, -Edge - 576, 44, -Edge, 50));
     }
