@@ -71,9 +71,9 @@ public partial class ChaseCamera : Camera3D
         _fwd = _fwd.Slerp(want, Ease(c.State == CraftState.Spinning ? 2 : 6.5f, dt)).Normalized(); _up = _up.Lerp(level, Ease(4.5f, dt)).Normalized();
 
         // --- height: a critically damped follow on water and in the air, tight on road
-        float w = water ? 3.4f : c.Airborne ? 9 : 26, acc = w * w * (p.Y - _y) - 2 * w * _yVel; _yVel += acc * dt; _y += _yVel * dt;
+        float w = water ? 4.2f : c.Airborne ? 9 : 26, acc = w * w * (p.Y - _y) - 2 * w * _yVel; _yVel += acc * dt; _y += _yVel * dt;
         if (dt > .034f) _y = Mathf.Lerp(_y, p.Y, .5f);
-        float slack = water ? 2.0f : 1.2f; if (Mathf.Abs(p.Y - _y) > slack) { _y = p.Y - Mathf.Sign(p.Y - _y) * slack; }
+        float slack = water ? 1.35f : 1.2f; if (Mathf.Abs(p.Y - _y) > slack) { _y = p.Y - Mathf.Sign(p.Y - _y) * slack; }
         var anchor = new Vector3(p.X, _y, p.Z);
 
         // --- lens. Narrow panes open the vertical angle so the road ahead is as wide as in a full view.

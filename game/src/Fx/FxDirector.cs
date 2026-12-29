@@ -67,7 +67,7 @@ public partial class FxDirector : Node3D
     static Color Lin(string hex, float energy) { var c = new Color(hex).SrgbToLinear(); return new(c.R * energy, c.G * energy, c.B * energy, 1); }
     static Color Mul(Color c, float k) => new(c.R * k, c.G * k, c.B * k, c.A);
     static Color A(Color c, float a) => new(c.R, c.G, c.B, a);
-    static readonly Color Hot = new(2.5f, 1.55f, .42f), Bone = Lin("#d9cfbb", 1), Amber = Lin("#ffc68c", 1), Violet = new(.50f, .46f, 1f), Grey = new(.42f, .40f, .37f), Soot = new(.10f, .092f, .085f), Foam = new(.92f, .96f, .90f), Mist = new(.80f, .86f, .80f);
+    static readonly Color Hot = new(2.5f, 1.55f, .42f), Bone = Lin("#d9cfbb", 1), Amber = Lin("#ffc68c", 1), Violet = new(.46f, .36f, 1.2f), Grey = new(.42f, .40f, .37f), Soot = new(.10f, .092f, .085f), Foam = new(.92f, .96f, .90f), Mist = new(.80f, .86f, .80f);
 
     /// <summary>Told when lightning should light the whole sky, 0 to 1. The scenery may listen; reduced flash is already applied.</summary>
     public static Action<float>? SkyFlash;
@@ -103,7 +103,7 @@ public partial class FxDirector : Node3D
     void Spark(Vector3 p, Vector3 v, float life, float width, float stretch, Color c, float grav = 16, float drag = .8f) => Emit(_streak, p, v, life, width, drag, grav, c, 0, stretch, c.B > c.R ? 1 : 0);
     /// <summary>A steady line. length is measured along v; the line drifts by v.</summary>
     void Line(Vector3 p, Vector3 v, float length, float life, float width, Color c, int kind = 1) => Emit(_streak, p, v, life, width, 0, 0, c, kind, length / Mathf.Max(.1f, v.Length()), 0);
-    void Drop(Vector3 p, Vector3 v, float life, float width, Color c) => Emit(_streak, p, v, life, width, .3f, 26, c, 2, .035f, 0);
+    void Drop(Vector3 p, Vector3 v, float life, float width, Color c) => Emit(_streak, p, v, life, width, .3f, 26, c, 2, .013f, 0);
     void Smoke(Vector3 p, Vector3 v, float life, float size, float grow, Color c, float heat = 0, float delay = 0, float lift = 1.5f) => Emit(_puff, p, v, life, size, 2.2f, -lift, c, 0, grow, heat, delay);
     void Fire(Vector3 p, Vector3 v, float life, float size, float grow, Color c, float delay = 0) => Emit(_puff, p, v, life, size, 2.6f, -4, c, 1, grow, 0, delay);
     /// <summary>mist: 0 is beads and sheets, 1 is fine haze.</summary>

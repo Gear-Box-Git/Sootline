@@ -4,13 +4,13 @@ namespace Sootline.Game;
 
 /// <summary>
 /// Developer switch --fxdemo name: holds two or three craft in formation on a plain test course, then stages one effect at
-/// 6 s of simulation time. Extra switches: --stage x,y,z watches from a fixed offset in craft space.
+/// 6 s of simulation time. Extra switches: --stage x,y,z watches from a fixed offset in craft space, --calm turns on reduced flash and shake.
 /// This is the only presentation code that touches the simulation, and only runs from the switch.
 /// </summary>
 public sealed class FxDemo(string name, LaunchArgs args)
 {
     public const float Trigger = 6;
-    public const string Names = "slug hound slughit houndhit nearmiss shield block reflect cover drain wall bump slam strike charge pass ground burst sky wreck rejoin turbo draft lowhull finish wake leap waterwall";
+    public const string Names = "slug hound slughit houndhit nearmiss shield block reflect cover drain wall bump slam strike charge pass ground burst sky wreck rejoin turbo draft lowhull finish wake leap waterwall wavehit lookback none";
     readonly string _name = name; float _last = -1;
 
     public static Course CourseFor(string name)
@@ -24,6 +24,7 @@ public sealed class FxDemo(string name, LaunchArgs args)
     /// <summary>Gives the test course some dusk and bloom when the real scenery has not set its own.</summary>
     public void Dress(RaceView race)
     {
+        if (args.Has("calm")) Settings.ReducedFlash = Settings.ReducedShake = true;
         if (args.Has("stage")) { var v = args.Get("stage", "0,3,8").Split(',').Select(s => float.Parse(s, System.Globalization.CultureInfo.InvariantCulture)).ToArray(); foreach (var p in race.Panes) p.Camera.Stage = new(v[0], v[1], v[2]); }
         foreach (var n in race.World.FindChildren("*", "WorldEnvironment", true, false))
         {
@@ -77,6 +78,7 @@ public sealed class FxDemo(string name, LaunchArgs args)
             case "burst": if (At(0)) { me.Charged = true; me.ChargeLeft = .5f; } break;
             case "wreck" or "rejoin": if (At(0)) { me.Hull = 1; Shoot(sim, other, me, PadKind.Slug, default); } if (_name == "rejoin" && me.State == CraftState.Wrecked && me.StateTime < 2.5f) me.StateTime = 2.5f; break;
             case "turbo": if (At(0)) me.TurboTank = 2.5f; mine.Turbo = t >= 0; break;
+            case "lookback": mine.LookBack = t >= 0; Hold(sim, other, me, -16, 3, me.Speed); break;
             case "draft": if (t > 0) Hold(sim, other, me, 13, me.Lat, me.Speed); break;
             case "lowhull": if (t > 0) me.Hull = args.Num("hull", 18); break;
             case "finish": if (At(0)) { me.Progress = sim.Course.LapLength * sim.Laps - 12; me.Lap = sim.Laps; } break;
