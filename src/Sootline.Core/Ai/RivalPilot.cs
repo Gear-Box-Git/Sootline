@@ -32,7 +32,7 @@ public sealed partial class RivalPilot : IPilot
     public RivalPilot(RaceSim sim, int craft, RivalProfile profile, RivalMind mind, HuntBoard board)
     {
         _sim = sim; _i = craft; _me = sim.Craft[craft]; Profile = profile; Mind = mind; _board = board; _n = sim.Craft.Length;
-        _book = LineBook.For(sim.Course, sim.Config.Class); _top = sim.TopSpeed * _me.Stats.Speed;
+        _book = LineBook.For(sim.Course, sim.Config.Class); _top = sim.TopSpeed * _me.Stats.TopSpeed;
         _rng = new Rng(sim.Config.Seed * 7919 + (ulong)craft * 104729 + 17);
         _skill = profile.SkillAt(mind.Level ?? RivalProfile.Level(mind.Difficulty), sim.Course.Place);
         // Everyone has good days and bad days.

@@ -10,6 +10,8 @@ public static class Tuning
 
     // Class top speeds in m/s: Rated, Overdue, Unsafe, Unlicensed.
     public static readonly float[] ClassSpeed = [80f, 91f, 102f, 114f];
+    /// <summary>Share of the Speed stat that reaches top speed.</summary>
+    public const float EngineShare = .25f;
     public const float Accel = 34f, BrakeDecel = 62f, CoastDrag = .22f;
     public const float HoverHeight = 1.25f, HoverRange = 3.2f, HoverSpring = 190f, HoverDamp = 21f, HoverPull = 26f;
     public const float Gravity = 34f;
@@ -89,5 +91,10 @@ public static class Handling
 public struct CraftStats
 {
     public float Speed = 1, Accel = 1, Turbo = 1, Shield = 1, Rockets = 1, Grip = 1, Hull = 1, Slam = 1;
+    /// <summary>
+    /// What the Speed stat does to top speed. Speed is engine strength, and air resistance eats most of it: a quarter comes out.
+    /// One for one, a 6% engine was worth 9 s a race while 6% of anything else was worth under half a second, so engines decided every season race.
+    /// </summary>
+    public readonly float TopSpeed => 1 + (Speed - 1) * Tuning.EngineShare;
     public CraftStats() { }
 }

@@ -167,6 +167,20 @@ public sealed class GrudgeTracker
         return moved;
     }
 
+    /// <summary>
+    /// After a race in which Seven left this rival alone. A hit taken and not returned earns some respect, and small grudges cool.
+    /// Anyone angry enough for a duel stays angry, and the grudge a season opens with waits for its first real reason.
+    /// </summary>
+    void Rest(int i, RivalGrudge g)
+    {
+        string id = _id[i], name = Speech.Short(id); int s = g.Score;
+        if (s >= MetaRules.DuelAt || _team[i] >= 0 && _team[i] == _team[_seven]) return;
+        bool letGo = _on7[i] > 0 && s > MetaRules.LetGoFloor;
+        if (!letGo && (s is <= 0 or >= MetaRules.CoolBelow || g.LastKind == MarkKind.Opening)) return;
+        var kind = letGo ? MarkKind.LetGo : MarkKind.Cooled; _state.Set(id, s - 1, kind, letGo ? $"You let {Speech.Object(id)} off." : "It is cooling."); _live[i] = s - 1;
+        Changes.Add(new(id, kind, -1, s - 1, letGo ? $"{name} -1: you did not hit back" : $"{name} -1: left alone, cooling off", false, -1));
+    }
+
     /// <summary>Writes the race into the saved state. Call once, when the race has been run to its end.</summary>
     public void Commit()
     {
@@ -176,7 +190,12 @@ public sealed class GrudgeTracker
         {
             if (i == _seven) continue;
             var g = _state.Get(_id[i]); g.HitsBySeven += _by[i]; g.HitsOnSeven += _on7[i]; g.Favours += _fav[i];
-            if (_moved[i]) _state.Set(_id[i], _live[i], _why[i], _reason[i]);
+            // Blows returned with interest: the race itself settled part of it.
+            if (_scores && _live[i] > _start[i] && _on7[i] > _by[i])
+            {
+                string name = Speech.Short(_id[i]); _live[i]--; _why[i] = MarkKind.Square; _reason[i] = $"{Speech.Cap(Speech.Subject(_id[i]))} gave more than you did."; Changes.Add(new(_id[i], MarkKind.Square, -1, _live[i], $"{name} -1: {Speech.Subject(_id[i])} hit you more than you hit {Speech.Object(_id[i])}", false, -1));
+            }
+            if (_moved[i]) _state.Set(_id[i], _live[i], _why[i], _reason[i]); else if (_scores) Rest(i, g);
         }
         // A duel does not use up its own cooldown.
         if (_scores) foreach (var g in _state.Rivals.Values) if (g.Cooldown > 0) g.Cooldown--;

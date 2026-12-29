@@ -3,5 +3,6 @@
   <ItemGroup>
     <ProjectReference Include="../../src/Sootline.Core/Sootline.Core.csproj" />
     <Compile Include="../../tests/Sootline.Core.Tests/TestCourses.cs" Link="TestCourses.cs" />
+    <Compile Include="../../tests/Sootline.Core.Tests/SeasonRunner.cs" Link="SeasonRunner.cs" />
   </ItemGroup>
 </Project>

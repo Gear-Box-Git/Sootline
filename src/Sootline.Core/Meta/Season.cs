@@ -30,7 +30,7 @@ public static class SeasonPlan
     [
         new(1, 1, "First light", "stacks1", RaceMode.Race, R, 0, Top(6), new(Stat.WallKnocks, 6, 30, "Knock the barriers 6 times or fewer", true),
             [new(Skill.Steer, "Steer with {steer}", Ev.LapDone, 1, 8), new(Skill.AirBrake, "Hold {airleft} or {airright} to bite into a tight turn", Ev.LapDone, 1)], .25f, false),
-        new(2, 1, "Against the bell", "stacks1", RaceMode.TimeAttack, R, 3, new(GoalKind.Time, Pace: .9f), new(Stat.WallKnocks, 3, 30, "Knock the barriers 3 times or fewer", true),
+        new(2, 1, "Against the bell", "stacks1", RaceMode.TimeAttack, R, 3, new(GoalKind.Time, Pace: .94f), new(Stat.WallKnocks, 3, 30, "Knock the barriers 3 times or fewer", true),
             [new(Skill.Turbo, "Hold {turbo} on the straight. The tank refills every lap", Ev.TurboOn, 3)], 0, false),
         new(3, 1, "Loose cargo", "stacks2", RaceMode.Race, R, 0, Top(5), new(Stat.RocketHits, 2, 30, "Land 2 rockets"),
             [new(Skill.Rockets, "Fly over a pad, then {fire}. A Slug goes straight, a Hound follows", Ev.Fired, 2)], .3f),
@@ -44,11 +44,11 @@ public static class SeasonPlan
             [new(Skill.Teams, "Your points and your partner's count together", Ev.LapDone, 1), new(Skill.Cover, "Hold {shield} beside your partner to cover both", Ev.ShieldUp, 2)], .48f),
         new(8, 2, "Hold your nerve", "works2", RaceMode.Race, O, 0, Top(4), new(Stat.ChargedFinishes, 1, 60, "Finish with a live charge"),
             [new(Skill.DoubleCharge, "Cross the line charged and your points double", Ev.Strike, 1, 60)], .52f),
-        new(9, 2, "Lights out", "works3", RaceMode.Elimination, O, 5, Top(3), new(Stat.Grounded, 1, 40, "Ground a charge with a slam"),
+        new(9, 2, "Lights out", "works3", RaceMode.Elimination, O, 5, Top(4), new(Stat.Grounded, 1, 40, "Ground a charge with a slam"),
             [new(Skill.GroundCharge, "No one to pass to? {slam} grounds the charge", Ev.ChargeGrounded, 1, 60)], .56f),
         new(10, 3, "Bad water", "sump1", RaceMode.Race, O, 0, Top(5), new(Stat.AirTenths, 80, 40, "Spend 8 seconds in the air"),
             [new(Skill.Swell, "Leave a crest flat out to fly. The air is faster than the water", Ev.Launched, 4)], .56f),
-        new(11, 3, "The buoy book", "sump1", RaceMode.TimeAttack, O, 3, new(GoalKind.Time, Pace: .84f), new(Stat.GatesMissed, 0, 50, "Miss no buoy gates", true),
+        new(11, 3, "The buoy book", "sump1", RaceMode.TimeAttack, O, 3, new(GoalKind.Time, Pace: .95f), new(Stat.GatesMissed, 0, 50, "Miss no buoy gates", true),
             [new(Skill.Gates, "Pass between the red buoys. A miss costs speed", Ev.GatePassed, 4)], 0, false),
         new(12, 3, "Wall to wall", "sump2", RaceMode.Race, O, 0, Top(4), new(Stat.WaterHits, 1, 50, "Catch a rival with a wall of water"),
             [new(Skill.WaterWall, "{slam} on water throws up a wall behind you", Ev.WaterWall, 2)], .6f),
@@ -57,8 +57,8 @@ public static class SeasonPlan
         new(14, 4, "Old scores", "stacks3", RaceMode.Race, U, 0, Top(4), new(Stat.Wrecks, 0, 50, "Finish without a wreck", true),
             [new(Skill.Everything, "Unsafe class. Brake earlier than you think", Ev.LapDone, 1, 12)], .7f),
         new(15, 4, "Permit night", "works3", RaceMode.Elimination, U, 5, Top(3), new(Stat.Blocks, 2, 50, "Block 2 rockets"), [], .75f),
-        new(16, 4, "The Long Haul", "haul", RaceMode.Race, U, 1, Top(1), new(Stat.Overtakes, 10, 80, "Overtake 10 times"),
-            [new(Skill.LongHaul, "One run, no laps. Turbo refills at every quarter", Ev.LapDone, 1, 20)], .8f),
+        new(16, 4, "The Long Haul", "haul", RaceMode.Race, U, 1, Top(2), new(Stat.Overtakes, 10, 80, "Overtake 10 times"),
+            [new(Skill.LongHaul, "One run, no laps. Turbo refills at every quarter", Ev.LapDone, 1, 20)], .68f),
     ];
     public static SeasonEvent Get(int number) => Events[number - 1];
     /// <summary>Lesson shown before a first duel.</summary>

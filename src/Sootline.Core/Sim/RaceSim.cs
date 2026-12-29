@@ -106,7 +106,7 @@ public sealed partial class RaceSim
         var route = Course.Routes[c.RouteId];
         var f = route.At(c.S);
         bool water = f.Kind == SurfaceKind.Water && Water != null;
-        float top = TopSpeed * c.Stats.Speed;
+        float top = TopSpeed * c.Stats.TopSpeed;
 
         // Steering
         float steerIn = Math.Clamp(inp.Steer, -1, 1);

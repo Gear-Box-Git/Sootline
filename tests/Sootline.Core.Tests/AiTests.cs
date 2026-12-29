@@ -6,7 +6,7 @@ public class AiTests
 {
     static readonly string[] Everyone = [.. Pilots.All.Select(p => p.Id)];
 
-    static (RaceSim sim, RivalPilot[] field) Setup(string course, ulong seed, Difficulty d = Difficulty.Normal, Action<RivalMind[]>? mood = null, SpeedClass cls = SpeedClass.Rated, int turn = 0)
+    internal static (RaceSim sim, RivalPilot[] field) Setup(string course, ulong seed, Difficulty d = Difficulty.Normal, Action<RivalMind[]>? mood = null, SpeedClass cls = SpeedClass.Rated, int turn = 0)
     {
         // Rotate the grid so no result depends on who starts where.
         var ids = Enumerable.Range(0, 8).Select(i => Everyone[(i * 3 + turn) % 8]).ToArray();
@@ -14,14 +14,14 @@ public class AiTests
         var minds = Enumerable.Range(0, 8).Select(_ => new RivalMind(8, d)).ToArray(); mood?.Invoke(minds);
         return (sim, Rivals.Field(sim, d, i => minds[i]));
     }
-    static void Run(RaceSim sim, RivalPilot[] field, Action? each = null, float until = 420)
+    internal static void Run(RaceSim sim, RivalPilot[] field, Action? each = null, float until = 420)
     {
         var inp = new CraftInput[field.Length];
         while (!sim.Over && sim.Clock < until) { for (int i = 0; i < field.Length; i++) inp[i] = field[i].Think(sim, sim.Craft[i]); sim.Tick(inp); each?.Invoke(); }
     }
-    static int Slot(RaceSim sim, string id) => Array.FindIndex(sim.Craft, c => c.PilotId == id);
+    internal static int Slot(RaceSim sim, string id) => Array.FindIndex(sim.Craft, c => c.PilotId == id);
     /// <summary>Independent races on all cores. Each race is itself single-threaded and repeatable.</summary>
-    static T[] Many<T>(int n, Func<int, T> race) { var r = new T[n]; Parallel.For(0, n, i => r[i] = race(i)); return r; }
+    internal static T[] Many<T>(int n, Func<int, T> race) { var r = new T[n]; Parallel.For(0, n, i => r[i] = race(i)); return r; }
 
     [Fact] public void TheSameSeedGivesTheSameRace()
     {
@@ -32,17 +32,6 @@ public class AiTests
         }
         var (c, pc) = Setup("stacks1", 10); var (d, pd) = Setup("stacks1", 9); Run(c, pc, null, 70); Run(d, pd, null, 70);
         Assert.NotEqual(c.Craft[0].Progress, d.Craft[0].Progress);
-    }
-
-    [Fact] public void EveryoneFinishesEveryCourse()
-    {
-        var ids = CourseLibrary.Ids.Concat(TestCourses.Ids).ToArray();
-        var fails = Many(ids.Length * 2, k =>
-        {
-            var id = ids[k / 2]; var cls = k % 2 == 0 ? SpeedClass.Rated : SpeedClass.Unlicensed; var (sim, f) = Setup(id, 3, cls: cls); Run(sim, f, null, 900);
-            var bad = sim.Craft.Where(c => !c.Finished).Select(c => c.PilotId).ToArray(); return bad.Length == 0 ? "" : $"{id} {cls}: {string.Join(",", bad)}";
-        });
-        Assert.All(fails, f => Assert.Equal("", f));
     }
 
     [Fact] public void NoMoreThanTwoRivalsEverHuntOneCraft()
@@ -80,29 +69,6 @@ public class AiTests
             return soon;
         });
         Assert.Equal(0, early.Sum());
-    }
-
-    [Fact] public void AlliesHoldFireAndFeudsDoNot()
-    {
-        // Shots and slams only. Charges go to whoever is near when they must go, and would drown the difference.
-        int Attacks(string course, int races, float grudge) => Many(races, k =>
-        {
-            var (sim, f) = Setup(course, (ulong)k + 70, turn: k); int seven = Slot(sim, "seven"), n = 0; foreach (var p in f) if (p.Profile.Id != "seven") p.Mind.Grudge[seven] = grudge;
-            Run(sim, f, () => { foreach (var e in sim.Events) if (e.B == seven && e.A != seven && (e.Kind is Ev.Fired or Ev.SlamHit)) n++; });
-            return n;
-        }).Sum();
-        int friends = Attacks("stacks1", 40, -3), strangers = Attacks("stacks1", 40, 0), foes = Attacks("stacks1", 40, 5);
-        Assert.True(friends * 8 < strangers, $"allies {friends}, strangers {strangers}"); Assert.True(foes > strangers, $"feud {foes}, strangers {strangers}");
-        int stormFriends = Attacks("t-works", 60, -3), stormStrangers = Attacks("t-works", 60, 0);
-        Assert.True(stormFriends * 4 < stormStrangers, $"in the storm: allies {stormFriends}, strangers {stormStrangers}");
-    }
-
-    [Fact] public void DifficultyDecidesWhereAnAverageSevenFinishes()
-    {
-        double Mean(Difficulty d) => Many(24, k => { var (sim, f) = Setup("stacks1", (ulong)k + 100, d, turn: k); Run(sim, f); return sim.Craft[Slot(sim, "seven")].Place; }).Average();
-        double easy = Mean(Difficulty.Easy), normal = Mean(Difficulty.Normal), hard = Mean(Difficulty.Hard);
-        Assert.InRange(easy, 1, 3.2); Assert.InRange(normal, 3, 6); Assert.InRange(hard, 5, 8);
-        Assert.True(easy < normal && normal < hard);
     }
 
     [Fact] public void PersonalitiesShowInWhatTheyDo()

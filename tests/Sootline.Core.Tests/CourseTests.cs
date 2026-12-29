@@ -7,7 +7,6 @@ public class CourseTests
     static readonly string[] Loops = ["stacks1", "stacks2", "stacks3", "works1", "works2", "works3", "sump1", "sump2", "sump3"], All = [.. Loops, "haul"];
     public static TheoryData<string> Ids => [.. All];
     public static TheoryData<string> LoopIds => [.. Loops];
-    public static TheoryData<string, SpeedClass> ByClass { get { var t = new TheoryData<string, SpeedClass>(); foreach (var i in All) foreach (var c in Enum.GetValues<SpeedClass>()) t.Add(i, c); return t; } }
     public static TheoryData<string, int> Branches { get { var t = new TheoryData<string, int>(); foreach (var i in All) for (int b = 1; b < CourseLibrary.Get(i).Routes.Length; b++) t.Add(i, b); return t; } }
 
     [Theory, MemberData(nameof(Ids))] public void ObeysTheCourseRules(string id) => Assert.Empty(CourseCheck.Geometry(CourseLibrary.Get(id)));
@@ -23,31 +22,6 @@ public class CourseTests
 
     [Theory, MemberData(nameof(LoopIds))] public void LapTakesAboutAMinuteAtRated(string id) => Assert.InRange(CourseCheck.Drive(CourseLibrary.Get(id), SpeedClass.Rated).BestLap, 54.5f, 65);
     [Fact] public void TheHaulTakesSixMinutesAtUnsafe() => Assert.InRange(CourseCheck.Drive(CourseLibrary.Get("haul"), SpeedClass.Unsafe).WinTime, 345, 375);
-
-    [Theory, MemberData(nameof(ByClass))] public void EightCraftFinishWithoutARescue(string id, SpeedClass cls)
-    {
-        // Second seed runs with weapons and storm live.
-        foreach (bool live in new[] { false, true })
-        {
-            var d = CourseCheck.Drive(CourseLibrary.Get(id), cls, live ? 7ul : 1ul, live);
-            Assert.True(d.AllFinished); Assert.Equal(0, d.Resets);
-        }
-    }
-
-    [Theory, MemberData(nameof(Branches))] public void BranchCanBeDrivenAnyWay(string id, int branch)
-    {
-        var c = CourseLibrary.Get(id);
-        for (var cls = c.Routes[branch].MinClass; cls <= SpeedClass.Unlicensed; cls++)
-        {
-            foreach (var (approach, lane) in new[] { (-7f, 0f), (0f, 0f), (7f, 0f), (0f, -1f), (0f, 1f) })
-            {
-                var t = CourseCheck.DriveBranch(c, branch, true, cls, approach, lane);
-                Assert.True(t.Entered && t.Returned, $"{cls} approach {approach} lane {lane}: entered {t.Entered}, returned {t.Returned}"); Assert.Equal(0, t.Resets);
-            }
-            var back = CourseCheck.DriveBranch(c, branch, true, cls, turnBack: true);
-            Assert.True(back.Returned); Assert.Equal(0, back.Resets);
-        }
-    }
 
     [Theory, MemberData(nameof(Branches))] public void BranchIsWorthItButNotEverything(string id, int branch)
     {

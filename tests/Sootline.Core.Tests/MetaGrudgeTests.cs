@@ -48,11 +48,26 @@ public class MetaGrudgeTests
         var (g, t) = New(4); t.Consume(Hit(0, 1), 1); t.Consume(Hit(0, 1), 2); t.Commit(); Assert.Equal(5, g.Score("vex"));
         (g, t) = New(-2); for (int i = 0; i < 4; i++) t.Consume([E(Ev.RocketCovered, 0, 1, 0, 2)], i); t.Commit(); Assert.Equal(-3, g.Score("vex"));
     }
-    [Fact] public void BeingHitOrCoveredMovesNothingButIsMentioned()
+    [Fact] public void BeingHitOrCoveredMovesNothingInTheRaceButIsMentioned()
     {
         var (g, t) = New(); t.Consume([E(Ev.SlamHit, 1, 0), E(Ev.RocketCovered, 2, 0, 0, 1), E(Ev.SlamHit, 1, 2)], 1);
         Assert.Equal(["Vex hit you with a slam", "Doc covered you"], t.Changes.Select(c => c.Text)); Assert.All(t.Changes, c => Assert.True(c.ByRival && c.Delta == 0));
-        t.Commit(); Assert.Equal(0, g.Score("vex")); Assert.Equal(1, g.Rivals["vex"].HitsOnSeven); Assert.Equal("vex", g.ScarsOn("seven").Single().By); Assert.Single(g.ScarsOn("doc"));
+        Assert.Equal(0, t.Score(1)); t.Commit(); Assert.Equal(1, g.Rivals["vex"].HitsOnSeven); Assert.Equal("vex", g.ScarsOn("seven").Single().By); Assert.Single(g.ScarsOn("doc"));
+    }
+    [Fact] public void LettingAHitGoWarmsButOnlyToTwo()
+    {
+        var (g, t) = New(1); t.Consume(Hit(1, 0), 1); t.Commit(); Assert.Equal(0, g.Score("vex")); Assert.Equal("Vex -1: you did not hit back", t.Changes[^1].Text); Assert.Equal("You let her off.", g.Rivals["vex"].Reason);
+        (g, t) = New(MetaRules.LetGoFloor); t.Consume(Hit(1, 0), 1); t.Commit(); Assert.Equal(MetaRules.LetGoFloor, g.Score("vex"));
+        // Hitting back is not letting go, but whoever hit you more has had their share.
+        (g, t) = New(); t.Consume(Hit(1, 0), 1); t.Consume(Hit(0, 1), 2); t.Commit(); Assert.Equal(1, g.Score("vex"));
+        (g, t) = New(); t.Consume(Hit(1, 0), 1); t.Consume(Hit(1, 0), 2); t.Consume(Hit(0, 1), 3); t.Commit(); Assert.Equal(0, g.Score("vex"));
+    }
+    [Theory] [InlineData(2, 1)] [InlineData(1, 0)] [InlineData(0, 0)] [InlineData(-2, -2)] [InlineData(3, 3)] [InlineData(5, 5)]
+    public void SmallGrudgesCoolWhenLeftAlone(int before, int after)
+    {
+        var (g, t) = New(before); g.Rivals["vex"].LastKind = MarkKind.Slam; t.Commit(); Assert.Equal(after, g.Score("vex")); Assert.Equal(before == after ? 0 : 1, t.Changes.Count);
+        // The grudge a season opens with waits for its first real reason.
+        (g, t) = New(before); t.Commit(); Assert.Equal(before, g.Score("vex"));
     }
     [Fact] public void NothingIsWrittenUntilTheRaceIsRunAndOnlyOnce()
     {

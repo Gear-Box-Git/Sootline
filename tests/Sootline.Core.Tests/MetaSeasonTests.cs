@@ -81,6 +81,7 @@ public class MetaSeasonTests
     [Fact] public void FittedPartPlusOneHitBringsThemBackAfterTheCooldown()
     {
         var c = Feud(); c.CompleteDuel(DuelRows("vex", 1, 2)); c.Decide(PartChoice.Fit); Go(c, 1, 1, (w, cfg) => HitRival(w, cfg, "vex", 1)); Assert.Equal(4, c.Data.Grudges.Score("vex")); Assert.Null(c.Data.Duel); // still cooling off
+        Go(c, 1, 1); Assert.Null(c.Data.Duel);
         Go(c, 1, 1); Assert.Equal("vex", c.Data.Duel!.Rival); Assert.Equal("main.vex", c.Data.Duel.SevenStake); c.CompleteDuel(DuelRows("vex", 2, 1)); Assert.False(c.HoldsPartOf("vex")); Assert.Contains(c.Garage.RivalLoadout("vex", 1), p => p.Id == "main.vex"); Assert.Equal(0, c.Data.Grudges.Score("vex"));
     }
     [Fact] public void LosingCostsOnePartNeverProgressOrStarters()
@@ -92,7 +93,7 @@ public class MetaSeasonTests
     }
     [Fact] public void ThereIsAlwaysARaceBetweenDuels()
     {
-        var c = Feud(); c.Data.Grudges.Rivals["nan"].Score = 5; c.CompleteDuel(null); Go(c, 1, 1); Assert.Null(c.Data.Duel); Go(c, 1, 1); Assert.Equal("nan", c.Data.Duel!.Rival);
+        var c = Feud(); c.Data.Grudges.Rivals["nan"].Score = 5; c.CompleteDuel(null); for (int i = 0; i < MetaRules.DuelRest; i++) { Go(c, 1, 1); Assert.Null(c.Data.Duel); } Go(c, 1, 1); Assert.Equal("nan", c.Data.Duel!.Rival);
     }
     [Fact] public void ATieSwapsNothing()
     {

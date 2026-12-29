@@ -11,6 +11,7 @@ sootsim batch [--races N] [--courses all|test|id,id] [--class all|rated,..] [--s
 sootsim line  [course] [class] [--step n]   racing line, corners, jumps and branches
 sootsim solo  [course] [class] [--races N] [--log] [--trace]   lone pace by skill level, with wall hits or a full trace
 sootsim handling [--feel] [--courses all|id,id] [--class ..] [--races N]   stick response, and drivers with and without lifting and air brakes
+sootsim season [--seasons N] [--difficulty ..] [--style all|average|rough|clean|reformed|good]   whole seasons through real races
 Races is per course and class. Courses starting with t- are small test courses.
 """;
 if (args.Length == 0) { Console.WriteLine(Usage); return 0; }
@@ -84,6 +85,22 @@ switch (args[0])
             HandlingBench.Feel(); if (Flag("feel")) return 0; Console.WriteLine();
             var which = Opt("courses") ?? "all"; HandlingBench.Styles_(which == "all" ? CourseLibrary.Ids.Where(i => i != "haul").ToArray() : which.Split(','), Opt("class") is { } k ? [.. k.Split(',').Select(Class)] : Enum.GetValues<SpeedClass>(), int.Parse(Opt("races") ?? "4"));
             return 0;
+        }
+    case "season":
+        {
+            int n = int.Parse(Opt("seasons") ?? "20"); var st = Opt("style") ?? "all"; var styles = SeasonRunner.Styles.Where(s => st == "all" || st.Split(',').Contains(s.Name)).ToArray(); bool ok = true;
+            Console.WriteLine($"{n} seasons a style on {opt.Difficulty}.\n\n| Style | Feuds | Allies | Balanced | Races | Misses | Signed through | Duels (range) | Duels won % | Hits by Seven a race | Hits on Seven a race | Covers a season | Scrap spent + left | Mean score at the end | Most feuds, allies at once |\n|---|--:|--:|--:|--:|--:|--:|--:|--:|--:|--:|--:|--:|--:|--:|");
+            var all = new List<(SeasonStyle s, SeasonLog[] l)>();
+            foreach (var s in styles)
+            {
+                var l = new SeasonLog[n]; Parallel.For(0, n, i => l[i] = SeasonRunner.Play(s, opt.Difficulty, seed + (ulong)i)); all.Add((s, l)); ok &= l.All(x => x.Finished);
+                int End(Ending e) => l.Count(x => x.Ending == e) * 100 / n;
+                Console.WriteLine($"| {s.Name} | {End(Ending.Feuds)} | {End(Ending.Allies)} | {End(Ending.Balanced)} | {l.Average(x => x.Races):F1} | {l.Average(x => x.Misses):F1} | {l.Average(x => x.Vouched):F1} | {l.Average(x => x.Duels):F1} ({l.Min(x => x.Duels)}-{l.Max(x => x.Duels)}) | {l.Sum(x => x.DuelsWon) * 100 / Math.Max(1, l.Sum(x => x.Duels))} | {l.Average(x => (float)x.HitsBySeven / x.Races):F1} | {l.Average(x => (float)x.HitsOnSeven / x.Races):F1} | {l.Average(x => x.Covers):F1} | {l.Average(x => x.Spent):F0} + {l.Average(x => x.ScrapLeft):F0} | {l.Average(x => x.Scores.Values.Average()):F1} | {l.Average(x => x.PeakFeuds):F1}, {l.Average(x => x.PeakAllies):F1} |");
+            }
+            Console.WriteLine("\nBy event: share meeting the goal at the first try %, mean place then (time over target for the bells), mean tries.\n\n| Event | Goal |" + string.Concat(all.Select(a => $" {a.s.Name} |")) + "\n|---|---|" + string.Concat(all.Select(_ => "--:|")));
+            foreach (var e in SeasonPlan.Events) Console.WriteLine($"| {e.Number} {e.Name} | {(e.Goal.Kind == GoalKind.Time ? "time" : "first " + e.Goal.Place)} |" + string.Concat(all.Select(a => $" {a.l.Count(x => x.First[e.Number]) * 100 / n}, {(e.Goal.Kind == GoalKind.Time ? a.l.Average(x => x.TimeOverNeed[e.Number]).ToString("F3") : a.l.Average(x => x.Place[e.Number]).ToString("F1"))}, {a.l.Average(x => x.Tries[e.Number]):F1} |")));
+            foreach (var (s, l) in all) Console.WriteLine($"\n{s.Name}: feuds/allies after each event " + string.Join(" ", Enumerable.Range(1, 16).Select(i => $"{l.Average(x => x.FeudsAt[i]):F1}/{l.Average(x => x.AlliesAt[i]):F1}")) + ". Scores " + string.Join(" ", l[0].Scores.Keys.Select(k => $"{k} {l.Average(x => x.Scores[k]):F1}")));
+            return ok ? 0 : 1;
         }
     default: Console.WriteLine(Usage); return 1;
 }
