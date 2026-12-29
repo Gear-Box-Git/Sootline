@@ -9,20 +9,21 @@ public abstract partial class RoadScreen(Front f) : Screen
     protected virtual int TopClass => F.Career?.Data.TopClass ?? 0; protected Course Road => CourseLibrary.Get(CourseId);
     protected static float RowWide => 660 * (1 + (Settings.TextScale - 1) * .6f);
     protected static float InfoWide => 640 * (1 + (Settings.TextScale - 1) * .25f);
-    protected ChoiceRow RoadRow(string label = "Course") { var l = Open; if (!l.Contains(CourseId)) CourseId = l[0]; return new(label, [.. l.Select(id => CourseLibrary.Get(id).Name)], l.ToList().IndexOf(CourseId), i => { CourseId = SettingsFile.QuickCourse = l[i]; Picked(); }) { MinWide = RowWide, First = true, Help = l.Count < 10 ? $"{l.Count} of 10 open. The season opens the rest." : "" }; }
-    protected ChoiceRow ClassRow() { Cls = Math.Min(Cls, TopClass); return new("Class", [.. Enum.GetValues<SpeedClass>().Take(TopClass + 1).Select(Words.Class)], Cls, i => { Cls = i; Picked(); }) { MinWide = RowWide, Help = "" }; }
+    protected ChoiceRow RoadRow(string label = "Course") { var l = Open; if (!l.Contains(CourseId)) CourseId = l[0]; return new(label, [.. l.Select(id => CourseLibrary.Get(id).Name)], l.ToList().IndexOf(CourseId), i => { CourseId = SettingsFile.QuickCourse = l[i]; Picked(); }) { MinWide = RowWide, Help = l.Count < 10 ? $"{l.Count} of 10 roads open. The season opens the rest." : "" }; }
+    protected ChoiceRow ClassRow() { Cls = Math.Min(Cls, TopClass); return new("Class", [.. Enum.GetValues<SpeedClass>().Take(TopClass + 1).Select(Words.Class)], Cls, i => { Cls = i; Picked(); }) { MinWide = RowWide, Help = TopClass < 3 ? "Faster classes open as the season goes on." : "" }; }
     /// <summary>Leaves the words about the road out, to make room for a list.</summary>
     protected virtual bool Lean => false;
+    protected virtual bool OneLap => false;
     protected virtual void Picked() => ShowRoad();
     protected virtual IEnumerable<Control> Extra() => [];
     protected void ShowRoad()
     {
-        Info?.QueueFree(); var c = Road; var v = Col(10, Big.Head(c.Name, 58, Ui.Amber), new CourseMap(c.Id, Big.Loud && Lean ? 130 : Big.Loud || Lean ? 200 : 300), Para($"{Words.Place(c.Place)}. {c.LapLength / 1000:0.0} km" + (c.Main.Closed ? $" a lap, {c.Laps} laps as a rule." : ", one run."), Ui.Small + 2, Ui.Ash), Lean ? null : Para(c.Blurb, Ui.Body - 4), Lean ? null : Para($"{Words.Class((SpeedClass)Cls)} class: {Modes.ClassNote((SpeedClass)Cls)}", Ui.Small + 2)); foreach (var x in Extra()) v.AddChild(x);
+        Info?.QueueFree(); var c = Road; var v = Col(10, Big.Head(c.Name, 58, Ui.Amber), new CourseMap(c.Id, Big.Loud && Lean ? 130 : Big.Loud || Lean ? 200 : 300), Para($"{Words.Place(c.Place)}. {c.LapLength / 1000:0.0} km" + (c.Main.Closed ? OneLap ? " a lap. A duel is one lap." : $" a lap, usually {c.Laps} laps." : ", one run."), Ui.Small + 2, Ui.Ash), Lean ? null : Para(c.Blurb, Ui.Body - 4), Lean ? null : Para($"{Words.Class((SpeedClass)Cls)} class: {Modes.ClassNote((SpeedClass)Cls)}", Ui.Small + 2)); foreach (var x in Extra()) v.AddChild(x);
         Info = Panel(v, 28, 20); AddChild(At(Info, 1, 0, 1, 0, -Edge - InfoWide, 40, -Edge, 44)); if (Focus != null) FocusMoved();
     }
     Label? _help; protected void Rows(string go, Action start, params Item?[] rows)
     {
-        var v = Col(0); foreach (var r in rows) if (r != null) { if (r is PanelRow p) p.MinWide = RowWide; v.AddChild(r); } _help = Para("", Ui.Small + 2, null, RowWide); var b = new PlateButton(go, start, 48) { SizeFlagsHorizontal = SizeFlags.ShrinkBegin, CustomMinimumSize = new(280, 0), Key = "go" };
+        var v = Col(0); foreach (var r in rows) if (r != null) { if (r is PanelRow p) p.MinWide = RowWide; v.AddChild(r); } _help = Para("", Ui.Small + 2, null, RowWide); var b = new PlateButton(go, start, 48) { SizeFlagsHorizontal = SizeFlags.ShrinkBegin, CustomMinimumSize = new(280, 0), Key = "go", First = true };
         AddChild(At(Col(16, Panel(v, 10, 8), b, _help), 0, 0, 0, 0, Edge, 56 + Ui.PxBig(Ui.Title) * 1.12f, Edge + RowWide + 20, 0)); ShowRoad();
     }
     public override void FocusMoved() { if (_help != null && IsInstanceValid(_help)) _help.Text = Focus?.Help ?? ""; }
@@ -43,11 +44,12 @@ public partial class QuickScreen(Front f, bool duel) : RoadScreen(f)
         ChoiceRow PilotRow(string l, string now, Action<string> set, string help) => new(l, names, Array.IndexOf(Ids, now), i => { set(Ids[i]); Seat(); }) { Help = help };
         Rows("Start", Start, RoadRow(), ClassRow(),
             duel ? null : new ChoiceRow("Rules", [.. Kinds.Select(Words.Mode)], _mode, i => { _mode = i; Rebuild(); }) { Help = Words.ModeNote(Kinds[_mode]) },
-            duel || run ? null : new ChoiceRow("Laps", ["As a rule", "1", "2", "3", "4", "5", "6"], _laps, i => _laps = i) { Help = Kinds[_mode] == RaceMode.Elimination ? "As a rule, elimination runs five laps." : "Every road has its own usual number of laps." },
+            duel || run ? null : new ChoiceRow("Laps", ["Usual", "1", "2", "3", "4", "5", "6"], _laps, i => _laps = i) { Help = Kinds[_mode] == RaceMode.Elimination ? "Elimination usually runs five laps." : "Every road has its own usual number of laps." },
             new ChoiceRow("People", duel ? ["One", "Two"] : ["One", "Two", "Three", "Four"], _people - 1, i => { _people = i + 1; Rebuild(); }) { Help = "More than one share the screen. Everyone picks a craft next." },
             many ? null : PilotRow("You drive as", _pilot, v => { if (v == _other) _other = _pilot; _pilot = v; }, Pilots.Get(_pilot).Temper), duel && !many ? PilotRow("Against", _other, v => { if (v == _pilot) _pilot = _other; _other = v; }, Pilots.Get(_other).Temper) : null,
             SettingRows.Level(), ChoiceRow.Toggle("Weapons", _weapons, v => _weapons = v).Say("Pads, rockets and storm charges. The shield and the slam always work.")); Seat();
     }
+    protected override bool OneLap => duel;
     void Seat() { if (_people == 1) { if (duel) Park(_pilot, _other); else Park(_pilot); } else F.Yard.ClearGuests(); }
     public override void Shown(bool again) { F.ShowYard(YardShot.Crew); if (again) PlayerInput.AssignDefaults(1); Seat(); }
     protected override void Picked() { _class = Cls; ShowRoad(); }
@@ -116,10 +118,10 @@ public partial class PracticeScreen(Front f) : RoadScreen(f)
     static int _class, _company; static readonly int[] Others = [0, 3, 7]; static readonly string[] Words2 = ["Nobody", "Three rivals", "Seven rivals"];
     protected override IReadOnlyList<string> Open => SeasonPlan.CourseIds;
     protected override int TopClass => 3; protected override bool Lean => true;
-    static readonly Skill[] Basic = [Skill.Steer, Skill.AirBrake, Skill.Turbo, Skill.Rockets, Skill.Shield, Skill.Reflect, Skill.Slam], Works = [Skill.PassCharge, Skill.GroundCharge, Skill.Cover], Sump = [Skill.Swell, Skill.Gates, Skill.WaterWall];
+    static readonly Skill[] Basic = [Skill.Throttle, Skill.Steer, Skill.AirBrake, Skill.Turbo, Skill.Rockets, Skill.Shield, Skill.Reflect, Skill.Slam], Works = [Skill.PassCharge, Skill.GroundCharge, Skill.Cover], Sump = [Skill.Swell, Skill.Gates, Skill.WaterWall];
     protected override IEnumerable<Control> Extra()
     {
-        var l = SeasonPlan.Events.SelectMany(e => e.Lessons).ToDictionary(x => x.Skill); var place = Road.Place; var want = Basic.Concat(place is Place.Works ? Works : place is Place.Sump ? Sump : []); yield return Ui.Label("What to try", Ui.Small, Ui.Ash); foreach (var s in want.Take(Settings.TextScale > 1.2f ? 7 : 10)) yield return Para(Words.Buttons(l[s].Prompt) + ".", Ui.Small - 1);
+        var l = SeasonPlan.Events.SelectMany(e => e.Lessons).ToDictionary(x => x.Skill); var place = Road.Place; var want = Basic.Concat(place is Place.Works ? Works : place is Place.Sump ? Sump : []); yield return Ui.Label("What to try", Ui.Small, Ui.Ash); foreach (var s in want.Take(Settings.TextScale > 1.2f ? 7 : 11)) yield return Para(Words.Buttons(l[s].Prompt) + ".", Ui.Small - 1);
     }
     protected override void Build() { Cls = _class; Title("Practice"); Rows("Start", Start, RoadRow().Say("Every road is open here, also those your season has not reached."), ClassRow(), new ChoiceRow("Company", Words2, _company, i => _company = i) { Help = "Rivals shoot at you, which is the only way to learn the shield." }, SettingRows.Level()); }
     protected override void Picked() { _class = Cls; ShowRoad(); }

@@ -83,7 +83,7 @@ public partial class PaintTin : Item
     public PaintTin() { } public PaintTin(Paint p, bool have, bool now, string todo, Action use) { _p = p; _have = have; _now = now; _todo = todo; Act = use; Key = p.Id; Hint = "Use"; Sfx = "fit"; Locked = have ? null : p.How; CustomMinimumSize = new(232, 92 + Ui.Px(Ui.Small) * 1.5f); }
     public override void _Draw()
     {
-        int t = Ui.Px(Ui.Small - 2); var r = new Rect2(default, Size); Ui.Plate(this, r, new(Ui.Ink, .95f)); Glow(r); var sw = new Rect2(14, 12, Size.X - 28, Size.Y - t * 1.5f - 20); var body = new Color(_p.Body); DrawRect(sw, _have ? body : body.Lerp(Ui.Ink, .45f)); DrawRect(new(sw.Position + new Vector2(sw.Size.X * .68f, 0), new(sw.Size.X * .32f, sw.Size.Y)), _have ? new Color(_p.Trim) : new Color(_p.Trim).Lerp(Ui.Ink, .5f));
-        if (_todo != "") Ui.WriteMid(this, Ui.TextBold, _todo, sw.GetCenter(), Ui.Px(Ui.Small), Ui.White); else if (_now) Ui.Tag(this, "On now", sw.GetCenter(), Ui.Px(Ui.Small - 2), TagStyle.Bone); Ui.Write(this, Ui.Text, _p.Name, new(14, Size.Y - t * .55f), t, _have || Lit01 > .5f ? Ui.Bone : Ui.Ash, 0);
+        int t = Ui.Px(Ui.Small - 2), fit = t; while (fit > 16 && Ui.Width(Ui.Text, _p.Name, fit) > Size.X - 24) fit--; var r = new Rect2(default, Size); Ui.Plate(this, r, new(Ui.Ink, .95f)); Glow(r); var sw = new Rect2(14, 12, Size.X - 28, Size.Y - t * 1.5f - 20); var body = new Color(_p.Body); DrawRect(sw, _have ? body : body.Lerp(Ui.Ink, .45f)); DrawRect(new(sw.Position + new Vector2(sw.Size.X * .68f, 0), new(sw.Size.X * .32f, sw.Size.Y)), _have ? new Color(_p.Trim) : new Color(_p.Trim).Lerp(Ui.Ink, .5f));
+        if (_todo != "") Ui.WriteMid(this, Ui.TextBold, _todo, sw.GetCenter(), Ui.Px(Ui.Small), Ui.White); else if (_now) Ui.Tag(this, "On now", sw.GetCenter(), Ui.Px(Ui.Small - 2), TagStyle.Bone); Ui.Write(this, Ui.Text, _p.Name, new(14, Size.Y - t * .55f), fit, _have || Lit01 > .5f ? Ui.Bone : Ui.Ash, 0);
     }
 }

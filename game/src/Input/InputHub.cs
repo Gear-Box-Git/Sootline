@@ -37,7 +37,7 @@ public partial class InputHub : Node
         t.Root.CallDeferred(Node.MethodName.AddChild, _i);
         foreach (int p in Godot.Input.GetConnectedJoypads()) Add(p);
     }
-    static void Add(int p) { if (!Pads.Contains(p)) Pads.Add(p); Guids[p] = Godot.Input.GetJoyGuid(p); PadNames[p] = Godot.Input.GetJoyName(p); }
+    static void Add(int p) { if (!Pads.Contains(p)) Pads.Add(p); bool real = Godot.Input.GetConnectedJoypads().Contains(p); Guids[p] = real ? Godot.Input.GetJoyGuid(p) : ""; PadNames[p] = real ? Godot.Input.GetJoyName(p) : ""; } // a walk plugs in pads that are not there
     public override void _Ready() => Godot.Input.JoyConnectionChanged += OnJoy;
     public override void _ExitTree() { Godot.Input.JoyConnectionChanged -= OnJoy; if (_i == this) _i = null; }
     static void OnJoy(long pad, bool on) { if (on) Add((int)pad); else Pads.Remove((int)pad); PlayerInput.OnPad((int)pad, on); }

@@ -141,7 +141,7 @@ public sealed class WaterField
 
     public void AddWall(Vector3 pos, Vector3 fwd, int owner)
     {
-        var d = Vector2.Normalize(new(fwd.X, fwd.Z));
+        var d = new Vector2(fwd.X, fwd.Z); float l = d.Length(); if (!(l > 1e-4f)) return; d /= l;
         if (Walls.Count >= 8) Walls.RemoveAt(0);
         Walls.Add(new Wall { Pos = new Vector2(pos.X, pos.Z) - d * 9f, Dir = d, Owner = owner });
     }

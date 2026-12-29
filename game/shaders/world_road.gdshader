@@ -60,6 +60,7 @@ void fragment() {
 	}
 	vec3 ep, es; float shade; craft_light(wp, N, vh, tanv, wob * vec2(1.4, 2.2), ep, es, shade);
 	refl *= mix(0.40, 0.95, pud * pud) * mix(1.0, 0.62, smoothstep(0.0, 0.5, zn.x));
+	streak *= 0.30 + 0.70 * exp(-dist * dist / 3600.0); // far streaks pile up on the vanishing point, just where rivals and rockets are
 	float sF = clamp(fres * 2.2 + 0.10, 0.0, 1.0);
 	ALBEDO = col * shade; ROUGHNESS = mix(0.44, 0.10, pud) ; SPECULAR = 0.22 * (1.0 - 0.85 * zn.z); METALLIC = 0.0;
 	EMISSION = col * (pool * 1.5 + ep * 9.0) * mix(1.0, shade, 0.6) + (refl * fres * gloss + streak * sF * (0.25 + 0.75 * gloss) * 4.2) * mix(1.0, shade, 0.8) + es * (0.12 + 0.88 * gloss) * (0.25 + 0.75 * sF) * 1.5;

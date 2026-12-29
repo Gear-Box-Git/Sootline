@@ -4,5 +4,7 @@
     <ProjectReference Include="../../src/Sootline.Core/Sootline.Core.csproj" />
     <Compile Include="../../tests/Sootline.Core.Tests/TestCourses.cs" Link="TestCourses.cs" />
     <Compile Include="../../tests/Sootline.Core.Tests/SeasonRunner.cs" Link="SeasonRunner.cs" />
+    <Compile Include="../../tests/Sootline.Core.Tests/Bench.cs" Link="Bench.cs" />
+    <Compile Include="../../tests/Sootline.Core.Tests/Fuzz.cs" Link="Fuzz.cs" />
   </ItemGroup>
 </Project>

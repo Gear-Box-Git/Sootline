@@ -30,7 +30,7 @@ public partial class Walk
     }
     string Prints()
     {
-        var all = Directory.GetFiles(ProjectSettings.GlobalizePath(f.SaveFolder), "*", SearchOption.AllDirectories).Where(p => !Path.GetFileName(p).Contains("crew", StringComparison.OrdinalIgnoreCase)).Order(); return string.Join('\n', all.Select(p => $"{Path.GetFileName(p)} {Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(p)))}"));
+        var all = Directory.GetFiles(ProjectSettings.GlobalizePath(f.SaveFolder), "*", SearchOption.AllDirectories).Where(p => !Path.GetFileName(p).Contains("crew", StringComparison.OrdinalIgnoreCase)).Order(); return string.Join('\n', all.Select(p => $"{Path.GetFileName(p)} {Convert.ToHexString(SHA256.HashData(System.IO.File.ReadAllBytes(p)))}"));
     }
     static IEnumerable<T> Under<T>(Node n) where T : Node { foreach (var c in n.GetChildren()) { if (c is T t) yield return t; foreach (var d in Under<T>(c)) yield return d; } }
     async Task<bool> PadTo(Hand h, string key) { for (int i = 0; i < 30; i++) { if (f.Host.Top?.Focus?.Key == key) return true; await Tap(h, Act.MenuDown); } _fail = $"cannot reach {key} on {At} with {h.Device.Label}"; return false; }
@@ -41,7 +41,7 @@ public partial class Walk
         if (all || kind == "2") await Night("two pads", [PadHand(0), PadHand(1)], false);
         if (_fail == "" && (all || kind == "3")) await Night("two pads and half a keyboard", [PadHand(1), Left, PadHand(0)], false);
         if (_fail == "" && (all || kind == "4")) await Night("two pads and two halves", [Right, PadHand(0), Left, PadHand(1)], true);
-        if (_fail == "" && all) await Controls(); if (_fail == "" && all) await Mouse(); if (_fail == "") { string now = Prints(); if (now != solo) Say("solo files now:\n" + now); Check("the solo save is untouched, byte for byte", now == solo); }
+        if (_fail == "" && (all || kind == "controls")) await Controls(); if (_fail == "" && (all || kind == "controls")) await Mouse(); if (_fail == "") { string now = Prints(); if (now != solo) Say("solo files now:\n" + now); Check("the solo save is untouched, byte for byte", now == solo); }
     }
 
     /// <summary>What a night must keep true, whoever plays it.</summary>
@@ -96,6 +96,8 @@ public partial class Walk
     }
     string[]? _lent, _full;
     async Task Pause(float s) => await ToSignal(GetTree().CreateTimer(s), SceneTreeTimer.SignalName.Timeout);
+    /// <summary>By the wall clock. With a fixed clock the game runs ahead of it, and key capture counts real time.</summary>
+    async Task RealPause(float s) { double t = _w.Elapsed.TotalSeconds; while (_w.Elapsed.TotalSeconds - t < s) await Frames(1); }
 
     /// <summary>Votes, lets the computer drive, and checks the points and the waiting time at the end.</summary>
     async Task Race(Hand[] who, Func<RaceHost, Task> during)
@@ -145,7 +147,7 @@ public partial class Walk
     async Task Controls()
     {
         Say("--- controls"); f.Host.Go(new CreditsScreen()); await Settle(); f.Host.Player = 3; var p = PlayerInput.Profile(0); await Frames(2); CaptureResult? got = null; Binding Get(Act a) => p.Get(BindSet.KeyLeft, a);
-        async Task Bind(Act a, Key k) { got = null; InputHub.BeginCapture(0, BindSet.KeyLeft, a, 0, r => got = r); await Pause(.2f); foreach (bool down in new[] { true, false }) { Input.ParseInputEvent(new InputEventKey { Keycode = k, PhysicalKeycode = k, Pressed = down }); await Frames(3); } }
+        async Task Bind(Act a, Key k) { got = null; InputHub.BeginCapture(0, BindSet.KeyLeft, a, 0, r => got = r); await RealPause(.2f); foreach (bool down in new[] { true, false }) { Input.ParseInputEvent(new InputEventKey { Keycode = k, PhysicalKeycode = k, Pressed = down }); await Frames(3); } }
         Binding fire = Get(Act.Fire), shield = Get(Act.Shield); await Bind(Act.Fire, (Key)shield.Code); Check("a key already in use changes places", got?.Outcome == CaptureOutcome.Swapped && Get(Act.Fire) == shield && Get(Act.Shield) == fire);
         await Bind(Act.Fire, Key.Escape); Check("Escape cancels", got?.Outcome == CaptureOutcome.Cancelled && Get(Act.Fire) == shield); await Bind(Act.Fire, Key.G); Check("a free key is taken", got?.Outcome == CaptureOutcome.Bound && Get(Act.Fire) == Binding.K(Key.G));
         PlayerInput.Assign(0, InputDevice.KeyLeft); PlayerInput.Assign(1, InputDevice.KeyRight); await Bind(Act.Fire, Key.L); Check("a key the other player holds is refused", got?.Outcome == CaptureOutcome.TakenByPlayer && Get(Act.Fire) == Binding.K(Key.G)); PlayerInput.AssignDefaults(1); p.Reset(BindSet.KeyLeft);

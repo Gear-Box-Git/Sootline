@@ -81,7 +81,7 @@ public sealed partial class RaceSim
         for (int b = 3; b >= 1; b--) if (before < -b && Clock >= -b) Emit(Ev.CountdownBeep, -1, v: b);
         if (before < 0 && Clock >= 0) Emit(Ev.Go, -1);
         Water?.Step(dt);
-        for (int i = 0; i < Craft.Length; i++) { Craft[i].Input = Started ? inputs[i] : default; }
+        for (int i = 0; i < Craft.Length; i++) { Craft[i].Input = Started ? Clean(inputs[i]) : default; }
         if (Started)
         {
             foreach (var c in Craft) StepCraft(c, dt);
@@ -96,6 +96,12 @@ public sealed partial class RaceSim
         CheckOver(dt);
     }
     RaceMode Mode => Config.Mode;
+    /// <summary>Axes back inside their range. A broken pad or driver can send anything, and one NaN would spread through the whole race.</summary>
+    static CraftInput Clean(CraftInput i)
+    {
+        i.Steer = Axis(i.Steer, -1); i.Accel = Axis(i.Accel, 0); i.Brake = Axis(i.Brake, 0); i.AirLeft = Axis(i.AirLeft, 0); i.AirRight = Axis(i.AirRight, 0); return i;
+        static float Axis(float v, float low) => float.IsNaN(v) ? 0 : Math.Clamp(v, low, 1);
+    }
 
     // ---------------------------------------------------------------- movement
     void StepCraft(Craft c, float dt)
@@ -119,7 +125,8 @@ public sealed partial class RaceSim
 
         var route = Course.Routes[c.RouteId];
         var f = route.At(c.S);
-        bool water = f.Kind == SurfaceKind.Water && Water != null;
+        // Under a gap between two decks at sea there is still the sea.
+        bool water = Water != null && (f.Kind == SurfaceKind.Water || f.Kind == SurfaceKind.Gap && f.Zone == Place.Sump);
         float top = TopSpeed * c.Stats.TopSpeed;
 
         // Steering
@@ -137,7 +144,7 @@ public sealed partial class RaceSim
         Vector3 n; float h;
         if (water) { (h, n) = Water!.Ride(c.Pos, c.Fwd, Time); h = c.Pos.Y - h; }
         else { n = f.Up; h = Vector3.Dot(c.Pos - f.Pos, f.Up); }
-        if (f.Kind == SurfaceKind.Gap) h = 99;
+        if (f.Kind == SurfaceKind.Gap && !water) h = 99;
         bool grounded = h < (water ? Tuning.WaterRange : Tuning.HoverRange) && h > -4f;
 
         float vn = Vector3.Dot(c.Vel, n);
@@ -246,7 +253,7 @@ public sealed partial class RaceSim
         c.S = r.Project(c.Pos, c.S);
         var f = r.At(c.S);
         c.Lat = Vector3.Dot(c.Pos - f.Pos, f.Right);
-        float limit = f.Half - Tuning.CraftRadius;
+        float limit = f.Half - Tuning.CraftRadius; bool far = false;
 
         if (!r.IsMain && (c.S >= r.Length - 1 || c.S <= 0))
         {
@@ -260,7 +267,7 @@ public sealed partial class RaceSim
             if (f.Kind == SurfaceKind.Water)
             {
                 // Open water has no wall: weed and wreckage drag you until you turn back.
-                float over = MathF.Abs(c.Lat) - limit;
+                float over = MathF.Abs(c.Lat) - limit; far = over > Tuning.OffCourseSea && Vector3.Dot(c.Vel, f.Right) * side > -3; // coming back by itself is not lost
                 c.Vel -= f.Right * (side * MathF.Min(60, 12 + over * 3f) * dt);
                 c.WaterSlow = MathF.Max(c.WaterSlow, .15f);
                 if (over > 40) { c.Pos -= f.Right * (side * (over - 40)); }
@@ -269,7 +276,9 @@ public sealed partial class RaceSim
             {
                 c.Pos -= f.Right * (c.Lat - side * limit); c.Lat = side * limit;
                 float into = Vector3.Dot(c.Vel, f.Right) * side;
-                if (into > 0)
+                // Over a gap there is no wall to see. The craft is held in line for the landing, at no cost.
+                if (into > 0 && f.Kind == SurfaceKind.Gap) c.Vel -= f.Right * (side * into);
+                else if (into > 0)
                 {
                     c.Vel -= f.Right * (side * into * (1 + Tuning.WallBounce));
                     float scrub = MathX.Clamp01(into / 45f);
@@ -283,9 +292,13 @@ public sealed partial class RaceSim
                 }
             }
         }
-        foreach (var o in Course.Obstacles)
+        for (int k = 0; k < Course.Obstacles.Length; k++)
         {
-            float dx = c.Pos.X - o.Pos.X, dz = c.Pos.Z - o.Pos.Z, rr = o.Radius + Tuning.CraftRadius;
+            var o = Course.Obstacles[k]; var at = o.Pos;
+            // A row of hull sections is one straight-sided wreck, not a string of drums: measure from the line that joins them.
+            if (k > 0 && o.Look == "hull" && Course.Obstacles[k - 1] is { Look: "hull" } q && Vector3.DistanceSquared(q.Pos, o.Pos) < o.Radius * o.Radius * 4.84f)
+            { var ab = q.Pos - o.Pos; at += ab * MathX.Clamp01(((c.Pos.X - o.Pos.X) * ab.X + (c.Pos.Z - o.Pos.Z) * ab.Z) / MathF.Max(.01f, ab.X * ab.X + ab.Z * ab.Z)); }
+            float dx = c.Pos.X - at.X, dz = c.Pos.Z - at.Z, rr = o.Radius + Tuning.CraftRadius;
             float d2 = dx * dx + dz * dz;
             if (d2 > rr * rr || d2 < 1e-4f || c.Pos.Y > o.Pos.Y + o.Height || c.Pos.Y < o.Pos.Y - 12) continue;
             float d = MathF.Sqrt(d2); var nn = new Vector3(dx / d, 0, dz / d);
@@ -362,9 +375,13 @@ public sealed partial class RaceSim
         // Rescue
         bool lost = c.Pos.Y < f.Pos.Y - Tuning.OffCourseDrop || !float.IsFinite(c.Pos.X + c.Pos.Y + c.Pos.Z) || (f.Kind == SurfaceKind.Road && c.Height < -4f);
         bool wrongWay = Vector3.Dot(c.Fwd, f.Fwd) < -.3f;
-        bool trying = c.State == CraftState.Racing && (c.Input.Accel > .3f) && (c.Speed < 7 || (wrongWay && c.Speed < 30));
+        bool trying = c.State == CraftState.Racing && (far || c.Input.Accel > .3f && (c.Speed < 7 || wrongWay && (c.Speed < 30 || Vector3.Dot(c.Vel, f.Fwd) < 0)));
         c.StuckTime = trying ? c.StuckTime + dt : MathF.Max(0, c.StuckTime - dt * 2);
-        if (lost || c.StuckTime > Tuning.ResetTime) { if (c.State != CraftState.Wrecked || lost) Rejoin(c, Ev.Reset); }
+        if (lost || c.StuckTime > Tuning.ResetTime)
+        {
+            // A wreck or a spin runs its full time, also when it ends at the bottom of a jump.
+            if (c.State is CraftState.Wrecked or CraftState.Spinning) { SetDown(c, 0); Emit(Ev.Reset, c.Index, pos: c.Pos); } else Rejoin(c, Ev.Reset);
+        }
     }
 
     bool TrySwitchRoute(Craft c)
@@ -391,12 +408,13 @@ public sealed partial class RaceSim
         return false;
     }
 
-    void Rejoin(Craft c, Ev why)
+    /// <summary>Back on the main road where its progress says, facing the right way at this share of top speed.</summary>
+    void SetDown(Craft c, float speed)
     {
         float L = Course.LapLength;
         float s = Course.Main.Closed ? MathX.Wrap((float)c.Progress, L) : MathF.Max(5, (float)c.Progress + StartLine);
-        // Never put someone back over a jump.
-        for (int k = 0; k < 60 && Course.Main.At(s).Kind == SurfaceKind.Gap; k++) s -= 6;
+        // Never put someone back over a jump, nor so close before one that they cannot clear it.
+        for (int k = 0; k < 60 && GapWithin(s, Tuning.JumpRunUp); k++) s -= 6;
         var f = Course.Main.At(s);
         c.RouteId = 0; c.S = s; c.Lat = 0; c.Pos = f.Pos + f.Up * Tuning.HoverHeight; c.Fwd = f.Fwd; c.Up = f.Up;
         if (f.Kind == SurfaceKind.Water && Water != null)
@@ -406,8 +424,14 @@ public sealed partial class RaceSim
         }
         foreach (var o in Course.Obstacles)
             if (Vector2.Distance(new(o.Pos.X, o.Pos.Z), new(c.Pos.X, c.Pos.Z)) < o.Radius + 6) c.Pos += f.Right * (o.Radius + 8);
-        c.Vel = f.Fwd * TopSpeed * .55f; c.State = c.Finished ? CraftState.Finished : CraftState.Racing; c.StateTime = 0; c.StuckTime = 0; c.SpinAngle = 0;
-        c.Protect = Tuning.ProtectTime; c.HitSlow = 0; c.Airborne = false; c.AirTime = 0; c.ShoveTime = 0; c.WaterSlow = 0;
+        c.Vel = f.Fwd * TopSpeed * speed; c.StuckTime = 0; c.Airborne = false; c.AirTime = 0; c.ShoveTime = 0; c.WaterSlow = 0;
+    }
+    bool GapWithin(float s, float ahead) { for (float d = 0; d <= ahead; d += Route.Step) if (Course.Main.At(s + d).Kind == SurfaceKind.Gap) return true; return false; }
+
+    void Rejoin(Craft c, Ev why)
+    {
+        SetDown(c, .55f);
+        c.State = c.Finished ? CraftState.Finished : CraftState.Racing; c.StateTime = 0; c.SpinAngle = 0; c.Protect = Tuning.ProtectTime; c.HitSlow = 0;
         if (c.Hull <= 0) c.Hull = c.HullCapacity;
         Emit(why, c.Index, pos: c.Pos);
     }
@@ -461,7 +485,7 @@ public sealed partial class RaceSim
     // ---------------------------------------------------------------- order and results
     void Finish(Craft c, float at)
     {
-        c.Finished = true; c.State = CraftState.Finished; c.FinishTime = at; c.FinishedCharged = c.Charged; c.Charged = false; c.TurboOn = false; c.ShieldUp = false;
+        c.Finished = true; c.State = CraftState.Finished; c.FinishTime = at; c.FinishedCharged = c.Charged; c.Charged = false; c.TurboOn = false; c.ShieldUp = false; c.SpinAngle = 0;
         _finished++; Emit(Ev.Finished, c.Index, v: at, pos: c.Pos);
     }
 
@@ -499,9 +523,13 @@ public sealed partial class RaceSim
         {
             var c = Craft[Order[i]];
             if (c.State == CraftState.Eliminated || c.Finished) continue;
-            c.State = CraftState.Eliminated; c.OutTime = Clock; c.Charged = false; c.Vel = default; Emit(Ev.Eliminated, c.Index, pos: c.Pos);
+            if (c.Charged) Ground(c, 1);
+            c.State = CraftState.Eliminated; c.OutTime = Clock; c.Vel = default; c.TurboOn = c.ShieldUp = false; c.SpinAngle = 0; Emit(Ev.Eliminated, c.Index, pos: c.Pos);
             break;
         }
+        // Outlasting everyone else is winning: the last craft left need not drive the remaining laps alone.
+        int left = 0; foreach (var c in Craft) if (c.State != CraftState.Eliminated) left++;
+        if (left == 1 && Craft[Order[0]] is { Finished: false } last) Finish(last, Clock);
     }
 
     void CheckOver(float dt)
@@ -521,7 +549,6 @@ public sealed partial class RaceSim
         if (_finished > 0) _sinceWinner += dt;
         bool enough = humans > 0 ? humansDone == humans || _grace > Patience : running == 0;
         if (Mode == RaceMode.Duel && _finished > 0) enough = true;
-        if (Mode == RaceMode.Elimination && running <= 1) enough = true;
         if (enough || _sinceWinner > Tuning.WaitWinner || Clock > 900) _overTimer = humans > 0 ? 1.6f : 0f;
     }
     float _grace, _sinceWinner;
@@ -539,6 +566,8 @@ public sealed partial class RaceSim
         for (int i = 0; i < list.Count; i++)
         {
             var (c, t) = list[i];
+            // An estimate never contradicts the order: whoever was behind at the flag is not given a better time.
+            if (rows.Count > 0) t = MathF.Max(t, rows[^1].Time);
             bool tie = i > 0 && c.Finished && list[i - 1].c.Finished && MathF.Abs(t - list[i - 1].t) < .001f;
             if (!tie) place = i + 1;
             int pts = place <= PlacePoints.Length ? PlacePoints[place - 1] : 0;

@@ -19,6 +19,8 @@ public partial class RaceView : Node
     public bool Manual;
     /// <summary>Developer soak runs: ticks to run in every frame, whatever the clock says. 0 is real time.</summary>
     public int Rush;
+    /// <summary>Developer clips: a scripted hand for some craft. Null leaves the craft to its driver.</summary>
+    public Func<RaceSim, Craft, CraftInput?>? Hand;
     /// <summary>Stages one effect for the --fxdemo switch.</summary>
     public FxDemo? Demo;
     public FxDirector Fx => _fx;
@@ -77,6 +79,7 @@ public partial class RaceView : Node
     void MakeEffects()
     {
         World.AddChild(_fx = new FxDirector(this)); FxDirector.SkyFlash = WorldEnv.Flash; AddChild(_audio = new AudioDirector(this));
+        _fx.NearMiss = (i, off) => { foreach (var p in Panes) if (p.Craft.Index == i) { p.Camera.Buffet(off.Normalized()); _audio.NearMiss(i, off); } };
     }
 
     /// <summary>
@@ -94,7 +97,7 @@ public partial class RaceView : Node
 
     void Step()
     {
-        foreach (var c in Sim.Craft) _inputs[c.Index] = c.Player < 0 || AutoDrive || c.Finished ? _pilots[c.Index].Think(Sim, c) : PlayerInput.Read(Sim, c);
+        foreach (var c in Sim.Craft) _inputs[c.Index] = Hand?.Invoke(Sim, c) ?? (c.Player < 0 || AutoDrive || c.Finished ? _pilots[c.Index].Think(Sim, c) : PlayerInput.Read(Sim, c));
         foreach (var v in Visuals) v.BeginTick();
         Demo?.Drive(Sim, _inputs);
         Sim.Tick(_inputs); bool over = false;
@@ -118,6 +121,11 @@ public partial class RaceView : Node
         if (Manual) return;
         bool gone = !Sim.Over && PadGone; if (gone != ((Holds & PauseWhy.Pad) != 0)) Hold(PauseWhy.Pad, gone);
         if (Rush > 0) { for (int i = 0; i < Rush && Holds == 0; i++) Step(); Show(1, Mathf.Min(Rush * Tuning.Dt, .033f)); return; }
+        Run(delta);
+    }
+    /// <summary>One frame of play: as many ticks as fit in delta, then the picture between the last two. Clips call it with a made-up frame rate.</summary>
+    public void Run(double delta)
+    {
         if (Holds == 0)
         {
             _acc = Math.Min(_acc + delta, .1);

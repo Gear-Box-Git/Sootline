@@ -9,6 +9,8 @@ public partial class ResultsScreen(Front f, RaceReport r, RaceOutcome o, int act
 {
     readonly List<(float at, Action act)> _show = []; float _t; bool _all; Label? _scrap; int _sum, _shown; bool _built;
     public override string? BackText => null; public override Shade Shade => Shade.Full;
+    /// <summary>The next press of Accept races the same night again.</summary>
+    internal bool Again => _all && Focus is { Key: "again" };
     bool CanRetry => f.Career!.CanEnter(r.Event.Number) && r.Ending == Ending.None;
     protected override void Build()
     {
@@ -29,7 +31,7 @@ public partial class ResultsScreen(Front f, RaceReport r, RaceOutcome o, int act
         foreach (var u in r.Unlocked) Add(Note(u.StartsWith("Course: ") ? $"New course: {u[8..]}" : u.StartsWith("Class: ") ? $"New class: {u[7..]}" : SeasonPlan.ActNames.Contains(u) ? $"Next act: {u}" : u, Ui.Lamp), "confirm"); foreach (var p in r.Paints) Add(Note($"New paint: {p.Name}", Ui.Lamp), "fit");
         if (c.Data.Duel is { } du) Add(new StaticGrudge(c.Data.Grudges.Rows().First(x => x.Rival == du.Rival), 560), "error"); right.AddChild(Gap(6));
         var bar = Row(14); var next = new PlateButton(r.Ending != Ending.None ? "The road is open" : c.Data.Duel != null ? $"{Speech.Short(c.Data.Duel.Rival)} wants a word" : "Continue", () => f.AfterEvent(r, actBefore)) { First = r.Met || r.Vouched || !CanRetry, Key = "next" }; var again = new PlateButton(r.Met ? "Race again" : "Try again", () => f.RunEvent(r.Event)) { First = !r.Met && !r.Vouched && CanRetry, Key = "again", Locked = CanRetry ? null : "Not now. Somebody is waiting for you." };
-        if (!r.Met && !r.Vouched && CanRetry) { bar.AddChild(again); bar.AddChild(next); } else { bar.AddChild(next); if (r.Ending == Ending.None) bar.AddChild(again); } bar.GrowHorizontal = GrowDirection.Begin; bar.GrowVertical = GrowDirection.Begin; AddChild(At(bar, 1, 1, 1, 1, -Edge, -Foot, -Edge, -Foot)); if (still) _all = true;
+        if (!r.Met && !r.Vouched && CanRetry) { bar.AddChild(again); bar.AddChild(next); } else { bar.AddChild(next); if (r.Ending == Ending.None) bar.AddChild(again); else again.Free(); } bar.GrowHorizontal = GrowDirection.Begin; bar.GrowVertical = GrowDirection.Begin; AddChild(At(bar, 1, 1, 1, 1, -Edge, -Foot, -Edge, -Foot)); if (still) _all = true;
     }
     static Control Pair(string a, string b, Color? c = null) { var h = Row(20, Grow(Para(a, Ui.Small + 4)), Mid(Ui.Label(b, Ui.Small + 4, c))); return h; }
     static Control Note(string s, Color? c = null) => Panel(Para(s, Ui.Body - 2, c), 26, 12);

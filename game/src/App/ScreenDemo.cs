@@ -48,7 +48,7 @@ public static class ScreenDemo
             case "duel": WantDuel(c!); Page(new DuelScreen(f)); break;
             case "duelresult": { WantDuel(c!); var cfg = c!.BuildDuel(CourseLibrary.Get("stacks2"), 3); var w = c.Watch(cfg); var s = Run(cfg, w.Consume); f.ShowYard(YardShot.Door, true); Page(new DuelResultScreen(f, c.CompleteDuel(s.Results(), w))); break; }
             case "act1": case "act2": case "act3": case "act4": Page(new ActScreen(f, name[3] - '0')); break; case "feuds": h.Reset(new EndingScreen(f, Ending.Feuds)); break; case "allies": h.Reset(new EndingScreen(f, Ending.Allies)); break; case "balanced": h.Reset(new EndingScreen(f, Ending.Balanced)); break;
-            case "card": { var s = new EndingScreen(f, Ending.Allies); h.Reset(s); s.Last(); break; }
+            case "card": { var s = new EndingScreen(f, Enum.Parse<Ending>(a.Get("ending", "Allies"), true)); h.Reset(s); s.Last((int)a.Num("page", 99)); break; }
             case "quick": Page(new QuickScreen(f, false)); break; case "duelsetup": Page(new QuickScreen(f, true)); break; case "trial": Page(new TrialScreen(f)); break; case "practice": Page(new PracticeScreen(f)); break;
             case "freeresults": { var cfg = Modes.Quick(CourseLibrary.Get("stacks1"), SpeedClass.Rated, RaceMode.Race, ["seven"], 4); Page(new FreeResultsScreen(f, "Quick race", Out(Run(cfg, _ => { })), () => { })); break; }
             case "trialresult": { var course = CourseLibrary.Get("stacks1"); var rec = new GhostRecorder(0); var s = Run(Modes.TimeTrial(course, SpeedClass.Rated), rec.Tick); var o = Out(s, rec.Finish(s)); Page(new TrialResultScreen(f, o, o.Rows![0].Time + 1.274f, true, () => { })); break; }

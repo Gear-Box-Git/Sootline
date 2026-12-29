@@ -176,13 +176,13 @@ public partial class NameScreen(string title, string start, int longest, Action<
 public partial class NightScreen(Front f) : Screen
 {
     public override IEnumerable<(Act, string)> Hints => [(Act.Extra, "Controllers")]; public override bool Pressed(Act a) { if (a != Act.Extra) return false; Sound.Ui("confirm"); H.Go(new SeatsScreen()); return true; }
-    PartyNight N => f.Night!; public override string? BackText => "End the night"; public override Shade Shade => Shade.Full;
+    PartyNight N { get; } = f.Night!; public override string? BackText => "End the night"; public override Shade Shade => Shade.Full;
     protected override void Build()
     {
         var n = N; string[] ids = SeasonPlan.CourseIds; Title(n.Crew?.Name ?? "Tonight", n.Races == 0 ? "First race. Places are drawn by lot." : $"{(n.Races == 1 ? "1 race" : $"{n.Races} races")} run. The leader starts last."); float w = 700; var v = Col(0);
         void Add(ChoiceRow r) { r.MinWide = w; v.AddChild(r); }
         Add(new ChoiceRow("Next road", ["In turn", "Vote", "You pick"], (int)n.Pick, i => { n.Pick = (RoadPick)i; Rebuild(); })); if (n.Pick != RoadPick.Vote) Add(new ChoiceRow("Course", [.. ids.Select(id => CourseLibrary.Get(id).Name)], Array.IndexOf(ids, n.Course), i => { n.Course = ids[i]; Rebuild(); }));
-        Add(new ChoiceRow("Class", [.. Enum.GetValues<SpeedClass>().Select(Words.Class)], (int)n.Class, i => n.Class = (SpeedClass)i)); RaceMode[] kinds = [RaceMode.Race, RaceMode.Elimination, RaceMode.Teams]; Add(new ChoiceRow("Rules", [.. kinds.Select(Words.Mode)], Array.IndexOf(kinds, n.Mode), i => n.Mode = kinds[i])); Add(new ChoiceRow("Laps", ["As a rule", "1", "2", "3", "4", "5"], n.Laps, i => n.Laps = i)); Add(SettingRows.Level());
+        Add(new ChoiceRow("Class", [.. Enum.GetValues<SpeedClass>().Select(Words.Class)], (int)n.Class, i => n.Class = (SpeedClass)i)); RaceMode[] kinds = [RaceMode.Race, RaceMode.Elimination, RaceMode.Teams]; Add(new ChoiceRow("Rules", [.. kinds.Select(Words.Mode)], Array.IndexOf(kinds, n.Mode), i => n.Mode = kinds[i])); Add(new ChoiceRow("Laps", ["Usual", "1", "2", "3", "4", "5"], n.Laps, i => n.Laps = i)); Add(SettingRows.Level());
         var go = new PlateButton(n.Pick == RoadPick.Vote ? "Vote for the road" : "Start the race", () => { SettingsFile.Save(); if (n.Pick == RoadPick.Vote) H.Go(new VoteScreen(f)); else Party.Race(f); }, 48) { First = true, SizeFlagsHorizontal = SizeFlags.ShrinkBegin }; AddChild(At(Col(18, Panel(v, 10, 8), go), 0, 0, 0, 0, Edge, Top + 20, Edge + w + 20, 0));
         var right = Col(14); if (n.Races > 0) right.AddChild(Table(n)); right.AddChild(new DebtWeb(n, 440)); if (n.Races == 0 && n.Pick != RoadPick.Vote && Settings.TextScale < 1.2f) right.AddChild(Panel(new CourseMap(n.Course, 260), 14, 14)); AddChild(At(right, 0, 0, 1, 0, Edge + w + 70, 44, -Edge, 50));
     }
@@ -214,7 +214,7 @@ public static class Party
 /// <summary>Three roads, one vote each, on everyone's own device.</summary>
 public partial class VoteScreen(Front f) : Screen
 {
-    string[] _o = []; readonly int[] _v = [-1, -1, -1, -1]; float _left = 10; string? _won; float _wait; Control? _draw; PartyNight N => f.Night!; bool Gone => f.Night == null; readonly ulong _seed = PartyScreen.Seed();
+    string[] _o = []; readonly int[] _v = [-1, -1, -1, -1]; float _left = 10; string? _won; float _wait; Control? _draw; PartyNight N { get; } = f.Night!; readonly ulong _seed = PartyScreen.Seed();
     public override bool OwnInput => true; public override Shade Shade => Shade.Full; public override string? AcceptText => null;
     protected override void Build()
     {
@@ -224,7 +224,7 @@ public partial class VoteScreen(Front f) : Screen
     /// <summary>The mouse belongs to nobody, so it speaks for whoever has not voted yet.</summary>
     internal int Voted => _v.Count(v => v >= 0);
     void Point(int road) { if (_won != null || H.Top != this || H.Frozen) return; for (int i = 0; i < N.S.Seats.Count; i++) if (_v[i] < 0) _v[i] = road; Sound.Ui("confirm"); }
-    partial class Votes : Control { readonly VoteScreen _s = null!; readonly int _i; public Votes() { } public Votes(VoteScreen s, int i) { _s = s; _i = i; MouseFilter = MouseFilterEnum.Ignore; } public override void _Process(double d) => QueueRedraw(); public override void _Draw() { if (_s.Gone) return; float x = 0; for (int p = 0; p < _s.N.S.Seats.Count; p++) if (_s._v[p] == _i) { var c = Ui.PlayerColour(p); string s = _s.N.S.Seats[p].Name; int px = Ui.Px(Ui.Small); float w = Ui.Width(Ui.Text, s, px) + 24; if (x + w > Size.X && x > 0) break; DrawRect(new(x, 6, w, px * 1.5f), c); Ui.WriteMid(this, Ui.Text, s, new(x + w * .5f, 6 + px * .75f), px, Ui.On(c), 0); x += w + 8; } } }
+    partial class Votes : Control { readonly VoteScreen _s = null!; readonly int _i; public Votes() { } public Votes(VoteScreen s, int i) { _s = s; _i = i; MouseFilter = MouseFilterEnum.Ignore; } public override void _Process(double d) => QueueRedraw(); public override void _Draw() { float x = 0; for (int p = 0; p < _s.N.S.Seats.Count; p++) if (_s._v[p] == _i) { var c = Ui.PlayerColour(p); string s = _s.N.S.Seats[p].Name; int px = Ui.Px(Ui.Small); float w = Ui.Width(Ui.Text, s, px) + 24; if (x + w > Size.X && x > 0) break; DrawRect(new(x, 6, w, px * 1.5f), c); Ui.WriteMid(this, Ui.Text, s, new(x + w * .5f, 6 + px * .75f), px, Ui.On(c), 0); x += w + 8; } } }
     public override void Tick(float dt)
     {
         if (_won != null) { if ((_wait -= dt) <= 0 && _wait > -50) { _wait = -100; N.Course = _won; Party.Race(f); } return; } _left -= dt; int n = N.S.Seats.Count; bool all = true; for (int i = 0; i < n; i++) { int k = PlayerInput.Pressed(Act.MenuLeft, i) ? 0 : PlayerInput.Pressed(Act.MenuUp, i) ? 1 : PlayerInput.Pressed(Act.MenuRight, i) ? 2 : -1; if (k >= 0 && _v[i] != k) { _v[i] = k; Sound.Ui("confirm"); } if (_v[i] < 0) all = false; if (PlayerInput.Pressed(Act.Back, i)) { Back(); return; } }
@@ -239,7 +239,7 @@ public partial class Clock9 : Control { readonly Func<float>? _f; public Clock9(
 /// <summary>Points for places, points for settled scores, and then who owes whom now.</summary>
 public partial class PartyResultsScreen(Front f, RaceOutcome o, int[] bonus, List<PartyChange> changes) : Screen
 {
-    bool _built; PartyNight N => f.Night!; public override string? BackText => null; public override Shade Shade => Shade.Full;
+    bool _built; PartyNight N { get; } = f.Night!; public override string? BackText => null; public override Shade Shade => Shade.Full;
     internal ResultRow[] Table => o.Rows!;
     protected override void Build()
     {
@@ -273,7 +273,7 @@ public partial class DebtWeb : Control
 /// <summary>The biggest score of the night. Those who do not drive back a side on their own device, in ten seconds at most.</summary>
 public partial class BackingScreen(Front f) : Screen
 {
-    const float Time9 = 10; float _left = Time9; bool _go; readonly bool[] _ready = new bool[4]; PartyNight N => f.Night!; PendingPartyDuel D => N.S.Duel!; Label? _under;
+    const float Time9 = 10; float _left = Time9; bool _go; readonly bool[] _ready = new bool[4]; PartyNight N { get; } = f.Night!; PendingPartyDuel D => N.S.Duel!; Label? _under;
     public override bool OwnInput => true; public override Shade Shade => Shade.Sides; public override string? AcceptText => "Ready"; public override string? BackText => "Skip the duel";
     protected override void Build()
     {
@@ -283,7 +283,7 @@ public partial class BackingScreen(Front f) : Screen
     IEnumerable<int> Watchers => Enumerable.Range(0, N.S.Seats.Count).Where(i => N.S.CanBet(N.S.Seats[i].Id));
     Control Side(string id, string role, int k)
     {
-        var n = N; var part = n.S.Spoils(id).FirstOrDefault(); bool human = n.Seat(id) >= 0; var v = Col(2, Row(20, new Bust(n.S.PilotOf(id), 150, 170, n.Tint(id)), Col(0, Ui.Label(role, Ui.Small, Ui.Ash), Big.Head(n.S.NameOf(id), 58), Ui.Label(human ? _ready[n.Seat(id)] ? "Ready" : $"{PlayerInput.Glyph(n.Seat(id), Act.Accept)} when ready" : "Always ready", Ui.Small + 4, human && _ready[n.Seat(id)] ? Ui.Ally : Ui.Lamp))), Gap(4), Para(part != null ? $"Stakes {part.Name}" : "Has nothing left to lose", Ui.Small + 4)); var back = Watchers.Where(i => n.S.BetOf(n.S.Seats[i].Id) == id).ToList(); var row = Row(8); row.SizeFlagsVertical = SizeFlags.ShrinkBegin; foreach (int i in back) row.AddChild(new Chip9(n.S.Seats[i].Name, Ui.PlayerColour(i))); if (back.Count == 0) row.AddChild(Ui.Label("No backers yet", Ui.Small + 4, Ui.Ash)); if (Watchers.Any()) v.AddChild(row); var side = Panel(v, 22, 18); side.MouseFilter = MouseFilterEnum.Stop; side.GuiInput += e => { if (e is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left }) Point(id); }; return side;
+        var n = N; var part = n.S.Spoils(id).FirstOrDefault(); bool human = n.Seat(id) >= 0; var v = Col(2, Row(20, new Bust(n.S.PilotOf(id), 150, 170, n.Tint(id)), Col(0, Ui.Label(role, Ui.Small, Ui.Ash), Big.Head(n.S.NameOf(id), 58), Ui.Label(human ? _ready[n.Seat(id)] ? "Ready" : $"{PlayerInput.Glyph(n.Seat(id), Act.Accept)} when ready" : "Always ready", Ui.Small + 4, human && _ready[n.Seat(id)] ? Ui.Ally : Ui.Lamp))), Gap(4), Para(part != null ? $"Stakes {part.Name}" : "Has nothing left to lose", Ui.Small + 4)); var back = Watchers.Where(i => n.S.BetOf(n.S.Seats[i].Id) == id).ToList(); if (Watchers.Any()) { var row = Row(8); row.SizeFlagsVertical = SizeFlags.ShrinkBegin; foreach (int i in back) row.AddChild(new Chip9(n.S.Seats[i].Name, Ui.PlayerColour(i))); if (back.Count == 0) row.AddChild(Ui.Label("No backers yet", Ui.Small + 4, Ui.Ash)); v.AddChild(row); } var side = Panel(v, 22, 18); side.MouseFilter = MouseFilterEnum.Stop; side.GuiInput += e => { if (e is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left }) Point(id); }; return side;
     }
     /// <summary>A click backs this side for whoever has not chosen, or says the driver is ready.</summary>
     void Point(string id)
@@ -309,7 +309,7 @@ public partial class Chip9 : Control { readonly string _s = ""; readonly Color _
 /// <summary>The winner takes a part of their choice for the rest of the night. Only the winner's device works here.</summary>
 public partial class SpoilsScreen(Front f, string? winner, PendingPartyDuel d) : Screen
 {
-    PartyNight N => f.Night!; bool _done; Part? _got; string[] _right = []; float _left = 20; public override string? BackText => null; public override Shade Shade => Shade.Left; string Loser => winner == d.Owed ? d.Debtor : d.Owed;
+    PartyNight N { get; } = f.Night!; bool _done; Part? _got; string[] _right = []; float _left = 20; public override string? BackText => null; public override Shade Shade => Shade.Left; string Loser => winner == d.Owed ? d.Debtor : d.Owed;
     protected override void Build()
     {
         var n = N; string who = winner == null ? "" : n.S.NameOf(winner); Title(winner == null ? "Dead heat" : $"{who} won it", winner == null ? "Nothing changes hands. One mark stays in the book." : _done ? _got != null ? $"{who} runs {_got.Name} for the rest of the night. The debt is settled." : "The debt is settled." : $"{who}, take a part from {n.S.NameOf(Loser)}. You give it back when the night ends."); var v = Col(12);
@@ -328,7 +328,7 @@ public partial class SpoilsScreen(Front f, string? winner, PendingPartyDuel d) :
 
 public partial class NightEndScreen(Front f) : Screen
 {
-    PartyNight N => f.Night!; public override string? BackText => null; public override Shade Shade => Shade.Full;
+    PartyNight N { get; } = f.Night!; public override string? BackText => null; public override Shade Shade => Shade.Full;
     protected override void Build()
     {
         var n = N; var t = n.S.Table.Table().Where(r => n.Seat(r.Id) >= 0).ToArray(); Title($"{n.S.NameOf(t[0].Id)} takes the night", $"{(n.Races == 1 ? "1 race" : $"{n.Races} races")}. {(n.Crew != null ? "The book keeps what is still owed." : "Guests leave with nothing owed.")}"); var v = Col(0); int p = 1; foreach (var r in t) v.AddChild(new TableLine(p++, n.S.PilotOf(r.Id), n.S.NameOf(r.Id), r.Wins == 1 ? "1 win" : $"{r.Wins} wins", r.Points.ToString(), false, n.Tint(r.Id), (t.Length - p + 1) * .3f + .2f)); AddChild(At(Col(24, v, new PlateButton("Good night", () => f.Host.Reset(new TitleScreen(f), new PartyScreen(f)), 46) { First = true, SizeFlagsHorizontal = SizeFlags.ShrinkBegin }), 0, 0, 0, 0, Edge, Top + 30, Edge + 900, 0)); AddChild(At(new DebtWeb(n, 520), 0, 0, 1, 0, Edge + 960, Top + 30, -Edge, Top + 550));

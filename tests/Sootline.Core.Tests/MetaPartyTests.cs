@@ -133,6 +133,13 @@ public class MetaPartyTests
         var t = Championship.Teams([R(0, 1, 15), R(1, 2, 12), R(2, 3, 10), R(3, 6, 4), R(4, 7, 7)], c => c switch { 0 or 3 => 0, 1 or 4 => 1, _ => 2 }); Assert.Equal((0, 1, 19), t[0]); Assert.Equal((1, 2, 19), t[1]); Assert.Equal((2, 3, 10), t[2]);
     }
 
+    [Fact] public void ADuelIsFollowedByARaceWithoutOne()
+    {
+        var (s, a, b) = Night(); Assert.NotNull(s.Duel); s.FinishDuel(s.Duel!.Owed); var owed = new List<bool>();
+        for (int i = 0; i < 4; i++) { s.Book.Set("p1", "p3", 3, "Again."); var cfg = s.BuildRace(CourseLibrary.Get("stacks1"), SpeedClass.Rated); var d = s.FinishRace(Rows(cfg, 0, 1, 2, 3, 4, 5, 6, 7)); owed.Add(d != null); if (d != null) { Assert.Equal(("p3", "p1", 3), (d.Owed, d.Debtor, d.Marks)); if (i == 1) s.FinishDuel(d.Owed); else s.SkipDuel(); } }
+        Assert.Equal([false, true, false, true], owed);
+    }
+
     [Fact] public void ACrewMayPlayWithOneAway()
     {
         var crew = new Crew { Id = "c", Name = "Crew", Members = [new() { Id = "c.1", Name = "Ada", Pilot = "seven" }, new() { Id = "c.2", Name = "Bo", Pilot = "vex" }, new() { Id = "c.3", Name = "Cy", Pilot = "doc" }] };

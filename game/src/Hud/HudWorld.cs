@@ -173,6 +173,8 @@ public partial class HudWorld : Control
     {
         var sim = _h.Sim; if (sim.Course.Gates.Length == 0 || _h.Me.Finished || !sim.Started) return;
         var g = sim.Course.Gates[_h.Me.NextGate % sim.Course.Gates.Length]; var f = sim.Course.Main.At(g.S);
+        // Only a gate that is really next: not one behind the finish of an open course, nor the first buoy while still kilometres inland.
+        float s = sim.Course.Routes[_h.Me.RouteId].ToMain(_h.Me.S), ahead = sim.Course.Main.Closed ? MathX.LoopDelta(s, g.S, sim.Course.LapLength) : g.S - s; if (ahead is < -20 or > 700) return;
         if (_gateAt != _h.Me.NextGate) { _gateAt = _h.Me.NextGate; _gatePos = (f.Pos + f.Right * g.Lat + f.Up * 3).G(); }
         Guide(_gatePos);
     }

@@ -71,6 +71,8 @@ public partial class FxDirector : Node3D
 
     /// <summary>Told when lightning should light the whole sky, 0 to 1. The scenery may listen; reduced flash is already applied.</summary>
     public static Action<float>? SkyFlash;
+    /// <summary>A rocket went past this craft without touching it. The vector points from the rocket to the craft.</summary>
+    public Action<int, Vector3>? NearMiss;
     float _lastFlash = -9;
     /// <summary>Strength allowed for a big flash now. Keeps the whole screen well under three flashes a second, and soft when asked.</summary>
     float Flash()

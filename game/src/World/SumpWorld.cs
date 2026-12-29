@@ -15,16 +15,16 @@ public static class SumpWorld
     public static Node3D Build(RaceSim sim)
     {
         var root = new Node3D { Name = "Sump" }; var course = sim.Course;
-        var water = new WaterView(sim); var kit = new Dresser(root, course, water, sim.Water!.BaseY);
+        var water = new WaterView(sim); var kit = new Dresser(root, course, water, sim.Water!.BaseY, sim.Config.Class);
         kit.Hulls(); foreach (var o in course.Obstacles) if (o.Look != "hull") kit.Solid(o);
         foreach (var m in course.Landmarks) if (course.Main.At(m.S).Kind == SurfaceKind.Water) kit.Mark(m);
         kit.Decks();
-        kit.Horizon(); kit.Edges(); kit.Finish();
+        kit.Horizon(); kit.Edges(); kit.Turns(); kit.Finish();
         if (course.Gates.Length > 0) root.AddChild(new GateBuoys(sim, water));
         root.AddChild(water); return root;
     }
     /// <summary>Places scenery and gathers repeated pieces into shared meshes.</summary>
-    sealed class Dresser(Node3D root, Course course, WaterView water, float baseY)
+    sealed class Dresser(Node3D root, Course course, WaterView water, float baseY, SpeedClass cls)
     {
         readonly ShaderMaterial _metal = new() { Shader = GD.Load<Shader>("res://shaders/water_metal.gdshader") };
         readonly List<Transform3D> _flames = [], _smoke = [], _beams = []; readonly Dictionary<string, (ArrayMesh mesh, Vector3[] flares)> _cache = [];
@@ -139,10 +139,30 @@ public static class SumpWorld
                 for (int i = 0; i < n; i++)
                 {
                     float s = course.LapLength * i / n; var f = course.Main.At(s); if (f.Kind != SurfaceKind.Water) continue; var t = Spot(s, side * (f.Half + 1.5f), 0);
-                    if (course.Obstacles.Any(o => new Vector2(o.Pos.X - t.Origin.X, o.Pos.Z - t.Origin.Z).Length() < o.Radius + 3)) continue; list.Add(t);
+                    if (course.Obstacles.Any(o => new Vector2(o.Pos.X - t.Origin.X, o.Pos.Z - t.Origin.Z).Length() < o.Radius + 3) || InMouth(t.Origin)) continue; list.Add(t);
                 }
                 root.AddChild(Many(SumpModels.EdgeBuoy(side < 0), water.Share(new ShaderMaterial { Shader = GD.Load<Shader>("res://shaders/water_float.gdshader") }), list, false));
             }
+        }
+        bool Open(Route r) => !r.IsMain && r.MinClass <= cls;
+        /// <summary>True on the path of an open alternate route, so the marks of the main course do not block the way in or out.</summary>
+        bool InMouth(Vector3 p) => course.Routes.Any(r => Open(r) && r.Samples.Any(s => s.Kind == SurfaceKind.Water && new Vector2(s.Pos.X - p.X, s.Pos.Z - p.Z).Length() < s.Half + 3));
+        /// <summary>A lit gantry over the mouth of every alternate route on water, and amber marks along both its edges.</summary>
+        public void Turns()
+        {
+            var list = new List<Transform3D>(); Material Float() => water.Share(new ShaderMaterial { Shader = GD.Load<Shader>("res://shaders/water_float.gdshader") });
+            foreach (var r in course.Routes)
+            {
+                if (!Open(r)) continue; bool mouth = false; float last = -99;
+                for (float s = 0; s < r.Length; s += 4)
+                {
+                    var f = r.At(s); var m = course.Main.At(course.Main.Project(f.Pos, r.ToMain(s))); float lat = System.Numerics.Vector3.Dot(f.Pos - m.Pos, m.Right); if (f.Kind != SurfaceKind.Water || MathF.Abs(lat) < m.Half + f.Half + 3) continue;
+                    Vector3 At(float x) { var p = (f.Pos + f.Right * x).G(); p.Y = baseY; return p; } var b = Basis.LookingAt(new Vector3(f.Fwd.X, 0, f.Fwd.Z).Normalized(), Vector3.Up);
+                    if (!mouth && s < r.Length / 2) { root.AddChild(Many(SumpModels.TurnGantry(f.Half + 2.5f, MathF.Sign(lat)), Float(), [new(b, At(0))], true)); mouth = true; last = s; continue; }
+                    if (s - last < 46) continue; last = s; foreach (float x in new[] { -f.Half - 1.5f, f.Half + 1.5f }) { var p = At(x); if (!course.Obstacles.Any(o => new Vector2(o.Pos.X - p.X, o.Pos.Z - p.Z).Length() < o.Radius + 3)) list.Add(new(b, p)); }
+                }
+            }
+            if (list.Count > 0) root.AddChild(Many(SumpModels.TurnBuoy(), Float(), list, false));
         }
         public void Finish()
         {

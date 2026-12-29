@@ -28,11 +28,13 @@ public static class Tuning
     public const float TurboTank = 3f, TurboBoost = .22f, TurboAccel = 30f, TurboPadGain = .8f;
     public const float DraftBoost = .035f, DraftLength = 32f;
 
-    public const float ShieldTank = 3f, ShieldRecharge = .22f, ShieldRocketCost = .75f, ShieldMinRaise = .15f;
+    public const float ShieldTank = 3f, ShieldRecharge = .22f, ShieldRocketCost = .75f, ShieldMinRaise = .15f, ShieldSlamCost = .4f, ShieldWallCost = .8f;
     public const float PerfectWindow = .2f, CoverRadius = 13f;
 
     public const int MaxShots = 3;
     public const float FireCooldown = .45f, SlugSpeed = 105f, HoundSpeed = 62f, RocketLife = 4.2f, WarnTime = 1.6f, HoundRange = 320f;
+    /// <summary>A rocket drops off the rail this much faster than its launcher, then burns up to full speed. At point-blank range that is the time a victim has to answer.</summary>
+    public const float RocketDrop = 14f, SlugBurn = 105f, HoundBurn = 75f, ReflectBurn = 160f;
     public const float RocketHitRadius = 3.6f, HoundTurn = 2.6f, PadRadius = 3.6f, PadRespawn = 5f;
 
     public const float SlamCooldown = 4f, SlamRadius = 11f, SlamShove = 26f, SlamDamage = 12f, WallSlamDamage = 13f, WallSlamSpeed = 8f, SlamSelfSlow = .985f;
@@ -40,6 +42,7 @@ public static class Tuning
     public const float WreckTime = 3f;
 
     public const float ChargeTime = 9f, ChargeBoost = .12f, ChargePassRange = 25f, ChargePassMin = 2f, ChargeBurstSpin = 3f, ChargePassLat = 5.5f, ChargePassImmunity = 1.2f;
+    /// <summary>Seconds from a strike to the next, shared by however many charges the lap allows. At a flat 7 s a third charge could never be alive beside two others.</summary>
     public const float StrikeWarn = 1.1f, StrikeGap = 7f;
 
     /// <summary>Speed lost per hit, sideways kick back, and speed lost per second while pressed along a wall. Dear enough that a wall is never a way round a bend.</summary>
@@ -47,6 +50,8 @@ public static class Tuning
     /// <summary>Seconds the others still get once a player is home, once a player is knocked out, and once any craft has won.</summary>
     public const float WaitHome = 30f, WaitOut = 55f, WaitWinner = 75f;
     public const float ResetTime = 1.7f, OffCourseDrop = 14f;
+    /// <summary>Metres past the edge of open water that count as off course, and the run-up a rescued craft gets before a jump.</summary>
+    public const float OffCourseSea = 8f, JumpRunUp = 120f;
 
     // Water
     public const float WaterDrag = .085f, AirBoost = .09f;
@@ -63,6 +68,17 @@ public static class Tuning
     public const float WaterRange = 2.7f, RideReach = 3.2f, RideSlope = .5f, LandingForce = 95f, MaxLaunch = 16f;
     public const float WallHeight = 5.2f, WallLife = 3.4f, WallHalfWidth = 13f, WallThickness = 5f, WallStop = .5f, RampHeight = 2.7f, RampThickness = 13f;
     public const float MissedGateSlow = 1.6f, MissedGateCap = .72f;
+}
+
+/// <summary>Time of flight for something that closes at u m/s, gains burn m/s each second and stops gaining at top. Rockets, rival aim and the warning ring share it, so the ring never lies.</summary>
+public static class Flight
+{
+    public static float Time(float distance, float u, float top, float burn)
+    {
+        if (distance <= 0) return 0; if (u >= top || burn <= 0) return distance / MathF.Max(1, u);
+        float tb = (top - u) / burn, d = u * tb + .5f * burn * tb * tb;
+        return d >= distance ? (MathF.Sqrt(u * u + 2 * burn * distance) - u) / burn : tb + (distance - d) / top;
+    }
 }
 
 /// <summary>What the craft can hold, worked out from Tuning. Pilots, course checks and assists all plan with this, so a retune reaches them.</summary>

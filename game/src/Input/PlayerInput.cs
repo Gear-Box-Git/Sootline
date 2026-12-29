@@ -255,8 +255,8 @@ public static class Glyphs
         };
         if (b.Kind != BindKind.Key) return "Not set";
         var k = (Key)b.Code;
-        string? fixedName = k switch { Key.Escape => "Esc", Key.Space => "Space", Key.Enter => "Enter", Key.Comma => ",", Key.Period => ".", Key.Slash => "/", Key.Semicolon => ";", Key.Apostrophe => "'", Key.Up => "Up", Key.Down => "Down", Key.Left => "Left", Key.Right => "Right", Key.Backspace => "Backspace", Key.Tab => "Tab", _ => null };
-        if (fixedName == null && b.Side == 0) { var local = DisplayServer.KeyboardGetKeycodeFromPhysical(k); fixedName = OS.GetKeycodeString(local == Key.None ? k : local); }
+        string? fixedName = k switch { Key.Escape => "Esc", Key.Space => "Space", Key.Enter => "Enter", Key.Comma => "Comma", Key.Period => "Full stop", Key.Slash => "Slash", Key.Semicolon => "Semicolon", Key.Apostrophe => "Quote", Key.Up => "Up", Key.Down => "Down", Key.Left => "Left", Key.Right => "Right", Key.Backspace => "Backspace", Key.Tab => "Tab", _ => null };
+        if (fixedName == null && b.Side == 0 && DisplayServer.GetName() != "headless") { var local = DisplayServer.KeyboardGetKeycodeFromPhysical(k); fixedName = OS.GetKeycodeString(local == Key.None ? k : local); }
         fixedName ??= OS.GetKeycodeString(k);
         return b.Side == 0 ? fixedName : (b.Side == 1 ? "Left " : "Right ") + fixedName;
     }

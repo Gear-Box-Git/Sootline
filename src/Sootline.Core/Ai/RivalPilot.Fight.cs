@@ -76,7 +76,7 @@ public sealed partial class RivalPilot
         if (q < 0 || Friend(q) || !_board.Open(_i, q)) return false;
         float d = _ds[q];
         // Nobody respects a shot that cannot be answered, except the reckless.
-        float fair = (kind == PadKind.Hound ? 22 : 25) * (1.25f - Profile.Slam * .75f);
+        float fair = (kind == PadKind.Hound ? 30 : 38) * (1.25f - Profile.Slam * .6f);
         if (_shaken[q] || _down[q] || d < fair || AboutToJump(q)) return false;
         float left = (float)(_sim.RaceLength - me.Progress) / MathF.Max(30, me.Speed); bool last = left < 14;
         // A feud is worth waiting for: hold the shot while its target is still in reach ahead.
@@ -93,12 +93,12 @@ public sealed partial class RivalPilot
         }
         else
         {
-            if (d > MathX.Lerp(70, 135, _skill.Aim)) return false;
+            if (d > MathX.Lerp(85, 150, _skill.Aim)) return false;
             if (_now - _aimAt > .35f) { _aimAt = _now; _aimErr = _rng.Gauss() * MathX.Lerp(6.5f, .5f, _skill.Aim) * MathF.Max(.35f, d / 80); }
             // Lead: where will it be when the slug gets there, bend included?
-            ref readonly var o = ref _board.See(q, _lag); float late = _lag * Tuning.Dt, slug = MathF.Max(me.ForwardSpeed, _sim.TopSpeed * .5f) + Tuning.SlugSpeed * me.Stats.Rockets;
+            ref readonly var o = ref _board.See(q, _lag); float late = _lag * Tuning.Dt, from = MathF.Max(me.ForwardSpeed, _sim.TopSpeed * .5f) - o.Speed;
             var r = _sim.Course.Routes[o.Route]; ref var f = ref r.Samples[Math.Min(r.Samples.Length - 1, (int)(o.S / r.SampleStep))];
-            float t = d / MathF.Max(40, slug - o.Speed) + late;
+            float t = Sootline.Core.Flight.Time(d - 4.5f, MathF.Max(4, from + Tuning.RocketDrop), MathF.Max(40, from + Tuning.SlugSpeed * me.Stats.Rockets), Tuning.SlugBurn) + late;
             var there = o.Pos + o.Vel * t + f.Right * (.5f * f.Curvature * o.Speed * o.Speed * t * t) - me.Pos;
             if (MathF.Abs(Vector3.Dot(there, me.Right) + _aimErr) > 2.5f || FriendInLine(d)) return false;
         }
@@ -244,7 +244,7 @@ public sealed partial class RivalPilot
             return;
         }
         float shaken = 1 + _pressure * Profile.Panic * 1.5f;
-        _rkCare[slot] = _rng.Chance(MathX.Lerp(.28f, .94f, sk)) && _me.ShieldTank > .3f;
+        _rkCare[slot] = _rng.Chance(MathX.Lerp(.22f, .80f, sk)) && _me.ShieldTank > .3f;
         bool fine = _rng.Chance(Profile.Showman * .7f + sk * .18f);
         _rkRaise[slot] = fine ? .13f + _rng.Gauss() * MathX.Lerp(.17f, .05f, sk) * shaken : .3f + Profile.Caution * .35f + _rng.Gauss() * .08f;
         // A fumble comes too late.

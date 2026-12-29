@@ -20,6 +20,8 @@ uniform vec4 scar_right : source_color = vec4(0.);
 uniform float throttle = 0.;
 uniform float charge = 0.;
 uniform float blink = 0.;
+/// In a race: a craft that comes right up to the eye dissolves instead of filling the view.
+uniform float near_fade = 0.;
 instance uniform vec3 part_offset = vec3(0.);
 
 varying flat int slot;
@@ -36,6 +38,7 @@ void vertex() {
 }
 
 void fragment() {
+	if (near_fade > .5 && !IN_SHADOW_PASS && -VERTEX.z < 2.2 + 2.4 * fract(52.9829189 * fract(dot(floor(FRAGCOORD.xy), vec2(.06711056, .00583715))))) discard;
 	vec4 m = texture(masks, UV * .42);
 	vec4 f = texture(masks, UV * 1.7 + vec2(.31, .77));
 	vec3 n = texture(bumps, UV * .55).xyz;

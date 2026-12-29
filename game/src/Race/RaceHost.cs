@@ -56,6 +56,8 @@ public partial class RaceHost(RaceRequest request) : Node
     /// <summary>Time is stepped by hand: no curtain, no fly-by.</summary>
     public bool Manual { get; init; }
     public int Rush { get; init; }
+    /// <summary>How the computer drives Seven when it does: the walk plays seasons rough, clean or badly with it. Null is an average driver.</summary>
+    public RivalProfile? Hands { get; set; }
     /// <summary>Puts a hand-stepped host at the start of the fly-by.</summary>
     internal void StageIntro() { View.Hold(PauseWhy.Intro, true); StartIntro(); }
     internal bool Racing => _phase == Phase.Race;
@@ -102,9 +104,14 @@ public partial class RaceHost(RaceRequest request) : Node
     /// <summary>The drivers. A season sets their skill from the event and their mood from the grudge book.</summary>
     IPilot[] Field(RaceSim sim)
     {
-        if (Request.Campaign is not { } c) return Rivals.Field(sim, Request.Difficulty);
+        int me = Array.FindIndex(sim.Craft, c => c.Player == 0); RivalProfile? Own(int i) => i == me ? Hands : null;
+        if (Request.Campaign is not { } c) return Rivals.Field(sim, Request.Difficulty, null, Own);
         var ev = Request.Event ?? (c.Data.Duel is { } d ? c.Event(d.Event) : c.Event(c.Current));
-        return Rivals.Field(sim, ev.RivalSkill, Request.Difficulty, i => Config.Wait is { } w && w.Craft == i ? w.Grudge : c.Data.Grudges.Score(Config.Entrants[i].PilotId));
+        int Score(int i) => Config.Wait is { } w && w.Craft == i ? w.Grudge : c.Data.Grudges.Score(Config.Entrants[i].PilotId);
+        var field = Rivals.Field(sim, ev.RivalSkill, Request.Difficulty, Score, Own);
+        // A computer in Seven's seat leaves friends alone, as a person would.
+        if (Hands != null && me >= 0) for (int i = 0; i < field.Length; i++) if (i != me) field[me].Mind.Grudge[i] = MathF.Min(0, Score(i));
+        return field;
     }
     void Staff()
     {

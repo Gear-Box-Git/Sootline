@@ -23,6 +23,8 @@ public static class MetaRules
 
     // Party grudges
     public const int MaxMarks = 3, PartyDuelAt = 2, PaybackPoints = 2, HitPoints = 1;
+    /// <summary>Races that must be run between two party duels. The largest debt waits and only grows dearer.</summary>
+    public const int PartyDuelRest = 1;
     public const float PaybackTurbo = .8f, PartyDuelLimit = 60f;
 
     // Scrap
@@ -34,9 +36,11 @@ public static class MetaRules
     // Season
     /// <summary>From the second miss on, every miss eases the target one place (or 4% of time).</summary>
     public const int EaseAfter = 1;
-    /// <summary>After this many finished misses Marl signs you through. The finale eases instead, down to last place.</summary>
+    /// <summary>After this many finished misses Marl signs you through. The finale eases instead.</summary>
     public const int VouchAfter = 3;
     public const float EaseTime = .04f;
+    /// <summary>Place needed in The Long Haul after 0, 1 and 2 misses. After that, reaching the sea is enough. One run takes six minutes, so it eases fast.</summary>
+    public static readonly int[] FinalePlaces = [1, 3, 5];
     public const int GridSlotSeven = 5;
 }
 

@@ -23,7 +23,7 @@ public sealed class PartySession
 {
     sealed class Lent { public required string Part; public required string Owner; public required string Holder; public int Stamp; }
     readonly Seat[] _seats; readonly DebtBook _book; readonly List<Lent> _parts = []; readonly HashSet<string> _fullTurbo = []; readonly Dictionary<string, string> _bets = [];
-    readonly Crew? _crew; readonly string[] _all; int _stamp; ulong _seed; RaceConfig? _cfg; string[] _order = [];
+    readonly Crew? _crew; readonly string[] _all; int _stamp, _rest; ulong _seed; RaceConfig? _cfg; string[] _order = [];
     public Championship Table { get; } = new();
     public PartyGrudges? Live { get; private set; }
     public PendingPartyDuel? Duel { get; private set; }
@@ -76,6 +76,7 @@ public sealed class PartySession
     {
         var g = Live ?? throw new InvalidOperationException("No race is running."); Live = null; g.Commit(); Table.Add(rows, IdOf, g.AllBonusPoints()); _fullTurbo.Clear(); _bets.Clear();
         if (_crew != null) foreach (var r in rows) if (r.Finished && r.Place == 1 && _crew.Members.Find(m => m.Id == IdOf(r.Craft)) is { } m) m.Wins++;
+        if (_rest > 0) { _rest--; return Duel = null; }
         return Duel = g.FindDuel() is { } d ? new(IdOf(d.Owed), IdOf(d.Debtor), d.Marks, d.Reason) : null;
     }
 
@@ -110,13 +111,13 @@ public sealed class PartySession
     {
         var d = Duel ?? throw new InvalidOperationException("No duel is waiting.");
         if (winner != null && winner != d.Owed && winner != d.Debtor) throw new ArgumentException("Not in this duel.");
-        Duel = null; _book.Set(d.Debtor, d.Owed, winner == null ? 1 : 0);
+        Duel = null; _rest = MetaRules.PartyDuelRest; _book.Set(d.Debtor, d.Owed, winner == null ? 1 : 0);
         if (winner == null) return null;
         foreach (var (who, pick) in _bets) if (pick == winner) _fullTurbo.Add(who);
         string loser = winner == d.Owed ? d.Debtor : d.Owed; var spoils = Spoils(loser); if (spoils.Length == 0) return null;
         var p = spoils.FirstOrDefault(x => x.Id == part) ?? spoils[0]; var l = _parts.First(x => x.Part == p.Id); l.Holder = winner; l.Stamp = ++_stamp; return p;
     }
     /// <summary>Skip a duel nobody wants. The marks stay.</summary>
-    public void SkipDuel() { Duel = null; _bets.Clear(); }
+    public void SkipDuel() { Duel = null; _rest = MetaRules.PartyDuelRest; _bets.Clear(); }
     public bool StartsFull(string id) => _fullTurbo.Contains(id);
 }

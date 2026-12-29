@@ -8,14 +8,22 @@ jobs:
   rules:
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - name: Get the code (this repository uses SHA-256 object names, which the checkout action cannot fetch)
+        shell: bash
+        run: |
+          git clone -q --depth 1 --no-checkout "https://github.com/$GITHUB_REPOSITORY" .
+          git fetch -q --depth 1 origin "$GITHUB_REF" && git checkout -q FETCH_HEAD
       - uses: actions/setup-dotnet@v4
         with: { dotnet-version: 10.0.x }
       - run: dotnet test tests/Sootline.Core.Tests -c Release --nologo
   windows-build:
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - name: Get the code (this repository uses SHA-256 object names, which the checkout action cannot fetch)
+        shell: bash
+        run: |
+          git clone -q --depth 1 --no-checkout "https://github.com/$GITHUB_REPOSITORY" .
+          git fetch -q --depth 1 origin "$GITHUB_REF" && git checkout -q FETCH_HEAD
       - uses: actions/setup-dotnet@v4
         with: { dotnet-version: 10.0.x }
       - run: tools/setup.sh
@@ -27,8 +35,11 @@ jobs:
     runs-on: windows-latest
     timeout-minutes: 45
     steps:
-      - uses: actions/checkout@v4
-        with: { sparse-checkout: tools/ci }
+      - name: Get the code (this repository uses SHA-256 object names, which the checkout action cannot fetch)
+        shell: bash
+        run: |
+          git clone -q --depth 1 --no-checkout "https://github.com/$GITHUB_REPOSITORY" .
+          git fetch -q --depth 1 origin "$GITHUB_REF" && git checkout -q FETCH_HEAD
       - uses: actions/download-artifact@v4
         with: { name: sootline-windows, path: download }
       - name: Run the download on clean Windows

@@ -71,3 +71,26 @@
 | 2026-12-29 | The stakes of a party duel stand in the bottom strip, not over the road | The banner hid one player's place and the other's clock. |
 | 2026-12-29 | Big flashes are at least 0.62 s apart. Bolts, fire and scorch marks dim with them | Three large flashes a second is the limit in web and broadcast rules. The staged worst case had five. |
 | 2026-12-29 | A click on a party page chooses for whoever has not chosen | A mouse has no owner, and nobody should be stuck. |
+| 2026-12-29 | Later laps shorten the wait between strikes | With a fixed wait the third lap never held three charges at once. |
+| 2026-12-29 | The last craft left in an elimination wins at once | It has outlasted everyone. Driving the other laps alone proves nothing. |
+| 2026-12-29 | A wreck or a burst keeps its full 3 s, also after a fall | A rescue used to end the penalty early, so falling was the better way to be wrecked. |
+| 2026-12-29 | 8 m past the edge of a sea course counts as lost, unless the craft is coming back | The sea has no walls, so nothing brought a stray craft home within 2 s. |
+| 2026-12-29 | After a rescue there is at least 120 m of run-up before a jump | Less could not reach jump speed, and the craft fell again. |
+| 2026-12-29 | An emptied shield stays down until the button is released | It flickered back every few frames and blocked almost for free. |
+| 2026-12-29 | Covering someone who cannot be hit earns no favour | Two friends could clear debts behind a craft that was already safe. |
+| 2026-12-29 | Hounds follow their target down a side road | Taking a branch was a perfect escape from every Hound. |
+| 2026-12-29 | A charge lost in a wreck or an elimination does not count toward the grounding bonus | The bonus asks for a slam. |
+| 2026-12-29 | Craft that fall short between decks at sea land on the water | They sank through it and waited for a rescue. |
+| 2026-12-29 | The Long Haul asks for a win, then 3rd, then 5th, then only to reach the sea. This replaces one place per miss | One run takes six minutes. An average driver needed seven of them, and a weak one more than eight. |
+| 2026-12-29 | Goals read "5th or better", not "First 5" | "First 5" can be read as a count. |
+| 2026-12-29 | The yard shows how many enemies and friends you have out of the four that decide the ending | The rule was only in the code, so an ending felt random. |
+| 2026-12-29 | One way out of the game, `Leaving.Go`, for Quit, the window button and tests | Everything is saved and let go before the engine stops, so a leak report means a real leak. |
+| 2026-12-29 | Rockets leave slowly and burn up to speed | Most rockets arrived within half a second, less time than a person needs to see one and press the shield. |
+| 2026-12-29 | Rivals fire from farther back, and closer only when they like to fight dirty | A shot from two lengths behind cannot be answered. |
+| 2026-12-29 | The camera follows the road more than the nose, and the craft moves on screen | With the craft pinned to the middle, steering turned the world instead of the craft. It felt light and made water tiring. |
+| 2026-12-29 | Hits move the camera and never slow the clock | Time tricks would change the race, and cannot be shared by four panes. |
+| 2026-12-29 | A row of wreck hulls collides as one straight-sided wreck | The drawn hull was up to 3 m wider than its row of drums. |
+| 2026-12-29 | Over a jump the craft is held in line without a hit | The barrier stops at the lip. Striking it in mid-air threw craft into the sea. |
+| 2026-12-29 | Red boards mean a bend and yellow means a turn-off, in every zone. On water a lit gantry marks the mouth | In the Works both were yellow, and on water a turn-off was one small mark. |
+| 2026-12-29 | The player's own charge is drawn smaller than a rival's | At full size the ball sat on the road ahead for nine seconds. |
+| 2026-12-29 | Craft and buoys within a few metres of the eye dissolve | A rival close behind filled the bottom of the view. |

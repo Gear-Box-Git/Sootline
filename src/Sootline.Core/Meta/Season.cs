@@ -1,6 +1,6 @@
 namespace Sootline.Core;
 
-public enum Skill : byte { Steer, AirBrake, Turbo, Rockets, Shield, Reflect, Elimination, Slam, Strike, PassCharge, Teams, Cover, DoubleCharge, GroundCharge, Swell, Gates, WaterWall, Wake, Everything, LongHaul, Duel }
+public enum Skill : byte { Steer, AirBrake, Turbo, Rockets, Shield, Reflect, Elimination, Slam, Strike, PassCharge, Teams, Cover, DoubleCharge, GroundCharge, Swell, Gates, WaterWall, Wake, Everything, LongHaul, Duel, Throttle }
 
 /// <summary>
 /// One taught thing. Prompt goes on screen with {action} tokens replaced by the player's own button.
@@ -29,7 +29,7 @@ public static class SeasonPlan
     public static readonly SeasonEvent[] Events =
     [
         new(1, 1, "First light", "stacks1", RaceMode.Race, R, 0, Top(6), new(Stat.WallKnocks, 6, 30, "Knock the barriers 6 times or fewer", true),
-            [new(Skill.Steer, "Steer with {steer}", Ev.LapDone, 1, 8), new(Skill.AirBrake, "Hold {airleft} or {airright} to bite into a tight turn", Ev.LapDone, 1)], .25f, false),
+            [new(Skill.Throttle, "Hold {accelerate} to go", Ev.LapDone), new(Skill.Steer, "Steer with {steer}", Ev.LapDone), new(Skill.AirBrake, "Hold {airleft} or {airright} to bite into a tight turn", Ev.LapDone, 1)], .25f, false),
         new(2, 1, "Against the bell", "stacks1", RaceMode.TimeAttack, R, 3, new(GoalKind.Time, Pace: .94f), new(Stat.WallKnocks, 3, 30, "Knock the barriers 3 times or fewer", true),
             [new(Skill.Turbo, "Hold {turbo} on the straight. The tank refills every lap", Ev.TurboOn, 3)], 0, false),
         new(3, 1, "Loose cargo", "stacks2", RaceMode.Race, R, 0, Top(5), new(Stat.RocketHits, 2, 30, "Land 2 rockets"),
@@ -70,7 +70,9 @@ public static class SeasonPlan
         Class = (SpeedClass)Math.Min((int)SpeedClass.Unlicensed, (int)e.Class + 1), RivalSkill = Math.Min(1, e.RivalSkill + .2f),
         Goal = e.Goal.Kind == GoalKind.Time ? e.Goal with { Pace = e.Goal.Pace + .03f } : e.Goal with { Place = Math.Max(1, e.Goal.Place - 1) }
     };
-    public static int NeededPlace(SeasonEvent e, int misses) => Math.Min(e.Goal.Kind == GoalKind.TeamPlace ? 4 : 8, e.Goal.Place + Math.Max(0, misses - MetaRules.EaseAfter));
+    /// <summary>True once the finale asks for nothing but to get there.</summary>
+    public static bool JustArrive(SeasonEvent e, int misses) => e.CourseId == "haul" && misses >= MetaRules.FinalePlaces.Length;
+    public static int NeededPlace(SeasonEvent e, int misses) => e.CourseId == "haul" && misses > 0 ? JustArrive(e, misses) ? 8 : MetaRules.FinalePlaces[misses] : Math.Min(e.Goal.Kind == GoalKind.TeamPlace ? 4 : 8, e.Goal.Place + Math.Max(0, misses - MetaRules.EaseAfter));
     public static float NeededTime(SeasonEvent e, float lapLength, int laps, int misses) =>
         lapLength * laps / (Tuning.ClassSpeed[(int)e.Class] * e.Goal.Pace) * (1 + MetaRules.EaseTime * Math.Max(0, misses - MetaRules.EaseAfter));
 }
@@ -101,6 +103,11 @@ public static class Endings
     public static int Feuds(GrudgeState g) => g.Rivals.Values.Count(r => r.Score >= 2);
     public static int Allies(GrudgeState g) => g.Rivals.Values.Count(r => r.Score <= -1);
     public static Ending Pick(GrudgeState g) => Feuds(g) >= Many ? Ending.Feuds : Allies(g) >= Many ? Ending.Allies : Ending.Balanced;
+    /// <summary>What the season is heading for, in one line.</summary>
+    public static string Outlook(GrudgeState g) => Pick(g) switch
+    {
+        Ending.Feuds => "Finish now and you finish among enemies.", Ending.Allies => "Finish now and you finish among friends.", _ => "Finish now and the sums come out even."
+    };
     public static (string title, string text) Card(Ending e) => e switch
     {
         Ending.Feuds => ("Nobody waves", "The Soot Line is open. Freight runs again, and every hauler on it knows your paint from the marks it left. Yard 9 adds a second lock."),

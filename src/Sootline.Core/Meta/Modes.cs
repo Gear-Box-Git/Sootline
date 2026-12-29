@@ -12,10 +12,10 @@ public static class Modes
         new(GameMode.Party, "Party", "Two to four on one screen. Hits are owed, and owed hits are collected.", 2, 4, true, true, false, true),
         new(GameMode.TimeTrial, "Time trial", "You, the road, and your own best run just ahead.", 1, 1, false, false, true, true),
         new(GameMode.Duel, "Duel", "One lap, two craft.", 1, 2, true, false, false, false),
-        new(GameMode.Practice, "Practice", "No clock, no rockets, no witnesses.", 1, 1, false, false, false, false),
+        new(GameMode.Practice, "Practice", "No clock and nobody to beat. Try every move.", 1, 1, true, false, false, false),
     ];
     public static ModeInfo Get(GameMode m) => All[(int)m];
-    public static string ClassNote(SpeedClass c) => c switch { SpeedClass.Rated => "What the plate says.", SpeedClass.Overdue => "What it does with the inspection missed.", SpeedClass.Unsafe => "What it does with the plate removed.", _ => "What it does when nobody is counting." };
+    public static string ClassNote(SpeedClass c) => $"About {MathF.Round(Tuning.ClassSpeed[(int)c] * Tuning.DialKmh / 10) * 10:0} km/h. " + c switch { SpeedClass.Rated => "What the plate says.", SpeedClass.Overdue => "What it does with the inspection missed.", SpeedClass.Unsafe => "What it does with the plate removed.", _ => "What it does when nobody is counting." };
 
     /// <summary>Standard craft for everyone: a rival carries their signature part, Seven the Tarrow kettle.</summary>
     public static Part HousePart(string pilot) => pilot == MetaRules.Seven ? PartList.Get("main.kettle") : PartList.Signature(pilot) ?? PartList.Get("main.kettle");
@@ -36,7 +36,7 @@ public static class Modes
     { Course = course, Class = cls, Mode = RaceMode.Duel, Laps = 1, Seed = seed, Entrants = [new() { PilotId = pilot, Stats = House(pilot), Player = 0 }, new() { PilotId = other, Stats = House(other), Player = otherIsPlayer ? 1 : -1 }] };
     /// <summary>Everyone runs trials in a standard craft, so times mean the same thing in every save.</summary>
     public static RaceConfig TimeTrial(Course course, SpeedClass cls) => new() { Course = course, Class = cls, Mode = RaceMode.TimeAttack, Weapons = false, Entrants = [new() { PilotId = MetaRules.Seven, Player = 0 }] };
-    public static RaceConfig Practice(Course course, SpeedClass cls, CraftStats stats) => new() { Course = course, Class = cls, Mode = RaceMode.Practice, Weapons = false, Entrants = [new() { PilotId = MetaRules.Seven, Player = 0, Stats = stats }] };
+    public static RaceConfig Practice(Course course, SpeedClass cls, CraftStats stats) => new() { Course = course, Class = cls, Mode = RaceMode.Practice, Entrants = [new() { PilotId = MetaRules.Seven, Player = 0, Stats = stats }] };
 
     /// <summary>Slowest class, from the asked one up, in which one lap fits in a party duel.</summary>
     public static SpeedClass DuelClass(Course course, SpeedClass asked)

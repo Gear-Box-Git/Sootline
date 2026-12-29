@@ -10,7 +10,8 @@ void vertex() {
 		vec3 up = MODEL_MATRIX[1].xyz; vec3 w = c + r * VERTEX.x * s + up * (VERTEX.y + 0.06 * sin(soot_time * 3.0 + cu.w)) ;
 		VERTEX = (VIEW_MATRIX * vec4(w, 1.0)).xyz;
 	} else VERTEX = (VIEW_MATRIX * MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
-	fade = 1.0 - 0.7 * smog_amount(CAMERA_POSITION_WORLD, c, soot_view_zone[soot_view(CAMERA_POSITION_WORLD)]);
+	// The icon goes as the craft takes it, before it can fly through the eye.
+	fade = (cu.z > 0.5 ? smoothstep(5.0, 15.0, distance(CAMERA_POSITION_WORLD, c)) : 1.0) * (1.0 - 0.7 * smog_amount(CAMERA_POSITION_WORLD, c, soot_view_zone[soot_view(CAMERA_POSITION_WORLD)]));
 }
 float seg(vec2 p, vec2 a, vec2 b) { vec2 pa = p - a, ba = b - a; return length(pa - ba * clamp(dot(pa, ba) / dot(ba, ba), 0.0, 1.0)); }
 float shape(vec2 p, float k) {

@@ -1,6 +1,7 @@
 namespace Sootline.Game;
 /// <summary>Developer switches after "--": --race id, --class Rated, --players N, --shot file.png, --at seconds, --frames N --every seconds (a strip of shots), --fxdemo name (see FxDemo), --auto (computer drives player craft), --mode and --soak (see RaceStage). A switch may take several words.
-/// --screen name opens one page with contents from a computer-played season (see ScreenDemo; an unknown name lists them), with --shot, --at seconds, --textscale 1.5 and --night 7. --walk plays through the menus by itself and reports (--events N, --party for the party part and whole nights with made-up pads, --party 2, 3, 4 or all for those nights alone).</summary>
+/// --screen name opens one page with contents from a computer-played season (see ScreenDemo; an unknown name lists them), with --shot, --at seconds, --textscale 1.5 and --night 7. --walk plays through the menus by itself and reports (--events N, --party for the party part alone, --party 2, 3, 4 or all for whole nights with made-up pads, --party controls for keys, one hand, help and mouse).
+/// --walk season --style rough plays a whole season (see WalkSeason), --walk duels and others prove one thing each (see WalkCases). --slot name gives a save folder, --real uses the player's own files. tools/walk.sh runs them all.</summary>
 public sealed class LaunchArgs
 {
     readonly Dictionary<string, string> _v = [];
