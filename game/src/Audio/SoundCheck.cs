@@ -83,8 +83,8 @@ public partial class SoundCheck : Node
 /// </summary>
 public partial class SoundTap(string file) : Node
 {
-    sealed record Line(string Name, int Bus, AudioEffectCapture In, FileStream Out);
-    readonly List<Line> _in = []; StreamWriter _log = null!; bool _saved; double _t; RaceView? _race; ulong _look; byte[] _buf = new byte[65536];
+    sealed record Line(string Name, int Bus, AudioEffectCapture In, FileStream Out) { public long Lost; }
+    readonly List<Line> _in = []; StreamWriter _log = null!; bool _saved; RaceView? _race; ulong _look; byte[] _buf = new byte[65536]; static readonly byte[] None = new byte[4];
     internal static RaceView? Find(Node at) { if (at is RaceView v) return v; if (at is SubViewport or Control) return null; foreach (var c in at.GetChildren()) if (Find(c) is { } r) return r; return null; }
     public override void _Ready()
     {
@@ -103,11 +103,13 @@ public partial class SoundTap(string file) : Node
             int n = l.In.GetFramesAvailable(); if (n <= 0) continue; var v = l.In.GetBuffer(n); if (_buf.Length < n * 4) _buf = new byte[n * 4]; int k = 0;
             foreach (var s in v) for (int c = 0; c < 2; c++) { short q = (short)Math.Clamp((c == 0 ? s.X : s.Y) * 32767, -32768, 32767); _buf[k++] = (byte)q; _buf[k++] = (byte)(q >> 8); }
             l.Out.Write(_buf, 0, k);
+            // A long hitch fills the buffer and each bus loses a different piece. Silence takes its place, so the files stay in step.
+            for (long lost = l.In.GetDiscardedFrames(); l.Lost < lost; l.Lost++) l.Out.Write(None);
         }
     }
     public override void _Process(double delta)
     {
-        if (_saved) return; Drain(); _t += delta; if (_race != null && !IsInstanceValid(_race)) _race = null; if (_race == null && _look++ % 30 == 0) _race = Find(GetTree().Root);
+        if (_saved) return; Drain(); if (_race != null && !IsInstanceValid(_race)) _race = null; if (_race == null && _look++ % 30 == 0) _race = Find(GetTree().Root);
         var m = Sound.Live.Mix; string race = "0,0,0,0,99,0,0,,";
         if (_race?.Panes is { Length: > 0 } panes)
         {
@@ -126,6 +128,6 @@ public partial class SoundTap(string file) : Node
             int n = (int)l.Out.Length - 44; l.Out.Position = 0; using var w = new BinaryWriter(l.Out);
             w.Write("RIFF"u8); w.Write(n + 36); w.Write("WAVEfmt "u8); w.Write(16); w.Write((short)1); w.Write((short)2); w.Write(rate); w.Write(rate * 4); w.Write((short)4); w.Write((short)16); w.Write("data"u8); w.Write(n); l.In.Dispose();
         }
-        GD.Print($"recorded {file}, dropped {_t - (new FileInfo(file).Length - 44) / 4.0 / rate:0.00} s");
+        GD.Print($"recorded {file}");
     }
 }

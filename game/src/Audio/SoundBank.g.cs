@@ -1,6 +1,6 @@
 // Written by tools/audio/build.py. Do not edit.
 namespace Sootline.Game;
-public enum Sfx : byte { Airbrake, AirbrakeOn, AmbCity, AmbSea, AmbStorm, AmbYard, Bump, Burst, Count, Explode, ExplodeFar, FinalLap, Finish, FinishFar, GateMiss, GateOk, Go, Ground, HoundFire, HoundLoop, Land, LandWater, Lap, Launch, Lock, Out, Overtake, Overtaken, PadHound, PadSlug, PadTurbo, PassZap, Pause, Rain, Reflect, Rejoin, Scrape, ShieldBlock, ShieldEmpty, ShieldLoop, ShieldUp, Slam, SlamHit, SlugFire, SlugLoop, Splash, SquelchOff, Strike, StrikeWarn, Thunder, Tick, TurboLoop, TurboOff, TurboOn, UiBack, UiBuy, UiConfirm, UiError, UiFit, UiGive, UiMove, UiScrap, UiWeld, Wake, Wall, WallBig, WarnHound, WarnSlug, WaterHit, WaterWall, Wind, Wreck }
+public enum Sfx : byte { Airbrake, AirbrakeOn, AmbCity, AmbSea, AmbStorm, AmbYard, Bump, Burst, Count, Explode, ExplodeFar, FinalLap, Finish, FinishFar, GateMiss, GateOk, Go, Ground, HoundFire, HoundLoop, Incoming, Land, LandWater, Lap, Launch, Lock, Out, Overtake, Overtaken, PadHound, PadSlug, PadTurbo, PassZap, Pause, Rain, Reflect, Rejoin, Scrape, ShieldBlock, ShieldEmpty, ShieldLoop, ShieldUp, Slam, SlamDown, SlamHit, SlugFire, SlugLoop, Splash, SquelchOff, Strike, StrikeWarn, Thunder, Tick, TurboLoop, TurboOff, TurboOn, UiBack, UiBuy, UiConfirm, UiError, UiFit, UiGive, UiMove, UiScrap, UiWeld, Wake, Wall, WallBig, WarnHound, WarnSlug, WaterHit, WaterWall, Wind, Wreck }
 public static class SoundBank
 {
     /// <summary>File stem, variants, extension, loops, tuned to the music's key.</summary>
@@ -26,6 +26,7 @@ public static class SoundBank
         ("ground", 1, "wav", false, false),
         ("hound_fire", 2, "wav", false, false),
         ("hound_loop", 1, "wav", true, false),
+        ("incoming", 1, "wav", false, false),
         ("land", 2, "wav", false, false),
         ("land_water", 2, "ogg", false, false),
         ("lap", 1, "ogg", false, true),
@@ -48,6 +49,7 @@ public static class SoundBank
         ("shield_loop", 1, "wav", true, false),
         ("shield_up", 1, "wav", false, false),
         ("slam", 1, "wav", false, false),
+        ("slam_down", 1, "ogg", false, true),
         ("slam_hit", 2, "ogg", false, false),
         ("slug_fire", 2, "wav", false, false),
         ("slug_loop", 1, "wav", true, false),
@@ -85,7 +87,7 @@ public static class SoundBank
         ("stacks1", ["l1", "l2", "l3", "final"], 140f, 3628800, 0),
         ("stacks2", ["l1", "l2", "l3", "final"], 175f, 3870720, 2),
         ("works", ["l1", "l2", "l3", "final"], 126f, 4032000, -5),
-        ("sump", ["l1", "l2", "l3", "final"], 70f, 3628800, -2),
+        ("sump", ["l1", "l2", "l3", "final"], 70f, 4838400, -2),
         ("haul", ["core", "stacks", "works", "sump", "final"], 140f, 4838400, 0),
         ("duel", ["l1", "l2"], 150f, 2257920, 0),
         ("menu", ["band", "radio"], 84f, 4032000, 3),

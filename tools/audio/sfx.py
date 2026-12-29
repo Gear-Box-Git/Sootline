@@ -165,7 +165,7 @@ def _(v): n = n_(2.8); t = t_(n); s = fit(E["explode"][0](1)[0], n); w = saw(260
 def _(v): n = n_(1.0); t = t_(n); return tvf(white(n, "rj"), 300 * 14 ** np.minimum(1, t / .5), 2, "bp") * np.exp(-((t - .4) / .25) ** 2) * 3 + mix(n, (pipe(293.66, .2), .3, .5), (pipe(440, .3), .42, .6))
 @fx("lap", -17, tone=True)
 def _(v): n = n_(.9); return wet(mix(n, (pipe(587.33, .25), 0, .8), (pipe(880, .35), .1, .9), (rim(), 0, .4)), ROOM, .25)
-@fx("final_lap", -12.5, tone=True)
+@fx("final_lap", -12, tone=True)
 def _(v):
     """Seven's four notes, shouted. The last lap's music takes them up from here."""
     n = n_(2.4); tune = ((220, 0, .16), (293.66, .2, .16), (329.63, .4, .16), (349.23, .6, 1.1)); y = [(horn(f * k, d + .05, 1.8, .01, f"fl{k}"), a, g) for f, a, d in tune for k, g in ((1, .5), (2, .45))]
@@ -204,7 +204,7 @@ def _(v): n = n_(.8); return mix(n, (chain(1, 12, .3), 0, .6), (ratchet(0, 5, .0
 @fx("ui_fit", -16)
 def _(v): n = n_(1.1); return wet(mix(n, (ratchet(2, 9, .038), 0, .8), (ratchet(1, 6, .034), .42, .8), (press()[:n_(.6)], .66, .7), (anvil(.8, .2), .67, .5)), ROOM, .3)
 @fx("ui_weld", -20)
-def _(v): n = n_(1.5); t = t_(n); g = rs("we").random(n) < .02; c = (sg.lfilter([1], [1, -.8], g * rs("we2").uniform(-1, 1, n))); buzz = saw(100.0, n) * .3 * (.6 + .4 * np.sign(lp(white(n, "wez"), 25))); return fades((hp(c, 900) * 1.6 + bp(white(n, "wen"), 2500, 9000) * .8 + hp(buzz, 200)) * (.75 + .25 * np.sin(TAU * 3 * t)), .01, .15)
+def _(v): n = n_(1.5); t = t_(n); g = rs("we").random(n) < .02; c = (sg.lfilter([1], [1, -.8], g * rs("we2").uniform(-1, 1, n))); buzz = saw(100.0, n) * .3 * (.6 + .4 * np.sign(lp(white(n, "wez"), 25))); return fades(eq(hp(c, 900) * 1.6 + bp(white(n, "wen"), 2500, 9000) * .6 + hp(buzz, 200), ("pk", 3400, .7, -5)) * (.75 + .25 * np.sin(TAU * 3 * t)), .01, .15)
 @fx("ui_scrap", -17)
 def _(v): n = n_(1.3); return wet(mix(n, (sheet(0), 0, .8), (sheet(2), .13, .6)) + debris(n, "scp", 40, .3) * .7, ROOM, .3)
 @fx("ui_give", -20, tone=True)

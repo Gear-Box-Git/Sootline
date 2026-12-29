@@ -116,7 +116,7 @@
   "final_lap": {
    "ext": "ogg",
    "loop": false,
-   "n": 136740,
+   "n": 138668,
    "tone": true,
    "variants": 1
   },
@@ -165,7 +165,7 @@
   "hound_fire": {
    "ext": "wav",
    "loop": false,
-   "n": 41895,
+   "n": 52920,
    "tone": false,
    "variants": 2
   },
@@ -173,6 +173,13 @@
    "ext": "wav",
    "loop": true,
    "n": 44100,
+   "tone": false,
+   "variants": 1
+  },
+  "incoming": {
+   "ext": "wav",
+   "loop": false,
+   "n": 27091,
    "tone": false,
    "variants": 1
   },
@@ -330,6 +337,13 @@
    "tone": false,
    "variants": 1
   },
+  "slam_down": {
+   "ext": "ogg",
+   "loop": false,
+   "n": 66150,
+   "tone": true,
+   "variants": 1
+  },
   "slam_hit": {
    "ext": "ogg",
    "loop": false,
@@ -340,7 +354,7 @@
   "slug_fire": {
    "ext": "wav",
    "loop": false,
-   "n": 26343,
+   "n": 46305,
    "tone": false,
    "variants": 2
   },
@@ -598,7 +612,7 @@
   },
   "sump": {
    "bpm": 70,
-   "n": 3628800,
+   "n": 4838400,
    "stems": [
     "l1",
     "l2",
