@@ -64,6 +64,25 @@ public class MetaSaveTests
         var p = P(-5); p.Grudges.Rivals["vex"].Score = 99; p.Grudges.Rivals["ghost"] = new(); p.Grudges.Rivals.Remove("nan"); p.Garage.Owned.AddRange(["main.vex", "main.vex", "gone.part", "main.yard"]); p.Garage.Fitted["Main"] = "wing.broad"; p.Garage.Paint = "invisible"; p.Events["99"] = new(); p.Duel = new() { Rival = "nobody" }; p.Part = new() { PartId = "gone" }; p.Garage.Paints.Clear(); p.Courses = null!;
         var s = new SaveStore(new Disk()); s.SaveProfile(1, p); var q = s.LoadProfile(1).Value!; Assert.Equal(5, q.Grudges.Score("vex")); Assert.Equal(7, q.Grudges.Rivals.Count); Assert.Equal(["main.vex"], q.Garage.Owned); Assert.Equal("main.yard", q.Garage.Fit(PartSlot.Main).Id); Assert.Equal((0, "yard"), (q.Garage.Scrap, q.Garage.Paint)); Assert.Empty(q.Events); Assert.Null(q.Duel); Assert.Null(q.Part); Assert.Contains("stacks1", q.Courses);
     }
+    [Fact] public void ABrokenDuelOrTableInASaveCannotStopTheSeason()
+    {
+        var p = P(50); p.Duel = new() { Rival = "vex", CourseId = "gone", Event = 3, RivalStake = "gone.part", SevenStake = "gone.too", Reason = null! };
+        p.Events["1"] = new() { Done = true, Misses = -4, Rows = [null!, new() { Id = null!, Place = 1 }, new() { Id = "seven", Craft = 5, Place = 2, Points = 12 }] }; p.Totals["Wins"] = -3; p.DuelRest = -2;
+        var s = new SaveStore(new Disk()); s.SaveProfile(1, p); var q = s.LoadProfile(1).Value!; var c = new Campaign(q);
+        Assert.Single(c.Table()); Assert.Equal(0, q.Events["1"].Misses); Assert.Equal((SeasonPlan.Get(3).CourseId, 0, 0), (q.Duel!.CourseId, q.DuelRest, q.Totals["Wins"]));
+        c.BuildDuel(CourseLibrary.Get(q.Duel.CourseId), 1); ResultRow R(int i, string id, int place) => new(i, id, -1, place, 60 + place, 60, 1, false, true, 0, 0);
+        var rep = c.CompleteDuel([R(0, "vex", 2), R(1, "seven", 1)]); Assert.Equal("main.vex", rep.PartWon); c.Decide(PartChoice.Fit); Assert.Equal("main.vex", c.Garage.Fit(PartSlot.Main).Id);
+    }
+    [Fact] public void ABrokenCrewCanStillPlay()
+    {
+        var c = new CrewsSave(); var a = c.Add("Friday", [("Ada", "vex"), ("Bo", "vex"), ("Cy", "nobody")]); a.Members[1].Name = null!; a.Members[2].Id = a.Members[0].Id;
+        a.Book.Debts.AddRange([new() { From = "doc", To = "hob", Marks = 2, Stamp = 1 }, new() { From = "hob", To = "doc", Marks = 1, Stamp = 2 }, new() { From = "nan", To = "doc", Marks = 1, Stamp = 3 }, new() { From = "nan", To = "doc", Marks = 9, Stamp = 4 }]);
+        var gap = c.Add("Holes", [("Di", "doc"), ("Ed", "hob"), ("Fay", "nan")]); gap.Members[0] = null!; var few = c.Add("Alone", [("Gus", "doc"), ("Hal", "hob")]); few.Members[1] = null!; c.NextId = 1;
+        var s = new SaveStore(new Disk()); s.SaveCrews(c); var (q, st, _) = s.LoadCrews(); Assert.Equal((LoadStatus.Ok, 2), (st, q.Crews.Count));
+        foreach (var crew in q.Crews) { var night = PartySession.ForCrew(crew, 3); Assert.Equal(8, night.BuildRace(CourseLibrary.Get("stacks1"), SpeedClass.Rated).Entrants.Select(e => e.PilotId).Distinct().Count()); }
+        var b = q.Crews[0].Book; Assert.Equal((0, 1, 3), (b.Owes("doc", "hob"), b.Owes("hob", "doc"), b.Owes("nan", "doc"))); Assert.Equal(2, b.Debts.Count);
+        Assert.Equal(3, q.Add("New", [("Ida", "doc"), ("Jo", "hob")]) is { } n && q.Crews.Select(x => x.Id).Distinct().Count() == 3 ? 3 : 0);
+    }
     [Fact] public void CrewsLiveApartFromSoloSaves()
     {
         var (d, s) = New(1); var solo = d.F["profile1.json"]; var c = new CrewsSave(); var crew = c.Add("Friday", [("Ada", "seven"), ("Bo", "vex")]); crew.Book.Set("crew1.2", "crew1.1", 2, "Bo hit Ada."); Assert.True(s.SaveCrews(c).Ok); Assert.Equal(solo, d.F["profile1.json"]);

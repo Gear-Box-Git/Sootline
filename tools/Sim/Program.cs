@@ -7,7 +7,8 @@ CultureInfo.DefaultThreadCurrentCulture = CultureInfo.CurrentCulture = CultureIn
 
 const string Usage = """
 sootsim race  [course] [class] [--seed S] [--difficulty easy|normal|hard] [--seven average|good] [--grudges] [--laps N] [--no-weapons] [--log]
-sootsim batch [--races N] [--courses all|test|id,id] [--class all|rated,..] [--seed S] [--difficulty ..] [--seven ..] [--grudges] [--threads N] [--out folder]
+sootsim batch [--races N] [--courses all|test|id,id] [--class all|rated,..] [--seed S] [--difficulty ..] [--seven ..] [--grudges] [--mode all|race,teams,elimination,party,duel,timetrial] [--threads N] [--out folder]
+             --difficulty also takes a list or all. --races is per course, class, difficulty and mode
 sootsim line  [course] [class] [--step n]   racing line, corners, jumps and branches
 sootsim solo  [course] [class] [--races N] [--log] [--trace]   lone pace by skill level, with wall hits or a full trace
 sootsim handling [--feel] [--courses all|id,id] [--class ..] [--races N]   stick response, and drivers with and without lifting and air brakes
@@ -19,7 +20,9 @@ if (args.Length == 0) { Console.WriteLine(Usage); return 0; }
 string? Opt(string k) { int i = Array.IndexOf(args, "--" + k); return i >= 0 && i + 1 < args.Length ? args[i + 1] : null; }
 bool Flag(string k) => Array.IndexOf(args, "--" + k) >= 0;
 var plain = new List<string>(); for (int i = 1; i < args.Length; i++) { if (!args[i].StartsWith("--")) plain.Add(args[i]); else if (args[i] is not ("--grudges" or "--log" or "--no-weapons" or "--trace" or "--feel")) i++; }
-var opt = new RunOptions(Enum.Parse<Difficulty>(Opt("difficulty") ?? "normal", true), Opt("seven") ?? "average", Flag("grudges"), !Flag("no-weapons"), int.Parse(Opt("laps") ?? "0"));
+T[] Many<T>(string? s, T one) where T : struct, Enum => s == null ? [one] : s == "all" ? Enum.GetValues<T>() : [.. s.Split(',').Select(x => Enum.Parse<T>(x, true))];
+var levels = Many(Opt("difficulty"), Difficulty.Normal); var kinds = Many(Opt("mode"), Kind.Race);
+var opt = new RunOptions(levels[0], Opt("seven") ?? "average", Flag("grudges"), !Flag("no-weapons"), int.Parse(Opt("laps") ?? "0"));
 ulong seed = ulong.Parse(Opt("seed") ?? "1");
 SpeedClass Class(string s) => Enum.Parse<SpeedClass>(s, true);
 
@@ -42,9 +45,9 @@ switch (args[0])
         {
             var which = Opt("courses") ?? "all"; var ids = which switch { "all" => CourseLibrary.Ids.ToArray(), "test" => TestCourses.Ids, _ => which.Split(',') };
             var cs = Opt("class") ?? "rated"; var classes = cs == "all" ? Enum.GetValues<SpeedClass>() : [.. cs.Split(',').Select(Class)]; int races = int.Parse(Opt("races") ?? "40");
-            var jobs = (from c in ids from k in classes from r in Enumerable.Range(0, races) select (c, k, s: seed + (ulong)r)).ToArray();
+            var jobs = (from c in ids from k in classes from d in levels from m in kinds from r in Enumerable.Range(0, races) select (c, k, o: opt with { Difficulty = d, Kind = m }, s: seed + (ulong)r)).ToArray();
             var logs = new RaceLog[jobs.Length]; var sw = Stopwatch.StartNew();
-            Parallel.For(0, jobs.Length, new ParallelOptions { MaxDegreeOfParallelism = int.Parse(Opt("threads") ?? Environment.ProcessorCount.ToString()) }, i => logs[i] = RaceRun.Run(jobs[i].c, jobs[i].k, jobs[i].s, opt));
+            Parallel.For(0, jobs.Length, new ParallelOptions { MaxDegreeOfParallelism = int.Parse(Opt("threads") ?? Environment.ProcessorCount.ToString()) }, i => logs[i] = RaceRun.Run(jobs[i].c, jobs[i].k, jobs[i].s, jobs[i].o));
             var md = Report.Markdown(logs, opt, sw.Elapsed.TotalSeconds); Console.WriteLine(md);
             if (Opt("out") is { } dir) { Directory.CreateDirectory(dir); File.WriteAllText(Path.Combine(dir, "report.md"), md); File.WriteAllText(Path.Combine(dir, "report.json"), Report.Json(logs, opt)); }
             return logs.Any(l => l.Failure != null) ? 1 : 0;

@@ -167,7 +167,8 @@ public static class SaveRepair
     {
         p.Name ??= "Seven"; p.Season = Math.Max(1, p.Season); p.Events ??= []; p.Grudges ??= GrudgeState.New(); p.Garage ??= new(); p.Totals ??= []; p.Courses ??= []; p.BestTimes ??= []; p.LessonsSeen ??= []; p.TopClass = Math.Clamp(p.TopClass, 0, 3);
         foreach (var k in p.Events.Where(e => e.Value == null || !int.TryParse(e.Key, out int n) || n < 1 || n > SeasonPlan.Events.Length).Select(e => e.Key).ToList()) p.Events.Remove(k);
-        foreach (var e in p.Events.Values) e.Rows ??= [];
+        foreach (var e in p.Events.Values) { e.Rows = [.. (e.Rows ?? []).Where(r => r != null && Known(r.Id))]; e.Misses = Math.Max(0, e.Misses); }
+        p.DuelRest = Math.Max(0, p.DuelRest); foreach (var k in p.Totals.Where(t => t.Value < 0).Select(t => t.Key).ToList()) p.Totals[k] = 0;
         if (!p.Courses.Contains("stacks1")) p.Courses.Add("stacks1"); p.Courses.RemoveAll(c => !SeasonPlan.CourseIds.Contains(c));
         var g = p.Grudges; g.Rivals ??= []; g.Scars ??= []; var fresh = GrudgeState.New();
         foreach (var k in g.Rivals.Where(r => r.Value == null || !fresh.Rivals.ContainsKey(r.Key)).Select(r => r.Key).ToList()) g.Rivals.Remove(k);
@@ -180,12 +181,32 @@ public static class SaveRepair
         a.Shelf.RemoveAll(id => PartList.Find(id)?.Signature == null || a.Owned.Contains(id));
         if (!a.Paints.Contains("yard")) a.Paints.Insert(0, "yard"); if (!a.Paints.Contains(a.Paint)) a.Paint = "yard";
         if (p.Duel != null && (!Known(p.Duel.Rival) || p.Duel.Rival == MetaRules.Seven || p.Duel.Event < 1 || p.Duel.Event > SeasonPlan.Events.Length)) p.Duel = null;
+        // The duel itself can still be run. Lost stakes are chosen again when it ends.
+        if (p.Duel is { } due) { if (!SeasonPlan.CourseIds.Contains(due.CourseId)) due.CourseId = SeasonPlan.Get(due.Event).CourseId; if (PartList.Find(due.RivalStake) == null) due.RivalStake = null; if (PartList.Find(due.SevenStake) == null) due.SevenStake = null; due.Reason ??= ""; }
         if (p.Part != null && (PartList.Find(p.Part.PartId) == null || !fresh.Rivals.ContainsKey(p.Part.Rival ?? ""))) p.Part = null;
     }
     static bool Known(string? id) => id != null && Array.Exists(Pilots.All, p => p.Id == id);
     public static void Crews(CrewsSave c)
     {
-        c.Crews = [.. (c.Crews ?? []).Where(x => x is { Members.Count: >= 2 and <= 4, Id: not null })];
-        foreach (var x in c.Crews) { x.Book ??= new(); x.Book.Debts = [.. (x.Book.Debts ?? []).Where(d => d is { From: not null, To: not null, Marks: > 0 } && d.From != d.To)]; foreach (var d in x.Book.Debts) d.Marks = Math.Min(d.Marks, MetaRules.MaxMarks); }
+        c.Crews = [.. (c.Crews ?? []).Where(x => x is { Members: not null, Id: not null }).DistinctBy(x => x.Id)];
+        foreach (var x in c.Crews) x.Members.RemoveAll(m => m == null);
+        c.Crews.RemoveAll(x => x.Members.Count is < 2 or > 4);
+        foreach (var x in c.Crews)
+        {
+            // Two people cannot share a craft or an id: the first keeps it, the other gets the next free one.
+            var craft = new HashSet<string>(); var ids = new HashSet<string>(); int n = 1; x.Name ??= "Crew"; x.Nights = Math.Max(0, x.Nights);
+            foreach (var m in x.Members)
+            {
+                m.Name ??= "Player"; if (!Known(m.Pilot) || !craft.Add(m.Pilot)) craft.Add(m.Pilot = Pilots.All.First(p => !craft.Contains(p.Id) && !x.Members.Exists(o => o != m && o.Pilot == p.Id)).Id);
+                if (m.Id == null || !ids.Add(m.Id)) { while (x.Members.Exists(o => o.Id == $"{x.Id}.{n}")) n++; ids.Add(m.Id = $"{x.Id}.{n}"); }
+            }
+            // Newest first, so a pair that somehow owes both ways, or twice, keeps its latest debt.
+            x.Book ??= new(); var pairs = new HashSet<(string, string)>(); var kept = new List<Debt>();
+            foreach (var d in (x.Book.Debts ?? []).Where(d => d is { From: not null, To: not null, Marks: > 0 } && d.From != d.To).OrderByDescending(d => d.Stamp))
+                if (pairs.Add(string.CompareOrdinal(d.From, d.To) < 0 ? (d.From, d.To) : (d.To, d.From))) { d.Marks = Math.Min(d.Marks, MetaRules.MaxMarks); d.Reason ??= ""; kept.Add(d); }
+            kept.Reverse(); x.Book.Debts = kept;
+        }
+        // A new crew must never get the id, and so the debts, of an old one.
+        foreach (var x in c.Crews) if (x.Id.StartsWith("crew") && int.TryParse(x.Id.AsSpan(4), out int k) && k >= c.NextId) c.NextId = k + 1;
     }
 }

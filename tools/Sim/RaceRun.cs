@@ -9,16 +9,20 @@ public sealed class CraftLog
     public string Pilot = ""; public int Place, Grid; public float Time, BestLap; public bool Finished;
     public int Hits, HitsTaken, HitsOnSeven, HitsOnFeuds, HitsOnAllies, Fired, Slams, SlamHits, Shields, Blocks, Perfects, Covers, WallHits, Wrecks, Resets, Bumps, Launches, Branches, Pads, GatesMissed, WaterWalls, WaterWallHits;
     public int Strikes, Passed, Grounded, Burst; public bool ChargedFinish;
-    public float Stuck, Air, Lead;
+    public float Stuck, LongStuck, Air, Lead; public bool Out;
 }
+
+/// <summary>The ways to race a campaign covers. Party has two to four seats, live debts and a real duel when one is owed.</summary>
+public enum Kind : byte { Race, Teams, Elimination, Party, Duel, TimeTrial }
 
 public sealed class RaceLog
 {
+    public Kind Kind; public Difficulty Difficulty; public float DuelTime = -1; public int Marks, Paybacks;
     public string Course = ""; public SpeedClass Class; public ulong Seed; public string? Failure; public float Clock; public int LeadChanges, Overtakes, MaxHunters;
     public double ThinkMicros; public long Ticks, ThinkBytes; public CraftLog[] Craft = []; public float[] Times = [];
 }
 
-public sealed record RunOptions(Difficulty Difficulty, string Seven, bool Grudges, bool Weapons, int Laps);
+public sealed record RunOptions(Difficulty Difficulty, string Seven, bool Grudges, bool Weapons, int Laps, Kind Kind = Kind.Race);
 
 public static class RaceRun
 {
@@ -27,7 +31,7 @@ public static class RaceRun
 
     public static RaceLog Run(string course, SpeedClass cls, ulong seed, RunOptions o, Action<RaceSim>? each = null)
     {
-        var log = new RaceLog { Course = course, Class = cls, Seed = seed };
+        var log = new RaceLog { Course = course, Class = cls, Seed = seed, Kind = o.Kind, Difficulty = o.Difficulty };
         try { Go(log, o, each); } catch (Exception e) { log.Failure = "exception: " + e.GetType().Name + " " + e.Message + " @" + e.StackTrace?.Split('\n')[0].Trim(); }
         return log;
     }
@@ -36,7 +40,15 @@ public static class RaceRun
     {
         var grid = (string[])Pilots.Clone(); var rng = new Rng(log.Seed * 31 + 5);
         for (int i = grid.Length - 1; i > 0; i--) { int j = rng.Int(i + 1); (grid[i], grid[j]) = (grid[j], grid[i]); }
-        var sim = new RaceSim(new RaceConfig { Course = Course(log.Course), Class = log.Class, Seed = log.Seed, Weapons = o.Weapons, Laps = o.Laps, Entrants = [.. grid.Select(p => new Entrant { PilotId = p })] });
+        PartySession? night = null; RaceConfig cfg;
+        if (o.Kind == Kind.Party) { night = PartySession.Guests(grid[..(2 + rng.Int(3))], log.Seed); cfg = night.BuildRace(Course(log.Course), log.Class, RaceMode.Race, o.Laps); grid = [.. cfg.Entrants.Select(e => e.PilotId)]; }
+        else
+        {
+            var mode = o.Kind switch { Kind.Teams => RaceMode.Teams, Kind.Elimination => RaceMode.Elimination, Kind.Duel => RaceMode.Duel, Kind.TimeTrial => RaceMode.TimeAttack, _ => RaceMode.Race };
+            if (o.Kind == Kind.Duel) grid = grid[..2]; if (o.Kind == Kind.TimeTrial) grid = grid[..1];
+            cfg = new RaceConfig { Course = Course(log.Course), Class = log.Class, Mode = mode, Seed = log.Seed, Weapons = o.Weapons && o.Kind != Kind.TimeTrial, Laps = o.Laps > 0 ? o.Laps : mode == RaceMode.Elimination ? 5 : mode == RaceMode.Duel ? 1 : 0, Entrants = [.. grid.Select((p, i) => new Entrant { PilotId = p, Team = mode == RaceMode.Teams ? i % 4 : -1 })] };
+        }
+        var sim = new RaceSim(cfg);
         int n = sim.Craft.Length;
         // A mid-season mood: a few feuds and one or two friendships.
         var minds = new RivalMind[n];
@@ -44,13 +56,13 @@ public static class RaceRun
         var feud = new int[n, n]; for (int i = 0; i < n; i++) for (int j = 0; j < n; j++) feud[i, j] = minds[i].Grudge[j] >= 2 ? 1 : minds[i].Ally(j) ? -1 : 0;
         var pilots = Rivals.Field(sim, o.Difficulty, i => minds[i], i => grid[i] == "seven" && o.Seven == "good" ? RivalProfile.Get("seven-good") : null);
         var inp = new CraftInput[n]; var c = log.Craft = [.. grid.Select((p, i) => new CraftLog { Pilot = p, Grid = i + 1 })];
-        int leader = -1; var place = new int[n]; var route = new int[n]; var by = new HashSet<int>(); long think = 0;
+        var wait = new float[n]; int leader = -1; var place = new int[n]; var route = new int[n]; var by = new HashSet<int>(); long think = 0;
         while (!sim.Over && log.Ticks < 60 * 900)
         {
             long mem = GC.GetAllocatedBytesForCurrentThread(), t0 = Stopwatch.GetTimestamp();
             for (int i = 0; i < n; i++) inp[i] = pilots[i].Think(sim, sim.Craft[i]);
             think += Stopwatch.GetTimestamp() - t0; log.ThinkBytes += GC.GetAllocatedBytesForCurrentThread() - mem;
-            sim.Tick(inp); log.Ticks++; each?.Invoke(sim);
+            sim.Tick(inp); night?.Live!.Consume(sim); log.Ticks++; each?.Invoke(sim);
             foreach (var e in sim.Events)
             {
                 Count(c, e, grid);
@@ -68,7 +80,7 @@ public static class RaceRun
                 if (sim.Clock > 3 && !k.Finished && k.Place < place[i]) log.Overtakes++;
                 place[i] = k.Place;
                 if (k.Finished || !sim.Started) continue;
-                if (sim.Clock > 3 && k.State == CraftState.Racing && k.Speed < 12) c[i].Stuck += Tuning.Dt;
+                if (sim.Clock > 3 && k.State == CraftState.Racing && k.Speed < 12) { c[i].Stuck += Tuning.Dt; c[i].LongStuck = Math.Max(c[i].LongStuck, wait[i] += Tuning.Dt); } else wait[i] = 0;
                 if (k.Airborne) c[i].Air += Tuning.Dt;
                 if (k.RouteId != route[i]) { if (k.RouteId != 0) c[i].Branches++; route[i] = k.RouteId; }
             }
@@ -78,11 +90,29 @@ public static class RaceRun
         foreach (var r in sim.Results())
         {
             var k = c[r.Craft]; k.Place = r.Place; k.Time = r.Time; k.BestLap = r.BestLap; k.Finished = r.Finished; k.ChargedFinish = r.DoubledByCharge; k.Hits = r.HitsLanded; k.HitsTaken = sim.Craft[r.Craft].HitsTaken;
-            if (!r.Finished) log.Failure ??= $"unfinished: {r.PilotId}";
+            k.Out = sim.Craft[r.Craft].State == CraftState.Eliminated;
+            // A duel stops at the first one home, a party race once every seat is home. Whoever is still out keeps their place.
+            if (!r.Finished && !k.Out && !(o.Kind == Kind.Duel && r.Place > 1) && !(o.Kind == Kind.Party && r.Player < 0)) log.Failure ??= $"unfinished: {r.PilotId}";
         }
-        log.Times = [.. c.Select(k => k.Time).Order()];
+        log.Times = [.. c.Where(k => k.Finished).Select(k => k.Time).Order()];
         // Nobody should need half as long again as the ideal lap times suggest.
         if (sim.Clock > 60 + 1.5f * LineBook.For(sim.Course, sim.Config.Class).Main.Time * sim.Laps) log.Failure ??= "over time";
+        if (c.FirstOrDefault(k => k.LongStuck > 6) is { } slow) log.Failure ??= $"stood still: {slow.Pilot} for {slow.LongStuck:F1} s";
+        if (c.FirstOrDefault(k => k.Resets > 4) is { } lost) log.Failure ??= $"lost again and again: {lost.Pilot}, {lost.Resets} rescues";
+        if (log.MaxHunters > 2) log.Failure ??= $"{log.MaxHunters} hunters on one craft";
+        if (o.Kind == Kind.Elimination && sim.Course.Main.Closed && c.Count(k => k.Out) != Math.Min(n - 1, sim.Laps - 1)) log.Failure ??= $"{c.Count(k => k.Out)} went out in {sim.Laps} laps";
+        if (night != null) Settle(log, night, sim, o);
+    }
+
+    /// <summary>Ends a party race the way the game does, and drives the duel if someone is owed one.</summary>
+    static void Settle(RaceLog log, PartySession night, RaceSim sim, RunOptions o)
+    {
+        log.Marks = night.Live!.Changes.Count(x => x.What == PartyEvent.NewMark); log.Paybacks = night.Live.Changes.Count(x => x.What == PartyEvent.Payback);
+        if (night.FinishRace(sim.Results()) is not { } due) return;
+        var duel = new RaceSim(night.BuildDuel(Course(Modes.DuelCourse(log.Course)), log.Class)); var pilots = Rivals.Field(duel, o.Difficulty); var inp = new CraftInput[2];
+        while (!PartySession.DuelOver(duel)) { for (int i = 0; i < 2; i++) inp[i] = pilots[i].Think(duel, duel.Craft[i]); duel.Tick(inp); }
+        log.DuelTime = duel.Clock; int w = PartySession.DuelWinner(duel); var part = night.FinishDuel(w < 0 ? null : w == 0 ? due.Owed : due.Debtor);
+        if (w >= 0 && part == null) log.Failure ??= "a won duel moved no part"; if (duel.Craft.All(k => !k.Finished)) log.Failure ??= $"nobody finished the duel in {duel.Clock:F0} s";
     }
 
     static void Count(CraftLog[] c, in RaceEvent e, string[] grid)

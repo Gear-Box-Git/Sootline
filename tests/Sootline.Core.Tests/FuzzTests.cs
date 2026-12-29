@@ -1,3 +1,4 @@
+using Xunit;
 namespace Sootline.Core.Tests;
 
 /// <summary>The fast part of the fuzz run. The full one is <c>sootsim fuzz</c>. A failure names its case: repeat it with --cases 1 --from that number.</summary>

@@ -12,10 +12,24 @@ public static class Report
     public static string Markdown(RaceLog[] all, RunOptions o, double seconds)
     {
         var sb = new StringBuilder(); var bad = all.Where(r => r.Failure != null).ToArray(); var ok = all.Where(r => r.Failure == null).ToArray();
-        sb.AppendLine($"# Campaign: {all.Length} races, {o.Difficulty}, Seven plays {o.Seven}{(o.Grudges ? ", with grudges" : "")}{(o.Weapons ? "" : ", no weapons")}");
+        sb.AppendLine($"# Campaign: {all.Length} races, {string.Join(", ", all.Select(r => r.Difficulty).Distinct())}, Seven plays {o.Seven}{(o.Grudges ? ", with grudges" : "")}{(o.Weapons ? "" : ", no weapons")}");
         sb.AppendLine($"\n{seconds:F1} s wall time. Failures: {bad.Length}. Pilots cost {Mean(all.Select(r => r.ThinkMicros)):F2} us per craft per tick and allocate {Mean(all.Select(r => (double)r.ThinkBytes / Math.Max(1, r.Ticks))):F1} bytes per tick. Most hunters on one craft: {all.Max(r => r.MaxHunters)}.");
-        foreach (var g in bad.GroupBy(r => (r.Course, r.Class, r.Failure!.Split(" at ")[0])).Take(20)) sb.AppendLine($"- FAIL x{g.Count()} {g.Key.Course} {g.Key.Class}: {g.First().Failure} (seed {g.First().Seed})");
+        foreach (var g in bad.GroupBy(r => (r.Course, r.Class, r.Kind, r.Failure!.Split(" at ")[0])).Take(20)) sb.AppendLine($"- FAIL x{g.Count()} {g.Key.Course} {g.Key.Class} {g.Key.Kind} {g.First().Difficulty}: {g.First().Failure} (seed {g.First().Seed})");
         if (ok.Length == 0) return sb.ToString();
+
+        if (all.Select(r => (r.Kind, r.Difficulty)).Distinct().Count() > 1)
+        {
+            sb.AppendLine("\n## Modes and difficulty\n\n| Mode | Difficulty | Races | Failures | Crossed the line % | Winner s | First to last s | Hits | Wrecks | Rescues | Longest at a standstill s | Seven's mean place |\n|---|---|--:|--:|--:|--:|--:|--:|--:|--:|--:|--:|");
+            foreach (var g in all.GroupBy(r => (r.Kind, r.Difficulty)).OrderBy(g => g.Key))
+            {
+                var c = g.SelectMany(r => r.Craft).ToArray(); double A(Func<CraftLog, double> f) => (double)c.Sum(f) / g.Count(); var seven = c.Where(x => x.Pilot == "seven").ToArray(); var home = g.Where(r => r.Times.Length > 0).ToArray();
+                sb.AppendLine($"| {g.Key.Kind} | {g.Key.Difficulty} | {g.Count()} | {g.Count(r => r.Failure != null)} | {100.0 * c.Count(x => x.Finished) / c.Length:F1} | {Mean(home.Select(r => (double)r.Times[0])):F1} | {Mean(home.Select(r => (double)(r.Times[^1] - r.Times[0]))):F1} | {A(x => x.Hits):F1} | {A(x => x.Wrecks):F2} | {A(x => x.Resets):F2} | {c.Max(x => x.LongStuck):F1} | {(g.Key.Kind == Kind.TimeTrial ? "-" : Mean(seven.Select(x => (double)x.Place)).ToString("F2"))} |");
+            }
+            var party = all.Where(r => r.Kind == Kind.Party).ToArray(); var duels = party.Where(r => r.DuelTime >= 0).ToArray();
+            if (party.Length > 0) sb.AppendLine($"\nParty: {Mean(party.Select(r => (double)r.Marks)):F1} new debts and {Mean(party.Select(r => (double)r.Paybacks)):F1} paybacks a race. {duels.Length} of {party.Length} races led to a duel. Duels took {Mean(duels.Select(r => (double)r.DuelTime)):F1} s, longest {duels.Select(r => r.DuelTime).DefaultIfEmpty(0).Max():F1} s.");
+            if (ok.Any(r => r.Kind == Kind.Race)) { ok = [.. ok.Where(r => r.Kind == Kind.Race)]; sb.AppendLine($"\nEverything below counts the {ok.Length} plain races only, all difficulties together."); }
+        }
+        ok = [.. ok.Where(r => r.Craft.Length == RaceRun.Pilots.Length)]; if (ok.Length == 0) return sb.ToString();
 
         sb.AppendLine("\n## Races\n\n| Course | Class | Races | Winner s | First to last s (p10-p90) | 1-2 s | Mean gap s | Lead changes | Overtakes | Hits | Slam hits | Wrecks | Resets | Wall hits | Stuck s |\n|---|---|--:|--:|--:|--:|--:|--:|--:|--:|--:|--:|--:|--:|--:|");
         foreach (var g in ok.GroupBy(r => (r.Course, r.Class)))
