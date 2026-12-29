@@ -14,6 +14,7 @@ sootsim solo  [course] [class] [--races N] [--log] [--trace]   lone pace by skil
 sootsim handling [--feel] [--courses all|id,id] [--class ..] [--races N]   stick response, and drivers with and without lifting and air brakes
 sootsim threat [--races N] [--courses ..] [--class ..]   seconds a victim gets between a rocket being fired and it arriving
 sootsim spots  [course] [class] [--races N] [--where metres]   where craft hit things, stand still or need rescue, in 50 m steps. --where prints each case near there
+sootsim who    [--races N] [--courses ..] [--class ..] [--grudges]   what sets the seven rivals apart, seen from outside, and a blind test
 sootsim season [--seasons N] [--difficulty ..] [--style all|average|rough|clean|reformed|good]   whole seasons through real races
 sootsim nights [--races N] [--cases N] [--class ..] [--threads N]   whole party evenings for 2, 3 and 4 players: how often a race leads to a duel
 sootsim fuzz  [--cases N] [--from K] [--seed S] [--courses all|test|id,id] [--threads N]   bad driving, broken input and bad luck; every tick is checked. --cases 1 --from K repeats one case
@@ -153,6 +154,11 @@ switch (args[0])
             Console.WriteLine("| Road | From m | Hits a race | Mean force | Mean lat | Mean speed | After a shove % | After a rocket % | Standing s a race | Rescues |\n|--:|--:|--:|--:|--:|--:|--:|--:|--:|--:|");
             foreach (var (k, v) in at.Where(x => x.Value.walls > races / 6 || x.Value.resets > 0 || x.Value.slow > 30)) Console.WriteLine($"| {k.route} | {k.s} | {(double)v.walls / races:F1} | {v.hard / Math.Max(1, v.walls):F2} | {v.lat / Math.Max(1, v.walls):F1} | {v.speed / Math.Max(1, v.walls):F0} | {100 * v.shoved / Math.Max(1, v.walls):F0} | {100 * v.after / Math.Max(1, v.walls):F0} | {v.slow / 60.0 / races:F2} | {v.resets} |");
             Console.WriteLine($"{at.Values.Sum(v => v.walls) / (double)races:F1} hits a race"); foreach (var l in said) Console.WriteLine(l); return 0;
+        }
+    case "who":
+        {
+            var ids = Opt("courses") is null or "all" ? CourseLibrary.Ids.Where(c => c != "haul").ToArray() : Opt("courses")!.Split(',');
+            Personality.Run(ids, Class(Opt("class") ?? "rated"), int.Parse(Opt("races") ?? "12"), seed, opt, threads); return 0;
         }
     case "season":
         {
