@@ -22,3 +22,20 @@ jobs:
       - run: tools/export.sh
       - uses: actions/upload-artifact@v4
         with: { name: sootline-windows, path: "build/Sootline-*.zip*", retention-days: 7 }
+  windows-run:
+    needs: windows-build
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with: { sparse-checkout: tools/ci }
+      - uses: actions/download-artifact@v4
+        with: { name: sootline-windows, path: download }
+      - name: Run the download on clean Windows
+        shell: pwsh
+        run: |
+          $zip = (Get-ChildItem download -Filter *.zip)[0].FullName
+          ./tools/ci/windows_smoke.ps1 -Zip $zip
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: windows-smoke, path: smoke, retention-days: 7 }
