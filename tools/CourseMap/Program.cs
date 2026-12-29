@@ -66,7 +66,7 @@ static class Map
         o.Append($"<text x='16' y='28' font-size='21' font-weight='600'>{c.Name}</text><text x='{W - 16:0}' y='28' text-anchor='end' fill='{Soft}'>{c.Id}, {m.Length / 1000:0.0} km, {c.Laps} lap{(c.Laps > 1 ? "s" : "")}</text>");
         if (c.Water is not null) o.Append($"<!-- wave field is larger than the picture -->");
         // Ribbons from the lowest to the highest, each with a paper casing, so bridges read as bridges.
-        int chunk = haul ? 12 : 6; var bits = new List<(float y, string svg)>();
+        int chunk = haul ? 30 : 12; var bits = new List<(float y, string svg)>();
         foreach (var r in c.Routes)
         {
             int n = r.Samples.Length, end = r.Closed ? n : n - 1;
