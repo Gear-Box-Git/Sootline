@@ -49,7 +49,7 @@ void fragment() {
 		float l = clamp(dot(normalize(vec3(q + (bill - 0.5) * 1.6, sqrt(max(1.0 - r * r, 0.05)))), sun_v) * 0.55 + 0.45 + (bill - 0.5) * 0.7, 0.0, 1.0);
 		col = tint.rgb * mix(shade, lit, l) * 1.5;
 		// w = heat still inside the smoke, from fire below it
-		col += vec3(2.2, 0.62, 0.12) * info.w * smoothstep(0.45, 0.8, bill) * pow(max(1.0 - k * 3.2, 0.0), 2.0);
+		col += vec3(1.5, 0.38, 0.06) * info.w * smoothstep(0.45, 0.8, bill) * pow(max(1.0 - k * 3.2, 0.0), 2.0);
 		a = clamp(a * tint.a, 0.0, 1.0); col *= a;
 	} else if (info.y < 1.5) { // fire: burns away through the noise
 		float body = soft_round * 1.25 + bill * 0.9 - 0.55 - k * 1.25;
@@ -57,7 +57,7 @@ void fragment() {
 		a = smoothstep(0.02, 0.22, body) * tint.a;
 		vec3 ramp = mix(vec3(0.35, 0.03, 0.005), vec3(1.0, 0.30, 0.04), smoothstep(0.0, 0.4, heat));
 		ramp = mix(ramp, vec3(1.0, 0.82, 0.42), smoothstep(0.4, 0.95, heat));
-		col = ramp * tint.rgb * (0.45 + 1.7 * heat * heat) * a; a *= mix(0.9, 0.35, heat);
+		col = ramp * tint.rgb * (0.4 + 1.25 * heat * heat) * a; a *= mix(0.9, 0.35, heat);
 	} else if (info.y < 2.5) { // water: ragged sheets and beads
 		float drops = smoothstep(0.35 + k * 0.42, 0.75 + k * 0.2, n.b * 0.75 + n.g * 0.45 + soft_round * 0.42 - 0.15);
 		float mist = soft_round * soft_round * (0.35 + bill * 0.4);

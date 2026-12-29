@@ -142,10 +142,11 @@ public partial class FxDirector
         {
             // Thin grey first, then black with licks of flame. The amount is the damage read-out rivals can see.
             float k = 1 - hull * 2, side = c.Index % 2 == 0 ? 1.4f : -1.4f; var q = p - f * 2 + r * side + u * .7f;
-            if (R() < .35f + .5f * k) Smoke(q, v * R(.70f, .82f) + Vector3.Up * R(1, 3), R(.7f, 1.3f), R(.4f, .55f) + .35f * k, 2.1f, A(k > .5f ? Soot * 1.5f : Grey * .7f, .45f + .35f * k), k > .5f ? .7f : 0, 0, 3);
-            if (k > .5f && R() < .55f) Fire(q, v * .95f + Vector3.Up * 1.5f, R(.12f, .24f), .55f, .6f, Colors.White);
+            if (R() < .35f + .5f * k) Smoke(q, v * R(.70f, .82f) + Vector3.Up * R(1, 3), R(.7f, 1.3f), R(.4f, .55f) + .35f * k, 2.1f, A(k > .5f ? Soot * 1.5f : Grey * .7f, .45f + .35f * k), k > .5f ? .3f : 0, 0, 3);
+            if (k > .5f && R() < .55f) Fire(q, v * .95f + Vector3.Up * 1.5f, R(.10f, .2f), .34f, .6f, Colors.White);
             if (R() < .05f * k) for (int i = N(8); i > 0; i--) Spark(q, v * .85f + Dir() * 8, .4f, .04f, .05f, Hot);
         }
+        if (c.Finished && _sim.Clock - c.FinishTime < s.Salute) Salute(c, ref s, .016f);
         if (c.HitSlow > 0 && R() < .5f) Smoke(p - f * 1.5f + Dir(), v * .75f + Vector3.Up * 2, R(.6f, 1.1f), .6f, 2, A(Soot * 2, .6f), .5f);
         if (_water) Wake(c, ref s, sp, p, v, f, r);
         else if (c.Airborne == false && sp > .5f && R() < .28f * sp) // rain lifted off the road
@@ -213,17 +214,24 @@ public partial class FxDirector
     void OnFinish(in RaceEvent e)
     {
         var c = _sim.Craft[e.A]; if (!Near(c.Pos.G())) return;
-        Ground(c); var fr = _sim.Course.Routes[c.RouteId].At(c.S); var r = fr.Right.G(); var up = fr.Up.G(); var v = c.Vel.G(); ref var s = ref _cs[e.A]; float big = c.Player >= 0 || c.Place == 1 ? 1 : .35f;
+        Ground(c); ref var s = ref _cs[e.A]; s.Salute = c.Player >= 0 || c.Place == 1 ? 2.4f : .5f; Salute(c, ref s, .16f);
+    }
+    /// <summary>
+    /// Scrapyard confetti: cutting-torch fountains along both barriers, with chips of the winner's paint.
+    /// They run along beside the craft, so the finish orbit has them in view the whole way round.
+    /// </summary>
+    void Salute(Craft c, ref CraftFx s, float dt)
+    {
+        var route = _sim.Course.Routes[c.RouteId]; var v = c.Vel.G();
         for (int side = -1; side <= 1; side += 2)
         {
-            // Two fountains of cutting-torch sparks with chips of the winner's paint: scrapyard confetti.
-            var b = fr.Pos.G() + r * side * (fr.Half - 1) + fr.Fwd.G() * 26; AddCard(6, -1, new(Basis.Identity, b + up), 2, 4, .3f, A(Mul(Amber, 2), .7f)); 
-            for (int i = N(110 * big); i > 0; i--)
+            var fr = route.At(c.S + R(-14, 30)); var r = fr.Right.G(); var up = fr.Up.G(); var b = fr.Pos.G() + r * side * Mathf.Min(fr.Half - 1, 11);
+            for (int i = N(210 * dt); i > 0; i--)
             {
                 float q = R(); var col = q < .55f ? Hot : q < .8f ? Mul(Bone, 2.4f) : new Color(3.4f, .55f, .3f);
-                Emit(_streak, b, v * R(.1f, .45f) - r * side * R(1, 15) + up * R(9, 27) + Dir() * 3, R(.9f, 2.1f), R(.05f, .085f), .7f, 13, col, 0, .045f, 0, R(0, .7f));
+                Emit(_streak, b, v * R(.55f, .95f) - r * side * R(1, 11) + up * R(9, 23) + Dir() * 3, R(.8f, 1.8f), R(.04f, .07f), .3f, 13, col, 0, .04f, 0);
             }
-            for (int i = N(46 * big); i > 0; i--) { float q = R(); Emit(_shard, b, v * R(.15f, .5f) - r * side * R(1, 14) + up * R(8, 22) + Dir() * 3, R(1.8f, 3.2f), R(.12f, .24f), 1.1f, 9, q < .4f ? s.Paint : q < .7f ? s.Trim : q < .85f ? Bone : Amber, 0, .8f, .1f, R(0, .7f)); }
+            for (int i = N(60 * dt); i > 0; i--) { float q = R(); Emit(_shard, b, v * R(.6f, .92f) - r * side * R(1, 9) + up * R(9, 18) + Dir() * 3, R(1.6f, 2.8f), R(.10f, .22f), .4f, 9, q < .4f ? s.Paint : q < .7f ? s.Trim : q < .85f ? Bone : Amber, 0, .8f, 0); }
         }
     }
 }

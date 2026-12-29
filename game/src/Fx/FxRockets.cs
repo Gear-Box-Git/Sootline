@@ -53,7 +53,7 @@ public partial class FxDirector
                 {
                     var q = p - step * (i * .5f) + Weave(r, i * .5f * Tuning.Dt) - f * 1.4f;
                     if (r.Reflected) Smoke(q, f * 10 + Dir() * 1.2f, .8f, .5f, 1.6f, A(Bone, .55f), 0);
-                    else Smoke(q, f * 14 + Dir() * 1.6f, R(.9f, 1.4f), R(.5f, .7f), 2.2f, A(Soot * 1.3f, .85f), .8f, 0, 2.5f);
+                    else Smoke(q, f * 14 + Dir() * 1.6f, R(1.2f, 1.9f), R(.55f, .8f), 2.4f, A(Soot * .9f, .95f), .6f, 0, 2.5f);
                 }
                 Fire(p + Weave(r, 0) - f * 1.5f, f * v.Length() * .7f, .12f, .55f, .3f, r.Reflected ? new(1.2f, 1.3f, 1.5f) : new(1.4f, .7f, .5f));
                 if (R() < .5f) Spark(p + Weave(r, 0) - f * 1.4f, v * .4f + Dir() * 7, .4f, .05f, .05f, Mul(g, .8f), 8);
@@ -86,7 +86,7 @@ public partial class FxDirector
     {
         if (!Near(p, 900)) return;
         var warm = sooty ? new Color(3.2f, 1.1f, .4f) : new Color(3.4f, 2.0f, .9f);
-        AddCard(6, -1, new(Basis.Identity, p + v * .03f), 3f * big, 5.5f * big, .14f, A(warm, .8f * fl)); Light(-1, p + Vector3.Up * 1.5f, new(1, .62f, .3f), 22 * fl * big, 26 + 10 * big, .45f);
+        AddCard(6, -1, new(Basis.Identity, p + v * .03f), 3f * big, 5.5f * big, .14f, A(warm, .8f * fl)); Light(-1, p + Vector3.Up * 1.5f, new(1, .62f, .3f), 9 * fl * big, 24 + 8 * big, .4f);
         var q = p - _gn * (p - _gp).Dot(_gn);
         if (!_water) { AddDecal(0, q, _gn, 9 * big, .5f, A(new(1.5f, .95f, .55f), .85f)); AddDecal(2, q, _gn, 3.6f * big, 7, new(1, 1, 1, .9f)); }
         AddDecal(1, q, _gn, 15 * big, .4f, A(warm, .5f * fl), 2);

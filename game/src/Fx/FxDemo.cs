@@ -61,7 +61,7 @@ public sealed class FxDemo(string name, LaunchArgs args)
         {
             case "slug" or "slughit": if (_name == "slug") { other.Pos.Y = 60; } if (At(0)) { me.TryLoad(PadKind.Slug); mine.Fire = true; } break;
             case "hound" or "houndhit": if (_name == "hound" && t >= 0) other.Protect = 1; if (At(0)) { me.TryLoad(PadKind.Hound); mine.Fire = true; } break;
-            case "nearmiss": if (At(0)) Shoot(sim, other, me, PadKind.Slug, me.Right * 4.4f); break;
+            case "nearmiss": if (At(0)) Shoot(sim, other, me, PadKind.Slug, me.Right * 6f); break;
             case "shield": mine.Shield = t >= 0 && t < 1.2f; break;
             case "drain": mine.Shield = t >= 0; if (At(0)) me.ShieldTank = 1.4f; break;
             case "block": mine.Shield = t >= 0; if (At(.25f)) Shoot(sim, other, me, PadKind.Hound, default); break;

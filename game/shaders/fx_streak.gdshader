@@ -21,7 +21,7 @@ void vertex() {
 		float dist = max(-c.z, 0.05), px = 2.0 * dist / (PROJECTION_MATRIX[1][1] * VIEWPORT_SIZE.y);
 		px = abs(px);
 		float w = max(r2.x, px * 2.4);
-		tint.a *= mix(1.0, r2.x / w, 0.6) * far_fade(dist) * smoothstep(0.6, 2.5, dist);
+		tint.a *= mix(1.0, r2.x / w, 0.6) * far_fade(dist) * smoothstep(1.0, 5.0, dist);
 		VERTEX = c + side * (UV.y - 0.5) * w + normalize(h - t + vec3(1e-5)) * (UV.x - 0.5) * w;
 	}
 	NORMAL = vec3(0.0, 0.0, 1.0);

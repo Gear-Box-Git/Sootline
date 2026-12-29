@@ -8,8 +8,8 @@ namespace Sootline.Game;
 /// </summary>
 public partial class ChaseCamera : Camera3D
 {
-    /// <summary>Visual width of a craft with its outboard pod, used to hold its size on screen.</summary>
-    const float CraftWidth = 4.1f;
+    /// <summary>Width of a craft across its engines and pod, used to hold its size on screen.</summary>
+    const float CraftWidth = 3.9f;
     /// <summary>Developer view: a fixed offset in craft space, looking at the craft.</summary>
     public Vector3? Stage;
     CraftVisual _v = null!; RaceSim? _sim;
@@ -81,7 +81,7 @@ public partial class ChaseCamera : Camera3D
         _turbo = Mathf.Lerp(_turbo, c.TurboOn ? 1 : 0, Ease(c.TurboOn ? 7 : 2.5f, dt)); _air = Mathf.Lerp(_air, c.Airborne ? Mathf.Clamp(c.AirTime * 1.6f, 0, 1) : 0, Ease(c.Airborne ? 3.5f : 6, dt));
         float fov = 55 + 11 * Mathf.Min(sp, 1.1f) + 9 * _turbo + 2 * _air; float least = Mathf.RadToDeg(2 * Mathf.Atan(Mathf.Tan(Mathf.DegToRad(38 + 3 * sp + 3 * _turbo)) / aspect)); fov = Mathf.Clamp(Mathf.Max(fov, least), 40, 96);
         _fov = _first ? fov : Mathf.Lerp(_fov, fov, Ease(5, dt));
-        float tanX = Mathf.Tan(Mathf.DegToRad(_fov * .5f)) * aspect, share = .335f - .03f * sp - .02f * _turbo, dist = Mathf.Clamp(CraftWidth / (2 * share * Mathf.Min(tanX, 1.25f)) + 2.4f, 7.6f, 11f) + 1.6f * _air;
+        float tanX = Mathf.Tan(Mathf.DegToRad(_fov * .5f)) * aspect, share = .335f - .03f * sp - .02f * _turbo, dist = Mathf.Clamp(CraftWidth / (2 * share * Mathf.Min(tanX, 1.25f)) + 2.4f, 7.2f, 11f) + 1.6f * _air;
         _dist = _first ? dist : Mathf.Lerp(_dist, dist, Ease(4, dt));
 
         // --- flight: rise and tip down until the landing point is in the picture

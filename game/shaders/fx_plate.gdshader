@@ -35,7 +35,7 @@ void fragment() {
 		ALBEDO = col; ALPHA = a;
 	} else if (info.x < 2.5) { // rejoin scan: hoop with a fine grid inside
 		vec2 g2 = abs(fract(q * 7.0) - 0.5); float grid = smoothstep(0.44, 0.5, max(g2.x, g2.y)) * step(r, 0.9);
-		float g = ring(r, 0.90, 0.03) * 1.4 + grid * 0.35 + step(r, 0.9) * 0.06;
+		float g = ring(r, 0.90, 0.018) * 1.2 + grid * 0.22 + step(r, 0.9) * 0.06;
 		col = tint.rgb * g * sin(clamp(k, 0.0, 1.0) * PI);
 	} else if (info.x < 6.5) { // flare: core, wide cross streak and uneven rays
 		float rays = texture(noise, vec2(an * 0.6366, info.z)).g; float g = max(1.0 - r, 0.0);

@@ -33,7 +33,7 @@ void fragment() {
 	glow += (wave * (0.7 + grid * 2.0) + exp(-ang * 5.0) * 2.0) * dec; a += wave * dec * 0.35;
 	// Running dry: the wall thins into patches. Slow drift, never a strobe.
 	float low = smoothstep(0.30, 0.04, info.w), m = texture(noise, vec2(lon * 3.0, lat * 2.0 + now * 0.35)).r;
-	float hole = smoothstep(0.62, 0.40, m + (1.0 - low) * 0.6); a *= 1.0 - hole * 0.85; glow = glow * (1.0 - hole * 0.6) + low * smoothstep(0.1, 0.0, abs(m - 0.51)) * 0.8;
+	float hole = smoothstep(0.62, 0.40, m + (1.0 - low) * 0.6); a *= 1.0 - hole * 0.8; glow = glow * (1.0 - hole * 0.6) + low * smoothstep(0.035, 0.0, abs(m - 0.51)) * 0.4;
 	if (hit.w > 0.5 && hit.w < 1.5) { // perfect: the wall goes solid, facets show, and it flies apart
 		float facet = max(line(lat, 6.0), line(lon + floor(lat * 6.0 + 0.5) * 0.0625, 8.0)); float b = exp(-t * 5.0);
 		c = mix(c, vec3(1.0, 0.96, 0.86), 0.7); a = (0.25 + facet * 0.7 + rim * 0.5) * b; glow = (facet * 1.5 + rim * 0.9) * b;

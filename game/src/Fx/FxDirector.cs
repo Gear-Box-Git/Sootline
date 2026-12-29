@@ -52,7 +52,7 @@ public partial class FxDirector : Node3D
     // ---------------------------------------------------------------- per craft memory
     struct CraftFx
     {
-        public bool Up, Turbo; public float Raised, Lowered, Hit, Perfect, Cover, CoverHit, ScrapeUntil, ScrapeValue, ScrapeSide, DripUntil, Smoke;
+        public bool Up, Turbo; public float Raised, Lowered, Hit, Perfect, Cover, CoverHit, ScrapeUntil, ScrapeValue, ScrapeSide, DripUntil, Salute;
         public Vector3 HitDir, PerfectDir, CoverDir, Mast; public Color Flame, Paint, Trim;
     }
     readonly CraftFx[] _cs;
@@ -69,6 +69,8 @@ public partial class FxDirector : Node3D
     static Color A(Color c, float a) => new(c.R, c.G, c.B, a);
     static readonly Color Hot = new(2.5f, 1.55f, .42f), Bone = Lin("#d9cfbb", 1), Amber = Lin("#ffc68c", 1), Violet = new(.50f, .46f, 1f), Grey = new(.42f, .40f, .37f), Soot = new(.10f, .092f, .085f), Foam = new(.92f, .96f, .90f), Mist = new(.80f, .86f, .80f);
 
+    /// <summary>Told when lightning should light the whole sky, 0 to 1. The scenery may listen; reduced flash is already applied.</summary>
+    public static Action<float>? SkyFlash;
     float _lastFlash = -9;
     /// <summary>Strength allowed for a big flash now. Keeps the whole screen well under three flashes a second, and soft when asked.</summary>
     float Flash()

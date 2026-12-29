@@ -19,11 +19,12 @@ void vertex() {
 		vec3 o = travel(r0, r1, r2, INSTANCE_CUSTOM.y, age, 0.35);
 		float size = r2.x * (1.0 - smoothstep(0.8, 1.0, k));
 		vec4 vc = VIEW_MATRIX * vec4(o + vec3(0.0, size * 0.3, 0.0), 1.0);
+		size *= smoothstep(1.0, 6.0, -vc.z); // nothing big across the lens
 		size = max(size, abs(2.0 * vc.z / (PROJECTION_MATRIX[1][1] * VIEWPORT_SIZE.y)) * 1.6 * step(0.01, size));
 		VERTEX = vc.xyz + (VIEW_MATRIX * vec4(p * size, 0.0)).xyz; NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);
 	}
 }
 void fragment() {
 	if (!FRONT_FACING) NORMAL = -NORMAL;
-	ALBEDO = tint.rgb; ROUGHNESS = 0.6; METALLIC = 0.2; EMISSION = vec3(3.0, 0.7, 0.12) * heat;
+	ALBEDO = tint.rgb; ROUGHNESS = 0.6; METALLIC = 0.2; EMISSION = vec3(1.3, 0.28, 0.04) * heat * heat;
 }
