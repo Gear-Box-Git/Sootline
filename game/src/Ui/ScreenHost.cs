@@ -12,6 +12,8 @@ public partial class ScreenHost : CanvasLayer
     public int Depth => _stack.Count;
     /// <summary>Pages under the first one that have not been shown yet.</summary>
     internal int Waiting => _stack.Count(s => s.GetParent() == null);
+    /// <summary>Pages that have left the stack, or are covered by a full page, and are still to be seen.</summary>
+    internal int Ghosts { get { int from = _stack.FindLastIndex(s => !s.Overlay); return _pages.GetChildren().OfType<Screen>().Count(s => s.Visible && !(_stack.IndexOf(s) is var i && i >= from && i >= 0)); } }
     /// <summary>While true no page gets input. Used during fades and races.</summary>
     public bool Frozen;
     /// <summary>Which player steers. -1 is anyone.</summary>
@@ -48,7 +50,9 @@ public partial class ScreenHost : CanvasLayer
     }
     static void Leave(Screen s, bool gone)
     {
-        if (gone) s.Closed(); if (s.GetParent() == null) { if (gone) s.Free(); return; } // A page under the first one was never shown. s.Fade?.Kill(); var t = s.Fade = s.CreateTween(); t.TweenProperty(s, "modulate:a", 0f, .09); t.TweenCallback(Callable.From(() => { if (gone) s.QueueFree(); else s.Visible = false; }));
+        // A page under the first one may never have been shown.
+        if (gone) s.Closed(); if (s.GetParent() == null) { if (gone) s.Free(); return; }
+        s.Fade?.Kill(); var t = s.Fade = s.CreateTween(); t.TweenProperty(s, "modulate:a", 0f, .09); t.TweenCallback(Callable.From(() => { if (gone) s.QueueFree(); else s.Visible = false; }));
     }
     internal void Refresh() { _shade.Want = Top?.Shade ?? Shade.None; _hints.QueueRedraw(); Changed?.Invoke(); }
     /// <summary>Hides the pages and hints, for a race or a clean picture.</summary>

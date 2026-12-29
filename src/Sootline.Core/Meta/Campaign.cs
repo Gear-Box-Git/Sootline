@@ -132,7 +132,7 @@ public sealed class Campaign(ProfileSave data)
 
         var lines = new List<ScrapLine>();
         float share = e.Solo ? 1 : MetaRules.PlaceShare[Math.Clamp(place, 1, 8) - 1]; if (!met) share *= MetaRules.MissShare; if (rec.Done) share *= MetaRules.ReplayShare;
-        lines.Add(new(e.Solo ? met ? "Beat the bell" : "Missed the bell" : e.Mode == RaceMode.Teams ? $"Team place {place}" : $"Place {place}", (int)MathF.Round(MetaRules.ActPurse[e.Act - 1] * share)));
+        lines.Add(new(e.Solo ? met ? "Beat the bell" : "Missed the bell" : e.Mode == RaceMode.Teams ? $"Your pair came {Nth(place)}" : $"You came {Nth(place)}", (int)MathF.Round(MetaRules.ActPurse[e.Act - 1] * share)));
         if (bonus && !rec.Bonus) { rec.Bonus = true; lines.Add(new(e.Bonus.Text, e.Bonus.Scrap)); }
         Garage.Scrap += lines.Sum(l => l.Amount);
 
@@ -156,7 +156,7 @@ public sealed class Campaign(ProfileSave data)
         var rep = new RaceReport
         {
             Event = e, Place = place, Met = met, Vouched = vouched, Bonus = bonus, Grudges = watch.Grudges.Changes, Duel = data.Duel, Ending = ending,
-            Target = e.Goal.Kind == GoalKind.Time ? $"Beat {Clock(needTime)}" : e.Goal.Kind == GoalKind.TeamPlace ? $"Team in the first {SeasonPlan.NeededPlace(e, misses)}" : SeasonPlan.NeededPlace(e, misses) == 1 ? "Win" : $"First {SeasonPlan.NeededPlace(e, misses)}"
+            Target = e.Goal.Kind == GoalKind.Time ? $"Beat {Clock(needTime)}" : Goal(e, misses)
         };
         rep.Scrap.AddRange(lines);
         if (!passedBefore && Passed(e.Number)) Unlock(e, act, rep.Unlocked);
@@ -166,14 +166,16 @@ public sealed class Campaign(ProfileSave data)
     /// <summary>The target as shown before the start, with any easing already in it.</summary>
     public string TargetText(SeasonEvent e, Course course)
     {
-        int m = Record(e.Number)?.Misses ?? 0, n = SeasonPlan.NeededPlace(e, m);
-        return e.Goal.Kind == GoalKind.Time ? $"Beat {Clock(SeasonPlan.NeededTime(e, course.LapLength, e.Laps > 0 ? e.Laps : course.Laps, m))}" : e.Goal.Kind == GoalKind.TeamPlace ? $"Team in the first {n}" : n == 1 ? "Win" : $"First {n}";
+        int m = Record(e.Number)?.Misses ?? 0;
+        return e.Goal.Kind == GoalKind.Time ? $"Beat {Clock(SeasonPlan.NeededTime(e, course.LapLength, e.Laps > 0 ? e.Laps : course.Laps, m))}" : Goal(e, m);
     }
+    static string Nth(int n) => n switch { 1 => "1st", 2 => "2nd", 3 => "3rd", _ => n + "th" };
+    static string Goal(SeasonEvent e, int misses) { int n = SeasonPlan.NeededPlace(e, misses); return SeasonPlan.JustArrive(e, misses) ? "Reach the sea" : e.Goal.Kind == GoalKind.TeamPlace ? $"Your pair {Nth(n)} or better" : n == 1 ? "Win" : $"{Nth(n)} or better"; }
     static string Clock(float t) { int tenths = (int)MathF.Round(t * 10); return $"{tenths / 600}:{tenths / 10 % 60:00}.{tenths % 10}"; }
 
     void Unlock(SeasonEvent e, int actBefore, List<string> news)
     {
-        for (int i = 1; i <= Current; i++) { var id = SeasonPlan.Get(i).CourseId; if (!data.Courses.Contains(id)) { data.Courses.Add(id); news.Add("Course: " + (id == "haul" ? "The Long Haul" : SeasonPlan.Get(i).Name)); } }
+        for (int i = 1; i <= Current; i++) { var id = SeasonPlan.Get(i).CourseId; if (!data.Courses.Contains(id)) { data.Courses.Add(id); news.Add("Course: " + CourseLibrary.Get(id).Name); } }
         if (Act > actBefore) { news.Add(SeasonPlan.ActNames[Act - 1]); news.Add("Marl has new parts in"); }
         int cls = e.Number >= 16 ? 3 : Current >= 14 ? 2 : Current >= 6 ? 1 : 0;
         if (cls > data.TopClass) { data.TopClass = cls; news.Add("Class: " + (SpeedClass)cls); }

@@ -35,15 +35,18 @@ public partial class Main : Node
         SettingsFile.ReadOnly = !real; string? note = real ? SettingsFile.Load() : null; if (!real) { Settings.Fullscreen = false; Settings.TextScale = _args.Num("textscale", 1); Settings.Difficulty = (int)_args.Num("level", 1); } if (_args.Has("quality")) Settings.Quality = (int)_args.Num("quality", 2);
         SettingsFile.Apply(GetWindow(), real); GetWindow().MinSize = new(960, 540); if (walk && !real) { string d = ProjectSettings.GlobalizePath(folder); if (Directory.Exists(d)) Directory.Delete(d, true); }
         var f = new Front { Name = "Front", SaveFolder = folder }; AddChild(f); f.Note(note);
-        void First() { if (screen != "") { ScreenDemo.Open(f, screen, _args); if (_args.Has("shot")) Picture(); } else if (SettingsFile.FirstRunDone) f.TellNotes(f.Title); else { f.ShowYard(YardShot.Title); f.TellNotes(() => f.Host.Reset(new FirstRunScreen(f.Title))); } }
+        void First() { if (screen.Contains(',')) Album(f, screen.Split(',')); else if (screen != "") { ScreenDemo.Open(f, screen, _args); if (_args.Has("shot")) Picture(); } else if (SettingsFile.FirstRunDone) f.TellNotes(f.Title); else { f.ShowYard(YardShot.Title); f.TellNotes(() => f.Host.Reset(new FirstRunScreen(f.Title))); } }
         f.Host.Reset(new BootScreen(f, First)); if (screen == "boot") Picture(); if (walk) Walker(f);
     }
     async void Walker(Front f) { var w = new Walk(f, _args); AddChild(w); int r = await w.Go(); Leaving.Go(GetTree(), r); }
     /// <summary>Saves the page after it has settled.</summary>
-    async void Picture()
+    async void Picture() { await Snap(_args.Get("shot", "shot.png")); Leaving.Go(GetTree()); }
+    async Task Snap(string file)
     {
-        double at = _args.Num("at", 2.2f), t = 0; while (t < at) { await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); t += Math.Min(GetProcessDeltaTime(), .1); } await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw); GetViewport().GetTexture().GetImage().SavePng(_args.Get("shot", "shot.png")); Leaving.Go(GetTree());
+        double at = _args.Num("at", 2.2f), t = 0; while (t < at) { await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); t += Math.Min(GetProcessDeltaTime(), .1); } await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw); GetViewport().GetTexture().GetImage().SavePng(file);
     }
+    /// <summary>Several pages in one go: --screen hub,map --shot out.png writes out_hub.png and out_map.png.</summary>
+    async void Album(Front f, string[] names) { foreach (var n in names) { ScreenDemo.Open(f, n, _args); await Snap(_args.Get("shot", "shot.png").Replace(".png", $"_{n}.png")); if (n == "cover") f.Cover.Lift(); } Leaving.Go(GetTree()); }
     /// <summary>Fast-forwards the simulation, renders a few frames, saves one picture and quits.</summary>
     async void Shoot()
     {

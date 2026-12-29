@@ -7,6 +7,14 @@ public static class EventInfo
 {
     static Label L(string s, int size, Color? c = null) { var l = Ui.Label(s, size, c); l.AutowrapMode = TextServer.AutowrapMode.WordSmart; return l; }
     static Control Line(string head, string text, Color? c = null) { var v = new VBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore }; v.AddThemeConstantOverride("separation", -4); v.AddChild(Ui.Label(head, Ui.Small - 2, Ui.Ash)); v.AddChild(L(text, Ui.Body - 2, c)); return v; }
+    /// <summary>What decides the ending, and how far along it is.</summary>
+    public static PanelContainer Ends(Campaign c)
+    {
+        var g = c.Data.Grudges; var v = new VBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore }; v.AddThemeConstantOverride("separation", 6); v.AddChild(L("How the season ends", Ui.Small, Ui.Ash));
+        void Count(string s, int n, Color col) { var h = new HBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore }; var l = Ui.Label(s, Ui.Small + 2, col); l.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill; h.AddChild(l); h.AddChild(Ui.Label($"{n} of {Endings.Many}", Ui.Small + 2, n >= Endings.Many ? col : null)); v.AddChild(h); }
+        Count("Enemies, +2 and up", Endings.Feuds(g), Ui.RedText); Count("Friends, −1 and down", Endings.Allies(g), Ui.Ally); v.AddChild(L($"{Endings.Many} of a kind decide it. {(c.Data.SeasonWon ? "This season is over." : Endings.Outlook(g))}", Ui.Small + 2));
+        var p = new PanelContainer { MouseFilter = Control.MouseFilterEnum.Ignore }; p.AddThemeStyleboxOverride("panel", new StyleBoxFlat { BgColor = Ui.PanelColor, ContentMarginLeft = 28, ContentMarginRight = 28, ContentMarginTop = 14, ContentMarginBottom = 18 }); p.AddChild(v); return p;
+    }
     public static PanelContainer Card(Campaign c, SeasonEvent e, float mapHeight = 210, bool lessons = true, bool named = true)
     {
         var course = CourseLibrary.Get(e.CourseId); var rec = c.Record(e.Number); var v = new VBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore }; v.AddThemeConstantOverride("separation", 10);
@@ -60,7 +68,7 @@ public partial class EventScreen(Front f, SeasonEvent e) : Screen
     }
     void Start() { SettingsFile.Save(); f.RunEvent(e); }
     public override void Shown(bool again) { f.ShowYard(YardShot.Door); if (again) return; f.Radio.Centre = .67f; f.Radio.Low = true; var l = Core.Lines.For(Speech.Marl, Moment.Before, e.Number); if (l.Length > 0) f.Radio.Say(l[0]); }
-    public override void Closed() => f.Radio.Low = false;
+    public override void Closed() { f.Radio.Hush(); f.Radio.Low = false; }
 }
 /// <summary>A grudge line that only informs.</summary>
 public partial class StaticGrudge : GrudgeCard { public StaticGrudge() { } public StaticGrudge(GrudgeRow r, float wide = 640, float bust = 100) : base(r.Rival, r.Text, r.Score, wide, bust) { MouseFilter = MouseFilterEnum.Ignore; } }
@@ -74,7 +82,7 @@ public partial class SeasonScreen(Front f) : Screen
         var c = f.Career!; Title("Season map"); _bar = new TabBar9(["Nights", "Table"], _tab, n => { _tab = n; Focus = null; Rebuild(); }); float y = 40 + Ui.PxBig(Ui.Title) * 1.12f; AddChild(At(_bar, 0, 0, 0, 0, Edge, y, Edge + _bar.GetCombinedMinimumSize().X, y + Ui.Px(Ui.Body) * 1.7f)); y += Ui.Px(Ui.Body) * 1.7f + 20; _info = null;
         if (_tab == 1) { Table(c, y); return; }
         var acts = Col(10); for (int a = 1; a <= 4; a++) { var evs = SeasonPlan.Events.Where(e => e.Act == a).ToArray(); acts.AddChild(Ui.Label($"Act {a}: {SeasonPlan.ActNames[a - 1]}", Ui.Small + 2, a <= c.Act ? Ui.Amber : Ui.Ash)); var row = Row(10); foreach (var e0 in evs) { var e = c.Event(e0.Number); row.AddChild(new NightTicket(c, e, () => H.Go(new EventScreen(f, e))) { OnFocus = () => Info(e), First = e.Number == c.Current }); } acts.AddChild(row); }
-        AddChild(At(new ScrollBox(acts), 0, 0, 1, 1, Edge, y, -Edge - InfoWide - 30, -Foot)); if (Focus is NightTicket) return; Info(c.Event(c.Current));
+        AddChild(At(new ScrollBox(acts), 0, 0, 1, 1, Edge, y, -Edge - InfoWide - 30, -Foot)); if (!Big.Loud) { var end = EventInfo.Ends(c); end.GrowVertical = GrowDirection.Begin; AddChild(At(end, 1, 1, 1, 1, -Edge - InfoWide, -Foot - 14, -Edge, -Foot - 14)); } if (Focus is NightTicket) return; Info(c.Event(c.Current));
     }
     static float InfoWide => 470 * (1 + (Settings.TextScale - 1) * .4f);
     void Info(SeasonEvent e) { _info?.QueueFree(); _info = EventInfo.Card(f.Career!, e, Big.Loud ? 110 : 190, !Big.Loud); AddChild(At(_info, 1, 0, 1, 0, -Edge - InfoWide, 36, -Edge, 40)); }
@@ -119,13 +127,13 @@ public partial class BoardScreen(Front f) : Screen
     Control? _info; public override Shade Shade => Shade.Full;
     protected override void Build()
     {
-        _info = null; var c = f.Career!; Title("Grudges", "From +4 they want a duel. From −1 they hold their fire."); var v = Col(10); foreach (var r in c.Data.Grudges.Rows()) v.AddChild(new GrudgeCard(r.Rival, r.Text, r.Score, 740, 108) { OnFocus = () => Info(r) }); AddChild(At(new ScrollBox(v), 0, 0, 0, 1, Edge, Top + 14, Edge + 752, -Foot)); if (Items().FirstOrDefault() is GrudgeCard) Info(c.Data.Grudges.Rows()[0]);
+        _info = null; var c = f.Career!; Title("Grudges", "From +4 they want a duel. From −1 they hold their fire."); var v = Col(8); foreach (var r in c.Data.Grudges.Rows()) v.AddChild(new GrudgeCard(r.Rival, r.Text, r.Score, 740, 100) { OnFocus = () => Info(r) }); AddChild(At(new ScrollBox(v), 0, 0, 0, 1, Edge, Top + 14, Edge + 752, -Foot)); if (Items().FirstOrDefault() is GrudgeCard) Info(c.Data.Grudges.Rows()[0]);
     }
     void Info(GrudgeRow r)
     {
         _info?.QueueFree(); var c = f.Career!; var g = c.Data.Grudges.Get(r.Rival); var p = Pilots.Get(r.Rival); var part = PartList.Signature(r.Rival); string sub = Speech.Cap(Speech.Subject(r.Rival)), has = c.HoldsPartOf(r.Rival) ? $"You have it. {sub} wants it back." : c.Garage.RivalLost.GetValueOrDefault(r.Rival)?.Contains(part.Id) == true ? "Sold. Marl may still have it." : "Still on the craft."; var scars = c.Data.Grudges.ScarsOn(r.Rival).ToList(); int mine = scars.Count(s => s.By == MetaRules.Seven), onMe = c.Data.Grudges.ScarsOn(MetaRules.Seven).Count(s => s.By == r.Rival);
         string feel = r.Band switch { GrudgeBand.Ally => "Holds fire and covers you.", GrudgeBand.Warm => "Mostly leaves you alone.", GrudgeBand.Even => "No side taken.", GrudgeBand.Sore => "Aims for you when it is easy.", _ => "Hunts you before anyone else." }; static string N(int n, string one, string many) => n == 1 ? one : $"{(n == 0 ? "No" : n.ToString())} {many}";
-        var v = Col(10, Row(22, new Bust(r.Rival, 200, 230), Grow(Col(2, Big.Head(p.Name, 54, Ui.Amber), Para($"Number {p.Number}. {p.Temper}", Ui.Small + 2), Para(feel, Ui.Body - 2, GrudgeCard.ScoreColour(r.Score))))), new ScarStrip(scars, p.Paint), Para($"{N(mine, "1 mark", "marks")} of your paint on this craft. {N(onMe, "1 mark", "marks")} of theirs on yours.", Ui.Small + 2), Para($"Hits by you: {g.HitsBySeven}. Hits on you: {g.HitsOnSeven}. Times you covered {Speech.Object(r.Rival)}: {g.Favours}.", Ui.Small + 2), Para($"{part.Name}: {PartList.Effects(part)}. {has}", Ui.Small + 2, Ui.Ash)); if (g.Cooldown > 0) v.AddChild(Para(g.Cooldown == 1 ? "Will not ask for a duel in the next race." : $"Will not ask for a duel in the next {g.Cooldown} races.", Ui.Small + 2, Ui.Ash)); _info = Panel(v, 30, 26); AddChild(At(_info, 0, 0, 1, 0, Edge + 790, Top + 14, -Edge, Top + 20));
+        var v = Col(10, Row(22, new Bust(r.Rival, 200, 230), Grow(Col(2, Big.Head(p.Name, 54, Ui.Amber), Para($"Number {p.Number}. {p.Temper}", Ui.Small + 2), Para(feel, Ui.Body - 2, GrudgeCard.ScoreColour(r.Score))))), new ScarStrip(scars, p.Paint), Para($"{N(mine, "1 mark", "marks")} of your paint on this craft. {N(onMe, "1 mark", "marks")} of theirs on yours.", Ui.Small + 2), Para($"Hits by you: {g.HitsBySeven}. Hits on you: {g.HitsOnSeven}. Times you covered {Speech.Object(r.Rival)}: {g.Favours}.", Ui.Small + 2), Para($"{part.Name}: {PartList.Effects(part)}. {has}", Ui.Small + 2, Ui.Ash)); if (g.Cooldown > 0) v.AddChild(Para(g.Cooldown == 1 ? "Will not ask for a duel in the next race." : $"Will not ask for a duel in the next {g.Cooldown} races.", Ui.Small + 2, Ui.Ash)); _info = Col(12, Panel(v, 30, Big.Loud ? 16 : 24), EventInfo.Ends(c)); AddChild(At(_info, 0, 0, 1, 0, Edge + 790, Top + 14, -Edge, Top + 20));
     }
     public override void Shown(bool again) => f.ShowYard(YardShot.Board);
 }

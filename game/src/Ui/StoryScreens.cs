@@ -41,7 +41,7 @@ public partial class EndingScreen(Front f, Ending e) : Screen
     protected override void Build()
     {
         if (_p.Count == 0) Plan(); var c = f.Career!;
-        if (_n < _p.Count) { if (_p[_n].Who != null) return; var p = Panel(Para(_p[_n].Text, Ui.Body + 2, null, 900), 40, 24); p.GrowHorizontal = GrowDirection.Both; p.GrowVertical = GrowDirection.Begin; AddChild(At(p, .5f, 1, .5f, 1, 0, -Foot - 50, 0, -Foot - 50)); return; }
+        if (_n < _p.Count) { if (_p[_n].Who != null) return; var p = Panel(Para(_p[_n].Text, Ui.Body + 2, null, 900), 40, 24); p.GrowHorizontal = GrowDirection.Both; AddChild(At(p, .5f, 0, .5f, 0, 0, 70, 0, 80)); return; }
         var (title, text) = Endings.Card(e); int T(Stat s) => Totals.Get(c.Data.Totals, s); var v = Col(10, Ui.Label($"Season {c.Data.Season} is over", Ui.Body, Ui.Amber), Big.Head(title, 150), Para(text, Ui.Body + 2, null, 860), Gap(8), Para($"{N(T(Stat.Wins), "race")} won. {N(T(Stat.DuelsWon), "duel")} won. {N(T(Stat.Reflects), "rocket")} thrown back. {N(Endings.Feuds(c.Data.Grudges), "feud")} and {N(Endings.Allies(c.Data.Grudges), "friend")}.", Ui.Body - 4, Ui.Bone with { A = .85f }, 860), Gap(18));
         v.AddChild(Row(14, new PlateButton("To the yard", () => f.Hub(), 46) { First = true }, new PlateButton("Credits", () => H.Go(new CreditsScreen()), 46))); AddChild(At(v, 0, .5f, 0, .5f, Edge + 20, 0, Edge + 900, 0)); v.GrowVertical = GrowDirection.Both;
     }
@@ -52,7 +52,7 @@ public partial class EndingScreen(Front f, Ending e) : Screen
         if (_p.Count == 0) Plan(); _t = 0; f.Radio.Hush(); if (_n >= _p.Count) { Rebuild(); H.Refresh(); return; } var p = _p[_n]; if (p.Course == "") f.ShowYard(YardShot.Title); else f.ShowPlace(p.Course, p.Shot, [.. p.Craft.Select(id => (id, id == MetaRules.Seven ? Outfit.Seven(f.Career!) : Outfit.Rival(id, f.Career!.Data.Grudges)))], p.At);
         Sound.Ambience(p.Course switch { "" => Sfx.AmbYard, "works1" => Sfx.AmbStorm, "haul" => Sfx.AmbSea, _ => Sfx.AmbCity }, .35f); Rebuild(); _said = p.Who == null;
     }
-    internal void Last() { _n = _p.Count; Open(); }
+    internal void Last(int page = 99) { _n = Math.Min(page, _p.Count); Open(); }
     bool _said; public override void Tick(float dt) { _t += dt; if (!_said && _t > .8f) { _said = true; f.Radio.Say(_p[_n].Who!, _p[_n].Text, e == Ending.Feuds ? -1 : 1); } if (_n < _p.Count && _said && _t > 1.6f + RadioStrip.Seconds(_p[_n].Text)) { _n++; Open(); } }
     public override bool Pressed(Act a) { if (a != Act.Accept || _n >= _p.Count) return false; if (_t < .35f) return true; Sound.Ui("move"); _n++; Open(); return true; }
 }
