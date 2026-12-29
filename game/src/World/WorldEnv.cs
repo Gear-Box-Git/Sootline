@@ -126,7 +126,7 @@ public partial class WorldEnv(WorldContext c) : Node3D
             }
         }
         RenderingServer.GlobalShaderParameterSet("soot_view_pos", pos); RenderingServer.GlobalShaderParameterSet("soot_view_vel", vel); RenderingServer.GlobalShaderParameterSet("soot_view_zone", zone);
-        var sc = new Vector3(1, .74f, .47f) * mean.X * 1.15f + new Vector3(.86f, .89f, .70f) * mean.Y * .95f + new Vector3(1, .85f, .60f) * mean.Z * 1.5f; float e = MathF.Max(sc.X, MathF.Max(sc.Y, sc.Z)); if (e > 0) { _sun.LightColor = new(sc.X / e, sc.Y / e, sc.Z / e); _sun.LightEnergy = e; }
+        var sc = new Vector3(1, .74f, .47f) * mean.X * .95f + new Vector3(.86f, .89f, .70f) * mean.Y * .95f + new Vector3(1, .85f, .60f) * mean.Z * 1.5f; float e = MathF.Max(sc.X, MathF.Max(sc.Y, sc.Z)); if (e > 0) { _sun.LightColor = new(sc.X / e, sc.Y / e, sc.Z / e); _sun.LightEnergy = e; }
         // The Sump is lit by the pale sun itself, low enough to rake the swells and throw long shadows.
         _sun.LookAtFromPosition(Vector3.Zero, -new Vector3(_sunDir.X, Mathf.Lerp(.86f, .36f, mean.Z), _sunDir.Z)); CraftLights();
         Lamps(); Stats(dt); _frames++;
@@ -147,7 +147,7 @@ public partial class WorldEnv(WorldContext c) : Node3D
     static void Air(View v, Vector4 z)
     {
         v.Sky.SetShaderParameter("zone", z); var a = new Vector3(.44f, .375f, .30f) * z.X + new Vector3(.385f, .425f, .36f) * z.Y + new Vector3(.42f, .47f, .37f) * z.Z + new Vector3(1.3f, 1.4f, 2.0f) * z.W; float m = MathF.Max(a.X, MathF.Max(a.Y, a.Z));
-        v.Env.AmbientLightColor = new(a.X / m, a.Y / m, a.Z / m); v.Env.AmbientLightEnergy = m; var h = new Vector3(.42f, .32f, .21f) * z.X + new Vector3(.22f, .245f, .15f) * z.Y + new Vector3(.30f, .29f, .21f) * z.Z + Vector3.One * z.W * .3f; m = MathF.Max(h.X, MathF.Max(h.Y, h.Z)); v.Env.FogLightColor = new(h.X / m, h.Y / m, h.Z / m); v.Env.FogLightEnergy = m; v.Env.FogDensity = .0017f * z.X + .0014f * z.Y + .0009f * z.Z;
+        v.Env.AmbientLightColor = new(a.X / m, a.Y / m, a.Z / m); v.Env.AmbientLightEnergy = m; var h = new Vector3(.42f, .32f, .21f) * z.X + new Vector3(.15f, .165f, .11f) * z.Y + new Vector3(.30f, .29f, .21f) * z.Z + Vector3.One * z.W * .3f; m = MathF.Max(h.X, MathF.Max(h.Y, h.Z)); v.Env.FogLightColor = new(h.X / m, h.Y / m, h.Z / m); v.Env.FogLightEnergy = m; v.Env.FogDensity = .0017f * z.X + .0014f * z.Y + .0009f * z.Z;
     }
 
     /// <summary>A handful of real lights hop between the street lamps nearest each craft. The road paints its own lamp light, so nothing pops there.</summary>

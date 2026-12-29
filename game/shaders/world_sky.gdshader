@@ -17,9 +17,9 @@ void sky() {
 	// Cloud deck projected on a plane, two drifting layers.
 	float up = max(d.y, 0.0); vec2 p = d.xz / (up + 0.16); float t = TIME;
 	float n = texture(grunge, p * 0.055 + t * 0.0012).r * 0.62 + texture(grunge, p * 0.17 - t * 0.002).r * 0.38;
-	float storm = z.y; n = mix(n, n * 0.55 + texture(grunge, p * 0.021 - t * 0.0007).r * 0.50, z.y); float cl = smoothstep(0.38, 0.72, n) * smoothstep(0.02, 0.22, up);
-	c = mix(c, c * mix(vec3(0.70, 0.71, 0.74), vec3(0.20, 0.25, 0.26), storm), cl * mix(0.75, 0.88, z.y));
-	c += smog_colour(vec3(0.0, 0.1, 0.0) + d, z) * smoothstep(0.62, 0.95, 1.0 - n) * smoothstep(0.0, 0.3, up) * mix(0.18, 0.42, z.y);
+	float storm = z.y; n = mix(n, n * 0.55 + texture(grunge, p * 0.021 - t * 0.0007).r * 0.50, z.y); float cl = smoothstep(mix(0.38, 0.41, z.y), mix(0.72, 0.60, z.y), n) * smoothstep(0.01, mix(0.22, 0.12, z.y), up);
+	c = mix(c, c * mix(vec3(0.70, 0.71, 0.74), vec3(0.13, 0.165, 0.18), storm), cl * mix(0.75, 0.88, z.y));
+	c += smog_colour(vec3(0.0, 0.1, 0.0) + d, z) * smoothstep(0.62, 0.95, 1.0 - n) * smoothstep(0.0, 0.3, up) * mix(0.18, 0.75, z.y);
 	c += vec3(0.55, 0.6, 1.0) * z.w * cl * 0.8;
 	c = mix(c, air_bands(vec3(d.x, up, d.z), AT_CUBEMAP_PASS ? 2 : 5, clear), z.z);
 	float az = atan(d.x, d.z) / 6.2831853 + 0.5; float lit; vec3 hor = smog_colour(normalize(vec3(d.x, 0.02, d.z)), z);

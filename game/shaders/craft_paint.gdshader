@@ -65,7 +65,7 @@ void fragment() {
 		base = vec3(.02); rough = .25; coated = 0.; depth = 0.;
 		if (slot == 12) emit = visor * visor * 2.4;
 		else if (slot == 13) emit = vec3(1., .95, .84) * 5.;
-		else if (slot == 14) emit = mix(flame, vec3(1.), .25 + .3 * throttle) * (.25 + 4.5 * throttle);
+		else if (slot == 14) emit = mix(flame, vec3(1.), .10 + .10 * throttle) * (.25 + 1.5 * throttle);
 		else if (slot == 15) emit = flame * (.5 + 1.3 * throttle);
 		else if (slot == 16) emit = mix(vec3(.30, .26, .55) * .35, vec3(.80, .84, 1.) * 7., charge);
 		else emit = vec3(1., .085, .035) * 2.2;

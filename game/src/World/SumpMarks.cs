@@ -14,7 +14,7 @@ public static class SumpMarks
         var k = new K(); int last = p.Length - 1; var len = 0f; for (int i = 0; i < last; i++) len += p[i].DistanceTo(p[i + 1]);
         (Vector3 at, Vector3 side) On(float d)
         {
-            if (last == 0) return (p[0] + Vector3.Forward * d, Vector3.Right); int i = 0; float q = d; while (i < last - 1 && q > p[i].DistanceTo(p[i + 1])) q -= p[i].DistanceTo(p[++i - 1]);
+            if (last == 0) return (p[0] + Vector3.Forward * d, Vector3.Right); int i = 0; float q = d; while (i < last - 1 && q > p[i].DistanceTo(p[i + 1])) { q -= p[i].DistanceTo(p[i + 1]); i++; }
             var f = (p[i + 1] - p[i]).Normalized(); return (p[i] + f * q, f.Cross(Vector3.Up));
         }
         int n = Math.Max(8, (int)((len + 2 * r) / 3.5f)); float brk = .30f + .4f * (seed * .37f % 1);

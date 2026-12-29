@@ -6,6 +6,7 @@ render_mode blend_add, depth_draw_never, cull_disabled, unshaded, fog_disabled, 
 varying flat vec4 tint;
 varying flat vec4 info;
 varying float along;
+varying float near;
 float zig(float t, float f, float s) { float x = t * f, i = floor(x); return mix(hash1(i * 12.989 + s), hash1((i + 1.0) * 12.989 + s), x - i) * 2.0 - 1.0; }
 vec3 path(vec3 a, vec3 b, float t, vec4 r2, float seed, vec3 bow) {
 	vec3 d = b - a; float l = max(length(d), 1e-3); vec3 f = d / l;
@@ -26,6 +27,8 @@ void vertex() {
 	float dist = max(-p.z, 0.05), px = abs(2.0 * dist / (PROJECTION_MATRIX[1][1] * VIEWPORT_SIZE.y));
 	// The ribbon is six times wider than the core: the rest is glow.
 	float w = max(r1.w * mix(1.0, 1.0 - UV.x, r2.z), px * 1.1) * 6.0;
+	// Where a kink folds toward the eye the ribbon narrows, or its glow would open into a flat sheet. Close to the lens it fades.
+	w = min(w, l / max(length(p), 0.1) * 1.4 + r1.w * 2.0); near = smoothstep(2.0, 6.5, length(p));
 	along = UV.x * distance(r0.xyz, r1.xyz);
 	tint.a *= UV.x > r2.y + 0.04 ? 0.0 : 1.0;
 	VERTEX = p + side * (UV.y - 0.5) * w; NORMAL = vec3(0.0, 0.0, 1.0);
@@ -39,5 +42,5 @@ void fragment() {
 		float dash = smoothstep(0.25, 0.4, abs(fract(along * 0.45 - now * 2.0) - 0.5));
 		float edge = exp(-pow((y - 0.55) * 9.0, 2.0)); c = tint.rgb * (edge + (1.0 - smoothstep(0.1, 0.25, y)) * dash * 1.6 + (1.0 - y) * 0.15) * info.y;
 	}
-	ALBEDO = c * tint.a; ALPHA = 1.0;
+	ALBEDO = c * tint.a * near; ALPHA = 1.0;
 }

@@ -120,7 +120,7 @@ public static class SumpWorld
             }
             for (int i = 0; i < 300 && small < little; i++)
             {
-                var t = Spot(Any(), (_r.Randf() < .5f ? -1 : 1) * _r.RandfRange(75, 210), _r.RandfRange(0, 360)); if (!Clear(t.Origin, 22) || !Apart(t.Origin, 45)) continue; int k = small++ % 5; float size = _r.RandfRange(13, 21); string key = $"s{small % 10}";
+                var t = Spot(Any(), (_r.Randf() < .5f ? -1 : 1) * _r.RandfRange(75, 210), _r.RandfRange(0, 360)); int k = small % 5; if (!Clear(t.Origin, k == 2 ? 62 : 22) || !Apart(t.Origin, 45)) continue; small++; float size = _r.RandfRange(13, 21); string key = $"s{small % 10}";
                 if (!_cache.TryGetValue(key, out var c)) _cache[key] = c = (k switch { 0 or 3 => SumpModels.PumpJack(size, small), 1 => SumpModels.Tank(size * 1.3f, small), 2 => SumpModels.Crane(size * 2.7f, small), _ => SumpModels.Wreck(size * .5f, size * .6f, small) }, []);
                 Put(c.mesh, t, 1300); water.Collar(new(t.Origin.X, t.Origin.Z), size * .35f);
             }

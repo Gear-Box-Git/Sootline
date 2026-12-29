@@ -43,7 +43,7 @@ void fragment() {
 	float choppy = mix(0.35, 1.0, smoothstep(0.75, 0.45, slick));
 	vec2 rip = (r1 * 0.075 + r2 * 0.075 + r3 * 0.06 * exp(-dist * 0.03)) * choppy * mix(1.0, 0.45, smoothstep(100.0, 900.0, dist));
 	// Long low waves are hard to read at speed, so light treats open water as steeper than it is. Walls are steep enough.
-	vec2 lean = slope * mix(2.4, 1.0, smoothstep(0.05, 0.6, wall.x)); lean /= sqrt(1.0 + dot(lean, lean) * 0.6);
+	vec2 lean = slope * mix(3.3, 1.0, smoothstep(0.05, 0.6, wall.x)); lean /= sqrt(1.0 + dot(lean, lean) * 0.6);
 	vec3 N = normalize(vec3(-lean.x - rip.x, 1.0, -lean.y - rip.y));
 	if (dot(N, V) < 0.02) N = normalize(N + V * (0.02 - dot(N, V)) * 1.02);
 	float nv = max(dot(N, V), 0.0);
@@ -51,7 +51,7 @@ void fragment() {
 	// Foam: fresh trails from the field, a thin line along sharp crests, and everything the wall tears loose.
 	float lace = mix(texture(u_detail, p / 7.7 + r1 * 0.05).b, d2.b, 0.35), grain = mix(d3.a, d2.a, 0.5);
 	lace = mix(lace, grain, wall.x > 0.05 ? smoothstep(0.2, 1.0, wall.x) : 0.25);
-	float crest = smoothstep(0.55, 1.5, high) * smoothstep(0.0010, 0.0060, -bend) * 0.66;
+	float crest = smoothstep(0.35, 1.2, high) * smoothstep(0.0010, 0.0060, -bend) * 0.66;
 	float cover = clamp(mid.y * 0.80 + crest, 0.0, 1.0);
 	float wallness = 0.0, torn = 0.5;
 	if (wall.x > 0.05) {
@@ -68,7 +68,7 @@ void fragment() {
 
 	// Body: near-black oil green, glassy green where low sun comes through a raised back.
 	float through = pow(max(dot(-V, SUN), 0.0), 2.0) * 0.6 + 0.4;
-	vec3 deep = vec3(0.0075, 0.0165, 0.0135), glass = vec3(0.030, 0.105, 0.062);
+	vec3 deep = vec3(0.010, 0.025, 0.020), glass = vec3(0.030, 0.105, 0.062);
 	float raise = clamp(high * 0.16 + 0.12, 0.0, 0.5) * smoothstep(0.02, 0.35, steep + 0.1) + wallness * smoothstep(0.1, 0.95, wall.y) * 0.85;
 	vec3 body = mix(deep, glass, clamp(raise * through, 0.0, 1.0)) + vec3(0.030, 0.033, 0.022) * (1.0 - nv) * 0.6;
 	vec3 R = reflect(-V, N); R.y = abs(R.y) + 0.015; R = normalize(R);

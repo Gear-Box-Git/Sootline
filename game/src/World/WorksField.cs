@@ -50,7 +50,7 @@ public static class WorksField
         var r = c.Rng; Vector3? prev = null; float ph = 0; Basis pb = default;
         for (float s = sg > 0 ? 30 : 85; s < route.Length; s += r.Range(92, 125))
         {
-            var f = route.At(s); if (ZoneOf(f.Zone) != Place.Works || f.Kind == SurfaceKind.Water) { prev = null; continue; } float h = r.Range(40, 56), foot = h * .15f; bool done = false; var b = Upright(f) * new Basis(Vector3.Up, r.Range(-.12f, .12f));
+            var f = route.At(s); if (ZoneOf(f.Zone) != Place.Works || f.Kind == SurfaceKind.Water) { prev = null; continue; } float h = r.Chance(.3f) ? r.Range(72, 88) : r.Range(44, 60), foot = h * .15f; bool done = false; var b = Upright(f) * new Basis(Vector3.Up, r.Range(-.12f, .12f));
             for (float off = r.Range(8, 14); off < 60 && !done; off += 9)
             {
                 var p = f.Pos + f.Right * (sg * (f.Half + off + foot)); float g = c.Land.Height(p.X, p.Z), hh = h + MathF.Max(0, f.Pos.Y - g), wide = MathF.Max(foot, hh * .13f); if (!c.Land.Dry(p.X, p.Z) || !c.Roads.Clear(p, wide, g, 1e5f) || !c.Roads.Claim(new(p.X, p.Z), V2.UnitX, wide, wide)) continue;

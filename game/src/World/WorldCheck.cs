@@ -33,4 +33,21 @@ public static class WorldCheck
         }
         GD.Print($"STATS road check {c.Course.Id}: {bad} parts in the way{(bad > 0 ? "\nSTATS   " + string.Join("\nSTATS   ", seen) : "")}");
     }
+
+    /// <summary>The same question for the sea: no scenery may stand in a water route, apart from the obstacles the course declares.</summary>
+    public static void Sea(WorldContext c, Node3D sea)
+    {
+        float y0 = c.Sim.Water!.BaseY; int bad = 0; var seen = new List<string>(); var wet = c.Roads.Points.Where(p => p.Kind == SurfaceKind.Water).ToArray();
+        foreach (var n in sea.GetChildren())
+        {
+            if (n is not MeshInstance3D m || m.Mesh is not ArrayMesh mesh) continue; var t = m.Transform; var box = t * mesh.GetAabb(); var mid = box.GetCenter(); float rad = new Vector2(box.Size.X, box.Size.Z).Length() / 2;
+            var near = wet.Where(p => new Vector2(p.P.X - mid.X, p.P.Z - mid.Z).Length() < p.Half + rad).ToArray(); if (near.Length == 0) continue; var v = (Vector3[])mesh.SurfaceGetArrays(0)[(int)Mesh.ArrayType.Vertex]; bool hit = false;
+            for (int i = 0; i < v.Length && !hit; i += 2)
+            {
+                var p = t * v[i]; if (p.Y < y0 + .2f || p.Y > y0 + 6 || c.Course.Obstacles.Any(o => new Vector2(o.Pos.X - p.X, o.Pos.Z - p.Z).Length() < o.Radius + (o.Look == "hull" ? 5 : 1.5f))) continue;
+                foreach (var q in near) if (new Vector2(q.P.X - p.X, q.P.Z - p.Z).Length() < q.Half - 1.5f) { hit = true; bad++; if (seen.Count < 8) seen.Add($"route {q.Route} index {q.Index} at {p}, piece at {t.Origin} size {box.Size}"); break; }
+            }
+        }
+        GD.Print($"STATS sea check {c.Course.Id}: {bad} pieces in the way{(bad > 0 ? "\nSTATS   " + string.Join("\nSTATS   ", seen) : "")}");
+    }
 }

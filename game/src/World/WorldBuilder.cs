@@ -43,7 +43,7 @@ public static class WorldBuilder
         if (c.Roads.Points.Any(p => p.Zone == Place.Stacks)) StacksCity.Build(c);
         if (c.Roads.Points.Any(p => p.Zone == Place.Works)) WorksField.Build(c);
         c.Land.Emit(); c.Pads = new PadSet(c); if (args.Has("stats")) WorldCheck.Run(c, c.Kit.All()); c.Kit.Emit(root);
-        if (c.Roads.Points.Any(p => p.Kind == SurfaceKind.Water) && SumpWorld.Build(sim) is { } sea) root.AddChild(sea);
+        if (c.Roads.Points.Any(p => p.Kind == SurfaceKind.Water) && SumpWorld.Build(sim) is { } sea) { root.AddChild(sea); if (args.Has("stats")) WorldCheck.Sea(c, sea); }
         StormAnchors = c.Anchors;
         root.AddChild(new WorldEnv(c));
         if (args.Has("stats")) GD.Print($"STATS world: {c.Kit.Parts} parts, {root.GetChildCount()} nodes, {c.Anchors.Count} pylons, built in {Time.GetTicksMsec() - t0} ms");

@@ -194,6 +194,7 @@ public partial class FxDirector
         { float x = R(-1, 1); var p = o + r * x * Tuning.WallHalfWidth; p.Y = _gp.Y; float up = R(9, 20) * (1 - .45f * x * x); Spray(p, f * R(-3, 6) + r * x * 4 + Vector3.Up * up, R(.7f, 1.4f), R(1.1f, 2.1f), 1.4f, A(Foam, .9f), R(0, .4f)); }
         for (int i = N(70); i > 0; i--) { float x = R(-1, 1); var p = o + r * x * Tuning.WallHalfWidth; p.Y = _gp.Y; Drop(p, f * R(-6, 6) + Vector3.Up * R(10, 24), R(.8f, 1.5f), .07f, A(new(.62f, .68f, .64f), .85f)); }
     }
+    /// <summary>Beads thrown off a wall's crest. The mist there belongs to WallSpray.</summary>
     void TickWater()
     {
         if (_sim.Water == null) return;
@@ -201,11 +202,10 @@ public partial class FxDirector
         {
             float amp = WaterField.WallAmp(w); if (amp < 1) continue;
             var r = new Vector3(-w.Dir.Y, 0, w.Dir.X); var f = new Vector3(w.Dir.X, 0, w.Dir.Y); if (!Near(new(w.Pos.X, _sim.Water.BaseY, w.Pos.Y))) continue;
-            for (int i = N(4.5f * amp / Tuning.WallHeight); i > 0; i--)
+            for (int i = N(2.4f * amp / Tuning.WallHeight); i > 0; i--)
             {
                 float x = R(-1, 1) * Tuning.WallHalfWidth * 1.05f; var p = new Vector3(w.Pos.X, 0, w.Pos.Y) + r * x + f * R(-.8f, .8f); p.Y = _sim.Water.Height(p.X, p.Z, _sim.Time); _gn = Vector3.Up; _gp = new(p.X, p.Y - amp, p.Z);
-                if (R() < .6f) Spray(p, f * R(-8, -2) + r * R(-2, 2) + Vector3.Up * R(1.5f, 6), R(.5f, 1), R(.6f, 1.2f), 1.8f, A(Foam, .7f), R(.1f, .7f), 14);
-                else Drop(p, f * R(-9, 0) + Vector3.Up * R(3, 9), R(.5f, 1), .06f, A(new(.6f, .66f, .62f), .8f));
+                Drop(p, f * R(-9, 0) + Vector3.Up * R(3, 9), R(.5f, 1), .06f, A(new(.6f, .66f, .62f), .8f));
             }
         }
     }

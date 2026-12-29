@@ -36,10 +36,10 @@ void fragment() {
 	if (kind > 1.5) {
 		float d = length(UV - .5) * 2.; float disc = 1. - smoothstep(.36, .42, d), ring = exp(-pow((d - .425) / .05, 2.)), g = pow(max(1. - d, 0.), 2.4);
 		float far = smoothstep(16., 60., vdist); vec3 rich = pow(colour, vec3(1.35));
-		c = rich * g * mix(.42, 1.5, far) + mix(rich, vec3(1., .90, .70), .22 * (1. - smoothstep(.0, .36, d))) * disc * mix(.34, 1.1, far) + mix(rich, colour, .5) * ring * mix(.95, .9, far);
+		c = rich * g * mix(.30, 1.5, far) + mix(rich, vec3(1., .90, .70), .22 * (1. - smoothstep(.0, .36, d))) * disc * mix(.20, 1.0, far) + mix(rich, colour, .5) * ring * mix(.95, .9, far);
 		c *= facing * (.22 + .78 * throttle);
 	} else if (kind > .5) {
-		c = mix(vec3(1.), colour, t * t * .45) * smoothstep(.0, .75, facing) * (1. - t * t) * 1.05 * smoothstep(0., .3, throttle);
+		c = mix(vec3(1., .95, .86), colour, smoothstep(.15, 1., t) * .8) * smoothstep(.0, .75, facing) * (1. - t * t) * 1.05 * smoothstep(0., .3, throttle);
 	} else {
 		vec3 deep = pow(colour, vec3(1.9)) * vec3(1.15, .95, 1.); vec3 hot = pow(colour, vec3(1.1)); float body = pow(facing, 1.5);
 		c = mix(hot, deep, smoothstep(.0, .6, t)) * body * pow(1. - t, .8) * (1.05 + .25 * flick + .35 * turbo) * smoothstep(0., .25, throttle);

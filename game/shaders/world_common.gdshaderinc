@@ -22,18 +22,18 @@ vec3 zone_mix(vec4 z, vec3 stacks, vec3 works, vec3 sump) { return stacks * z.x 
 // The Sump's clear air: bone haze low down, warm toward the sun, dark green overhead.
 vec3 sump_haze(vec3 d) {
 	float h = max(d.y, 0.0), toward = max(dot(normalize(d.xz + 1e-5), normalize(soot_sun.xz)), 0.0);
-	vec3 low = mix(vec3(0.165, 0.176, 0.138), vec3(0.50, 0.40, 0.23), pow(toward, 3.0));
+	vec3 low = mix(vec3(0.190, 0.202, 0.158), vec3(0.50, 0.40, 0.23), pow(toward, 3.0));
 	return mix(low, vec3(0.026, 0.039, 0.037), 1.0 - exp(-h * mix(5.2, 3.2, toward)));
 }
 // Colour of the air in a direction. The sky uses the same function, so solid things fade into it without a seam.
 vec3 smog_colour(vec3 dir, vec4 z) {
 	float up = clamp(dir.y, 0.0, 1.0);
-	vec3 hor = zone_mix(z, vec3(0.36, 0.285, 0.200), vec3(0.255, 0.262, 0.172), vec3(0.0));
-	vec3 mid = zone_mix(z, vec3(0.205, 0.172, 0.138), vec3(0.076, 0.092, 0.077), vec3(0.0));
+	vec3 hor = zone_mix(z, vec3(0.36, 0.285, 0.200), vec3(0.172, 0.182, 0.128), vec3(0.0));
+	vec3 mid = zone_mix(z, vec3(0.205, 0.172, 0.138), vec3(0.050, 0.062, 0.054), vec3(0.0));
 	vec3 top = zone_mix(z, vec3(0.085, 0.078, 0.069), vec3(0.021, 0.030, 0.030), vec3(0.0));
 	vec3 c = mix(hor, mid, smoothstep(0.0, 0.30, up)); c = mix(c, top, smoothstep(0.22, 0.85, up));
 	float s = clamp(dot(normalize(vec3(dir.x, dir.y * 1.4, dir.z)), soot_sun.xyz), 0.0, 1.0);
-	vec3 glow = zone_mix(z, vec3(0.84, 0.60, 0.33), vec3(0.24, 0.25, 0.12), vec3(0.0));
+	vec3 glow = zone_mix(z, vec3(0.84, 0.60, 0.33), vec3(0.21, 0.21, 0.11), vec3(0.0));
 	c += glow * (0.36 * pow(s, 5.0) + 0.34 * pow(s, 26.0));
 	c *= mix(1.0, 0.62, smoothstep(0.0, -0.35, dir.y));
 	c += sump_haze(dir) * z.z;
