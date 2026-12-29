@@ -34,7 +34,7 @@ public static class SeasonRunner
 
     static RaceSim Race(RaceConfig cfg, RaceWatch w, Campaign c, float skill, Difficulty d, SeasonStyle style)
     {
-        var sim = new RaceSim(cfg); int seven = Array.FindIndex(cfg.Entrants, e => e.PilotId == MetaRules.Seven); int Score(int i) => i == seven ? 0 : c.Data.Grudges.Score(cfg.Entrants[i].PilotId);
+        var sim = new RaceSim(cfg); int seven = Array.FindIndex(cfg.Entrants, e => e.PilotId == MetaRules.Seven); int Score(int i) => i == seven ? 0 : cfg.Wait is { } late && late.Craft == i ? late.Grudge : c.Data.Grudges.Score(cfg.Entrants[i].PilotId);
         var field = Rivals.Field(sim, skill, d, Score, i => i == seven ? style.Hands : null); var inp = new CraftInput[field.Length];
         // Seven leaves friends alone.
         for (int i = 0; i < field.Length; i++) if (i != seven) field[seven].Mind.Grudge[i] = MathF.Min(0, Score(i));

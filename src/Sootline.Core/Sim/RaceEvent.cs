@@ -8,8 +8,9 @@ public enum Ev : byte
     Slammed, SlamHit, Bump, WallHit, Wrecked, Rejoined, Reset, TurboOn, TurboEmpty, ShieldUp, ShieldEmpty,
     StrikeWarn, Strike, ChargePassed, ChargeGrounded, ChargeBurst, ChargeTick,
     WaterWall, WaterWallHit, Launched, Landed, GateMissed, GatePassed, Eliminated,
-    WallSlam
+    WallSlam, Arrived
 }
 /// <summary>A = who did it. B = who it happened to (or -1). For WallSlam, A shoved B into a wall and Value is the extra damage; it follows that SlamHit within a second.
+/// For Arrived, A was held back and has just joined the race ahead of B.
 /// For Warning, A fired, B is about to be hit, Value is the PadKind and C the rocket: sent once, when impact is first under Tuning.WarnTime away. For RocketCovered, A shielded, B was saved, C fired. For ChargeBurst, A passed it (-1 if nobody) and B held it.</summary>
 public readonly record struct RaceEvent(Ev Kind, int A, int B, float Value, Vector3 Pos, int C = -1);

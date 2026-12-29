@@ -49,7 +49,7 @@ public sealed partial class RivalPilot : IPilot
     public CraftInput Think(RaceSim sim, Craft me)
     {
         _board.Refresh(); _now = sim.Time; _tick++;
-        if (!sim.Started || me.State is CraftState.Eliminated) return default;
+        if (!sim.Started || me.State is CraftState.Eliminated or CraftState.Waiting) return default;
         if (me.Finished) return Coast();
         if (sim.Clock < _go) return default;
         var inp = new CraftInput();

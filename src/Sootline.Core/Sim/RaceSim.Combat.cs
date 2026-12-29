@@ -261,7 +261,7 @@ public sealed partial class RaceSim
     }
 
     // ---------------------------------------------------------------- storm
-    float _strikeWait = 4f; int _strikeTarget = -1; float _strikeWarn;
+    const float FirstStrike = 4f; float _strikeWait = FirstStrike; int _strikeTarget = -1; float _strikeWarn;
     /// <summary>Craft about to be struck, or -1, and seconds until the strike.</summary>
     public (int craft, float time) PendingStrike => (_strikeTarget, _strikeWarn);
 

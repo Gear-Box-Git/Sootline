@@ -42,7 +42,9 @@ public static class MathX
 public sealed class Rng
 {
     ulong _s;
-    public Rng(ulong seed) { _s = seed * 0x9E3779B97F4A7C15UL + 0xD1B54A32D192ED03UL; if (_s == 0) _s = 1; NextUlong(); NextUlong(); }
+    public Rng(ulong seed) => Reset(seed);
+    /// <summary>Starts over as if newly made with this seed.</summary>
+    public void Reset(ulong seed) { _s = seed * 0x9E3779B97F4A7C15UL + 0xD1B54A32D192ED03UL; if (_s == 0) _s = 1; NextUlong(); NextUlong(); }
     public ulong NextUlong()
     {
         _s ^= _s >> 12; _s ^= _s << 25; _s ^= _s >> 27;

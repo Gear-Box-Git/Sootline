@@ -39,8 +39,12 @@ public sealed class RaceReport
 public sealed class DuelReport { public required string Rival { get; init; } public DuelOutcome Outcome { get; init; } public string? PartWon { get; init; } public string? PartLost { get; init; } public int Scrap { get; init; } public required string Text { get; init; } public List<Paint> Paints { get; } = []; }
 
 /// <summary>Watches one season race or duel: grudges and counts together.</summary>
-public sealed class RaceWatch(GrudgeTracker grudges, RaceTally tally)
+public sealed class RaceWatch
 {
+    readonly Func<(GrudgeTracker, RaceTally)> _make; GrudgeTracker grudges; RaceTally tally;
+    internal RaceWatch(Func<(GrudgeTracker, RaceTally)> make) { _make = make; (grudges, tally) = make(); }
+    /// <summary>For Restart: forgets this run. The tracker and tally are new objects, so read them again.</summary>
+    public void Restart() { if (Closed) throw new InvalidOperationException("This race is already recorded."); (grudges, tally) = _make(); }
     public GrudgeTracker Grudges => grudges; public RaceTally Tally => tally; internal bool Closed;
     /// <summary>Call after every RaceSim.Tick.</summary>
     public void Consume(RaceSim sim) => Consume(sim.Events, sim.Clock);
@@ -81,7 +85,7 @@ public sealed class Campaign(ProfileSave data)
 
     public RaceConfig Build(SeasonEvent e, Course course, ulong seed)
     {
-        Entrant[] grid;
+        Entrant[] grid; HoldBack? wait = null;
         if (e.Solo) grid = [SevenEntrant()];
         else
         {
@@ -89,16 +93,23 @@ public sealed class Campaign(ProfileSave data)
             for (int i = ids.Length - 1; i > 0; i--) { int j = rng.Int(i + 1); (ids[i], ids[j]) = (ids[j], ids[i]); }
             bool teams = e.Mode == RaceMode.Teams; string partner = Partner; int next = 0;
             var l = ids.Select(id => Rival(id, e.Act, !teams ? -1 : id == partner ? 0 : 1 + next++ / 2)).ToList();
-            l.Insert(MetaRules.GridSlotSeven, SevenEntrant(teams ? 0 : -1)); grid = [.. l];
+            l.Insert(MetaRules.GridSlotSeven, SevenEntrant(teams ? 0 : -1));
+            if (EncounterFor(e) is { } meet)
+            {
+                // The one who waits leaves the back slot of the grid empty.
+                var late = l.Find(x => x.PilotId == meet.Rival)!; l.Remove(late); l.Add(late);
+                wait = new(l.Count - 1, l.FindIndex(x => x.PilotId == MetaRules.Seven), meet.AppearAt, meet.Lead, meet.Shots, meet.Kind == EncounterKind.BestAlly ? MetaRules.MinScore : MetaRules.MaxScore);
+            }
+            grid = [.. l];
         }
-        return new() { Course = course, Class = e.Class, Mode = e.Mode, Laps = e.Laps, Entrants = grid, Weapons = e.Weapons, Seed = seed };
+        return new() { Course = course, Class = e.Class, Mode = e.Mode, Laps = e.Laps, Entrants = grid, Weapons = e.Weapons, Seed = seed, Wait = wait };
     }
     public RaceConfig BuildDuel(Course course, ulong seed)
     {
         var d = data.Duel ?? throw new InvalidOperationException("No duel is waiting."); var e = Event(d.Event);
         return new() { Course = course, Class = e.Class, Mode = RaceMode.Duel, Laps = 1, Entrants = [Rival(d.Rival, e.Act), SevenEntrant()], Seed = seed };
     }
-    public RaceWatch Watch(RaceConfig cfg) => new(new GrudgeTracker(data.Grudges, cfg.Entrants, cfg.Mode), new RaceTally(Array.FindIndex(cfg.Entrants, x => x.PilotId == MetaRules.Seven)));
+    public RaceWatch Watch(RaceConfig cfg) => new(() => (new GrudgeTracker(data.Grudges, cfg.Entrants, cfg.Mode), new RaceTally(Array.FindIndex(cfg.Entrants, x => x.PilotId == MetaRules.Seven))));
 
     // ---------------------------------------------------------------- finishing
     /// <summary>
