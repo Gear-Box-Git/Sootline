@@ -3,11 +3,14 @@
 Read this first when resuming. Newest at the top.
 
 ## 2026-12-29
+- Motion pass: the game was judged as film strips and camera numbers. Make them with `tools/clip.sh` and `tools/clip_read.py`. `--tour` photographs every alternate route.
+- The chase camera has weight. The craft slides on screen when it steers, runs ahead under turbo, and is thrown by hits. Its spring gives the same view at 30, 60 and 144 Hz.
+- Rockets leave slowly from the side rail and burn up to speed, so there is time to answer. See BALANCE.md.
+- No unseen wall over a jump any more. Wreck hulls collide where they are drawn.
 - `RaceHost` runs every mode from curtain to flag: fly-by, countdown, grudges and radio on the HUD, lessons, goals, ghosts, pause, party duel, finish. It owns the running race. The front end only builds a `RaceRequest` and waits for `Done`.
 - Stage a hosted race with `--mode race|duel|elimination|teams|timeattack|practice|party|partyduel|season N|seasonduel N`. Add `--shot`, `--soak N` or `--poke`. The full list is at the top of `RaceStage.cs`.
 - Measured headless: a restart takes 11 to 22 ms. Eight season races in a row end at the same memory and node counts, with no orphans and nothing in use at exit.
 - Measured with software rendering: a race at Flare Row compiles no shader pipeline after the start. A race at `sump1` still compiles one, not traced yet. Frame times on a real graphics card are not measured yet.
-- Open: `ChaseCamera` calls `Vector3.Slerp` on directions that can be almost equal, which throws. `PlayerPane` holds the last view for that frame until it is fixed.
 - Open: point `RaceHost.OpenPause` at `PauseMenu.Open` once the front end is merged, then delete `PauseFallback.cs`.
 - Open: the season balance tables were not run again after The Long Haul's rival began to wait on the road.
 - Front end in (`game/src/Ui`, `game/src/App`): boot, first run, main menu, season, parts, paint, grudges, map, results, duels, act breaks, endings, quick race, duel, time trial, practice, party, settings, pause menu. It uses the race host only through `RaceRequest` and `Done`.

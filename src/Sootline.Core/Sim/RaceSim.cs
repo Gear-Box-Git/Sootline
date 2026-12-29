@@ -269,7 +269,9 @@ public sealed partial class RaceSim
             {
                 c.Pos -= f.Right * (c.Lat - side * limit); c.Lat = side * limit;
                 float into = Vector3.Dot(c.Vel, f.Right) * side;
-                if (into > 0)
+                // Over a gap there is no wall to see. The craft is held in line for the landing, at no cost.
+                if (into > 0 && f.Kind == SurfaceKind.Gap) c.Vel -= f.Right * (side * into);
+                else if (into > 0)
                 {
                     c.Vel -= f.Right * (side * into * (1 + Tuning.WallBounce));
                     float scrub = MathX.Clamp01(into / 45f);

@@ -61,3 +61,9 @@
 | 2026-12-29 | Practice opens every course and class, with rockets and optional rivals | You cannot learn the shield without someone shooting. |
 | 2026-12-29 | Party pages count down: vote 10 s, backing 10 s, choosing a part 20 s | Nobody waits for one person. |
 | 2026-12-29 | Walking away from a season duel counts as losing it | It is a choice with a price, not a way out. |
+| 2026-12-29 | Rockets leave slowly and burn up to speed | Most rockets arrived within half a second, less time than a person needs to see one and press the shield. |
+| 2026-12-29 | Rivals fire from farther back, and closer only when they like to fight dirty | A shot from two lengths behind cannot be answered. |
+| 2026-12-29 | The camera follows the road more than the nose, and the craft moves on screen | With the craft pinned to the middle, steering turned the world instead of the craft. It felt light and made water tiring. |
+| 2026-12-29 | Hits move the camera and never slow the clock | Time tricks would change the race, and cannot be shared by four panes. |
+| 2026-12-29 | A row of wreck hulls collides as one straight-sided wreck | The drawn hull was up to 3 m wider than its row of drums. |
+| 2026-12-29 | Over a jump the craft is held in line without a hit | The barrier stops at the lip. Striking it in mid-air threw craft into the sea. |

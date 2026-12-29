@@ -156,7 +156,7 @@ public partial class ChaseCamera : Camera3D
     Vector3 Keep(Vector3 pos, Craft c, bool water)
     {
         if (_sim == null) return pos;
-        if (water && _sim.Water != null) { float y = _sim.Water.Height(pos.X, pos.Z, _sim.Time) + 1.3f; return pos.Y < y ? new(pos.X, y, pos.Z) : pos; }
+        if (_sim.Water != null && (water || c.Airborne && _sim.Course.Main.At(_sim.Course.Routes[c.RouteId].ToMain(c.S)).Kind == SurfaceKind.Water)) { float y = _sim.Water.Height(pos.X, pos.Z, _sim.Time) + 1.3f; return pos.Y < y ? new(pos.X, y, pos.Z) : pos; }
         var route = _sim.Course.Routes[c.RouteId]; var f = route.At(route.Project(pos.N(), c.S)); if (f.Kind == SurfaceKind.Gap) return pos;
         var d = pos - f.Pos.G(); float h = d.Dot(f.Up.G()), lat = d.Dot(f.Right.G()), lim = f.Half - .7f;
         if (h < 1) pos += f.Up.G() * (1 - h);

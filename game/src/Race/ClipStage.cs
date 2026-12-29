@@ -69,7 +69,7 @@ public partial class ClipStage(LaunchArgs args) : Node
                 float[] at = [-170, -100, -50, 0, b.JoinIn * .6f, b.JoinIn + 25, b.Length * .4f, b.Length * .52f, b.Length * .7f, b.JoinOut - 45, b.JoinOut + 20, b.Length + 40]; int k = 0; string said = "";
                 for (int tick = 0; tick < 60 * 30 && k < at.Length; tick++)
                 {
-                    V.Run(1 / 60.0); float d = me.RouteId == b.Id ? me.S : (float)me.Progress + off - b.MainStart is var r && r > b.MainEnd - b.MainStart - 5 ? b.Length + r - (b.MainEnd - b.MainStart) : r; if (me.RouteId == 0 && d > b.JoinIn + 30 && d < b.Length) { said = " NOT TAKEN"; break; }
+                    V.Run(1 / 60.0); float d = me.RouteId == b.Id ? me.S : (float)me.Progress + off - b.MainStart is var r && r > b.MainEnd - b.MainStart - 5 ? b.Length + r - (b.MainEnd - b.MainStart) : r; if (me.RouteId == 0 && k < 7 && d > b.JoinIn + 30) { said = " NOT TAKEN"; break; }
                     if (d < at[k]) continue; k++; for (int i = 0; i < (n == 0 ? 6 : 2); i++) await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw); GetViewport().GetTexture().GetImage().SavePng($"{dir}/f{n++:0000}.png");
                 }
                 GD.Print($"STATS {b.Name}: pictures {n - k} to {n - 1}{said}"); while (n % 12 != 0) { GetViewport().GetTexture().GetImage().SavePng($"{dir}/f{n++:0000}.png"); }

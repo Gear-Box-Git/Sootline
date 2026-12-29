@@ -64,12 +64,23 @@ public static class Furniture
             var s = r.Samples[(i + len / 2) % n]; float sg = MathF.Sign(s.Curvature); bool sharp = true; bool works = ZoneOf(s.Zone) != Place.Stacks;
             for (int k = 0; k < len; k += 5)
             {
-                var f = r.Samples[(i + k) % n]; if (f.Kind != SurfaceKind.Road) continue;
+                var f = r.Samples[(i + k) % n]; if (f.Kind != SurfaceKind.Road || HidesTurnOff(c, r, ((i + k) % n) * r.SampleStep, -sg)) continue;
                 RoadBuilder.Board(c, f, -sg * (f.Half + 2.4f), 2.1f, new(4.4f, 2.2f), works ? 17 : 16, .85f, sg < 0, sg * -.22f);
             }
-            var w = r.At(r.Closed ? i * r.SampleStep - 105 : MathF.Max(2, i * r.SampleStep - 105)); if (sharp && w.Kind == SurfaceKind.Road && r.IsMain) RoadBuilder.Board(c, w, -sg * (w.Half + 2.4f), 2.8f, new(6.4f, 3.2f), works ? 17 : 16, .85f, sg < 0);
+            float warn = i * r.SampleStep - (HidesTurnOff(c, r, i * r.SampleStep - 105, -sg) ? 160 : 105); var w = r.At(r.Closed ? warn : MathF.Max(2, warn)); if (sharp && w.Kind == SurfaceKind.Road && r.IsMain) RoadBuilder.Board(c, w, -sg * (w.Half + 2.4f), 2.8f, new(6.4f, 3.2f), works ? 17 : 16, .85f, sg < 0);
             i += len;
         }
+    }
+    /// <summary>True if a board here would stand in front of the sign for a turn-off, 90 m before its mouth.</summary>
+    static bool HidesTurnOff(WorldContext c, Route r, float s, float side)
+    {
+        if (!r.IsMain) return false;
+        foreach (var b in c.Course.Routes)
+        {
+            if (b.IsMain) continue; float d = b.MainStart - 90 - s; if (r.Closed) d = MathX.Wrap(d + r.Length / 2, r.Length) - r.Length / 2;
+            var m = r.At(b.MainStart + b.JoinIn); if (d > -12 && d < 55 && System.Numerics.Vector3.Dot(b.At(b.JoinIn).Pos - m.Pos, m.Right) * side > 0) return true;
+        }
+        return false;
     }
     static void Obstacle(WorldContext c, in Obstacle o)
     {
