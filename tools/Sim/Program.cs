@@ -45,7 +45,7 @@ switch (args[0])
         {
             var which = Opt("courses") ?? "all"; var ids = which switch { "all" => CourseLibrary.Ids.ToArray(), "test" => TestCourses.Ids, _ => which.Split(',') };
             var cs = Opt("class") ?? "rated"; var classes = cs == "all" ? Enum.GetValues<SpeedClass>() : [.. cs.Split(',').Select(Class)]; int races = int.Parse(Opt("races") ?? "40");
-            var jobs = (from c in ids from k in classes from d in levels from m in kinds from r in Enumerable.Range(0, races) select (c, k, o: opt with { Difficulty = d, Kind = m }, s: seed + (ulong)r)).ToArray();
+            var jobs = (from c in ids from k in classes from d in levels from m in kinds from r in Enumerable.Range(0, races) select (c, k, o: opt with { Difficulty = d, Kind = m }, s: seed + (ulong)(r + races * (Array.IndexOf(ids, c) * classes.Length + Array.IndexOf(classes, k))))).ToArray(); // Every course and class draws its own grids. Difficulties and modes share them, so they compare.
             var logs = new RaceLog[jobs.Length]; var sw = Stopwatch.StartNew();
             Parallel.For(0, jobs.Length, new ParallelOptions { MaxDegreeOfParallelism = int.Parse(Opt("threads") ?? Environment.ProcessorCount.ToString()) }, i => logs[i] = RaceRun.Run(jobs[i].c, jobs[i].k, jobs[i].s, jobs[i].o));
             var md = Report.Markdown(logs, opt, sw.Elapsed.TotalSeconds); Console.WriteLine(md);

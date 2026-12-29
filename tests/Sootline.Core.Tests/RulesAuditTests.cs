@@ -198,6 +198,15 @@ public class RulesRaceTests
         // The race stops while a slow craft leads a quick one that joined the queue late.
         var sim = Bench.Sim("stacks1", 4); float L = sim.Course.LapLength; sim.Put(0, L - 10, lap: 3); sim.Go(1); sim.Put(1, 3000, lap: 3); sim.Put(2, 2900, lap: 3); sim.Put(3, 100, lap: 1); sim.Go(1); var r = sim.Results(); for (int i = 1; i < r.Length; i++) Assert.True(r[i].Time >= r[i - 1].Time, $"{r[i - 1].Time} then {r[i].Time}");
     }
+    [Theory] [InlineData(1)] [InlineData(2)]
+    public void AShortJumpOffADeckEndsOnTheSeaNotUnderIt(int deck)
+    {
+        // Far too slow for the jump. There is open water below, so it costs time, not a rescue.
+        var sim = Bench.Sim("sump3", 1, SpeedClass.Overdue); var c = sim.Put(0, 100); var r = sim.Course.Routes[deck]; var f = r.At(285); c.RouteId = deck; c.S = 285; c.Lat = 0; c.Fwd = f.Fwd; c.Up = f.Up; c.Pos = f.Pos + f.Up * Tuning.HoverHeight; c.Vel = f.Fwd * 45; c.Speed = c.ForwardSpeed = 45; float low = 0;
+        var log = new List<Ev>(); var inp = new CraftInput[1]; var p = new CruisePilot();
+        for (int t = 0; t < 420; t++) { inp[0] = p.Think(sim, c); sim.Tick(inp); foreach (var e in sim.Events) log.Add(e.Kind); low = MathF.Min(low, c.Pos.Y - sim.Water!.Height(c.Pos.X, c.Pos.Z, sim.Time)); }
+        Assert.DoesNotContain(Ev.Reset, log); Assert.Contains(Ev.Landed, log); Assert.True(low > -1.5f, $"{low:F1} m under the water"); Assert.True(c.Speed > 40);
+    }
     [Fact] public void AllWreckedTogetherAllComeBack()
     {
         foreach (var id in new[] { "stacks1", "works2", "sump2" }) { var sim = Bench.Sim(id, 8); sim.Go(8); foreach (var c in sim.Craft) { c.State = CraftState.Wrecked; c.StateTime = 0; c.Hull = 0; } var l = sim.Go(6); Assert.Equal(8, l.Count(x => x.e.Kind == Ev.Rejoined)); Assert.DoesNotContain(l, x => x.e.Kind == Ev.Reset); Assert.All(sim.Craft, c => Assert.True(c.State == CraftState.Racing && c.Speed > 20)); }

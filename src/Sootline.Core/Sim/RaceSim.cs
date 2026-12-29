@@ -125,7 +125,8 @@ public sealed partial class RaceSim
 
         var route = Course.Routes[c.RouteId];
         var f = route.At(c.S);
-        bool water = f.Kind == SurfaceKind.Water && Water != null;
+        // Under a gap between two decks at sea there is still the sea.
+        bool water = Water != null && (f.Kind == SurfaceKind.Water || f.Kind == SurfaceKind.Gap && f.Zone == Place.Sump);
         float top = TopSpeed * c.Stats.TopSpeed;
 
         // Steering
@@ -143,7 +144,7 @@ public sealed partial class RaceSim
         Vector3 n; float h;
         if (water) { (h, n) = Water!.Ride(c.Pos, c.Fwd, Time); h = c.Pos.Y - h; }
         else { n = f.Up; h = Vector3.Dot(c.Pos - f.Pos, f.Up); }
-        if (f.Kind == SurfaceKind.Gap) h = 99;
+        if (f.Kind == SurfaceKind.Gap && !water) h = 99;
         bool grounded = h < (water ? Tuning.WaterRange : Tuning.HoverRange) && h > -4f;
 
         float vn = Vector3.Dot(c.Vel, n);

@@ -119,6 +119,18 @@ public class AiTests
         Assert.InRange(sump.Craft.Sum(c => c.GatesMissed), 0, 24);
     }
 
+    [Fact] public void NobodySpeedsUpForBeingBehind()
+    {
+        // The same rival, alone at the front and then far behind a faster craft. No weapons, so only the place differs.
+        float Run(float other)
+        {
+            var sim = new RaceSim(new RaceConfig { Course = CourseLibrary.Get("stacks1"), Weapons = false, Laps = 2, Seed = 4, Entrants = [new() { PilotId = "seven", Stats = new() { Speed = other } }, new() { PilotId = "vex" }] });
+            var p = Rivals.Field(sim, Difficulty.Hard); var cruise = new CruisePilot(); var inp = new CraftInput[2];
+            while (!sim.Craft[1].Finished) { inp[0] = cruise.Think(sim, sim.Craft[0]) with { Accel = other }; inp[1] = p[1].Think(sim, sim.Craft[1]); sim.Tick(inp); Assert.True(sim.Clock < 400); }
+            Assert.Equal(other < 1 ? 1 : 2, sim.Craft[1].Place); return sim.Craft[1].FinishTime;
+        }
+        float ahead = Run(.5f), behind = Run(1.4f); Assert.InRange(behind / ahead, .985f, 1.03f);
+    }
     [Fact] public void FinishedCraftKeepRollingWithoutTrouble()
     {
         var (sim, f) = Setup("t-haul", 2); int trouble = 0; Run(sim, f, () => { foreach (var e in sim.Events) if (e.Kind == Ev.Reset && sim.Craft[e.A].Finished || e.Kind == Ev.Fired && sim.Craft[e.A].Finished) trouble++; });
