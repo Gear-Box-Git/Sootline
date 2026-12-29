@@ -1,0 +1,4 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup><OutputType>Exe</OutputType><ImplicitUsings>enable</ImplicitUsings><AssemblyName>coursemap</AssemblyName><ServerGarbageCollection>false</ServerGarbageCollection></PropertyGroup>
+  <ItemGroup><ProjectReference Include="../../src/Sootline.Core/Sootline.Core.csproj" /></ItemGroup>
+</Project>

@@ -34,7 +34,7 @@ public sealed partial class RaceSim
         Config = cfg; Course = cfg.Course; Rng = new Rng(cfg.Seed);
         Laps = Course.Main.Closed ? (cfg.Laps > 0 ? cfg.Laps : Course.Laps) : 1;
         TopSpeed = Tuning.ClassSpeed[(int)cfg.Class];
-        _raceLength = Course.Main.Closed ? Course.LapLength * Laps : Course.LapLength - StartLine - 60;
+        _raceLength = Course.Main.Closed ? Course.LapLength * Laps : Course.LapLength - StartLine - Course.Runoff;
         if (Course.Water != null) Water = new WaterField(Course.Water);
         PadTimers = new float[Course.Pads.Length];
         Craft = new Craft[cfg.Entrants.Length]; Order = new int[Craft.Length];
@@ -174,7 +174,8 @@ public sealed partial class RaceSim
         if (c.WaterSlow > 0) cap *= Tuning.MissedGateCap;
         if (c.State == CraftState.Spinning) cap *= .35f;
         float acc = Tuning.Accel * c.Stats.Accel + (c.TurboOn ? Tuning.TurboAccel : 0);
-        if (c.Finished) { cap *= .8f; }
+        // Open courses have a run-off to stop on; loops just ease away.
+        if (c.Finished) cap *= Course.Main.Closed ? .8f : .8f * MathX.Clamp01((Course.LapLength - 40 - c.S) / MathF.Max(1, Course.Runoff - 40));
         if (vf < cap) vf = MathF.Min(cap, vf + acc * MathX.Clamp01(inp.Accel) * Math.Clamp((1 - vf / cap) * 5f, .06f, 1f) * dt);
         else vf = MathX.Damp(vf, cap, c.HitSlow > 0 || c.WaterSlow > 0 ? 3.2f : .9f, dt);
         if (inp.Accel < .1f) vf = MathX.Damp(vf, 0, c.State == CraftState.Wrecked ? .55f : Tuning.CoastDrag, dt);
@@ -318,9 +319,17 @@ public sealed partial class RaceSim
                 var g = Course.Gates[i];
                 float d = main.Closed ? MathX.LoopDelta(g.S, now, L) : now - g.S;
                 if (d < 0 || d >= delta) continue;
-                c.NextGate = (i + 1) % Course.Gates.Length;
-                if (MathF.Abs(c.Lat - g.Lat) <= g.HalfGap) Emit(Ev.GatePassed, c.Index, v: i, pos: c.Pos);
+                // Gates level with each other are a choice of lines: going through any of them counts, and only one event is sent.
+                int last = i; bool through = MathF.Abs(c.Lat - g.Lat) <= g.HalfGap;
+                while (last + 1 < Course.Gates.Length && Course.Gates[last + 1].S - g.S < 1)
+                {
+                    var o = Course.Gates[++last];
+                    if (!through && MathF.Abs(c.Lat - o.Lat) <= o.HalfGap) { through = true; i = last; }
+                }
+                c.NextGate = (last + 1) % Course.Gates.Length;
+                if (through) Emit(Ev.GatePassed, c.Index, v: i, pos: c.Pos);
                 else if (!c.Finished) { c.GatesMissed++; c.WaterSlow = Tuning.MissedGateSlow; Emit(Ev.GateMissed, c.Index, v: i, pos: c.Pos); }
+                i = last;
             }
 
         // Rescue
@@ -343,9 +352,7 @@ public sealed partial class RaceSim
             {
                 float rel = Course.Main.Closed ? MathX.LoopDelta(r.MainStart, mainS, Course.LapLength) : mainS - r.MainStart;
                 if (rel < -5 || rel > r.MainEnd - r.MainStart + 5) continue;
-                hint = rel / (r.MainEnd - r.MainStart) * r.Length;
-                // Branch ends run alongside the main road, where metres match one to one.
-                if (rel < 120) hint = rel; else if (r.MainEnd - r.MainStart - rel < 120) hint = r.Length - (r.MainEnd - r.MainStart - rel);
+                hint = r.FromMain(r.MainStart + rel);
             }
             float s = r.Project(c.Pos, hint);
             if (!r.IsMain && (s <= 0 || s >= r.Length - 2)) continue;

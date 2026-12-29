@@ -5,7 +5,10 @@ public static partial class CourseLibrary
 {
     static readonly Dictionary<string, Func<Course>> Makers = new()
     {
-        ["stacks1"] = Stacks1,
+        ["stacks1"] = Stacks1, ["stacks2"] = Stacks2, ["stacks3"] = Stacks3,
+        ["works1"] = Works1, ["works2"] = Works2, ["works3"] = Works3,
+        ["sump1"] = Sump1, ["sump2"] = Sump2, ["sump3"] = Sump3,
+        ["haul"] = Haul,
     };
     static readonly Dictionary<string, Course> Cache = [];
     public static IReadOnlyCollection<string> Ids => Makers.Keys;
