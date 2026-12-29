@@ -11,7 +11,17 @@ public sealed class Ghost
     const uint Magic = 0x31474F53; const int MaxSamples = 20 * 60 * 30;
     public string CourseId { get; init; } = ""; public SpeedClass Class { get; init; } public float LapLength { get; init; } public int Laps { get; init; }
     public float Time { get; init; } public float BestLap { get; init; } public string PilotId { get; init; } = MetaRules.Seven; public string Paint { get; init; } = "yard";
-    internal GhostPose[] Samples = [];
+    public GhostPose[] Samples { get; init; } = [];
+    /// <summary>Race clock at every 100th sample and at the last. The sim's clock is a running float sum and drifts from 0.05 s steps, by a craft's length over a race.</summary>
+    public float[] Marks { get; init; } = [];
+    public const int MarkEvery = 100;
+    float IndexAt(float clock)
+    {
+        if (Marks.Length < 2) return clock / SampleTime;
+        int k = 0; while (k < Marks.Length - 2 && clock >= Marks[k + 1]) k++;
+        int from = k * MarkEvery, to = Math.Min(from + MarkEvery, Samples.Length - 1);
+        return MathF.Max(0, from + (clock - Marks[k]) / (Marks[k + 1] - Marks[k]) * (to - from));
+    }
     public int Count => Samples.Length;
     /// <summary>False once the course has been reshaped, or for another course, class or lap count.</summary>
     public bool Fits(Course c, SpeedClass cls, int laps) => c.Id == CourseId && cls == Class && laps == Laps && MathF.Abs(c.LapLength - LapLength) < 1;
@@ -20,7 +30,7 @@ public sealed class Ghost
     public bool Sample(float clock, out GhostPose p)
     {
         p = default; if (!(clock >= 0) || Samples.Length == 0) return false;
-        float t = clock / SampleTime; if (t > Samples.Length - 1) { p = Samples[^1]; return false; }
+        float t = IndexAt(clock); if (t > Samples.Length - 1) { p = Samples[^1]; return false; }
         int i = (int)t; ref var a = ref Samples[i]; ref var b = ref Samples[Math.Min(i + 1, Samples.Length - 1)]; float f = t - i;
         // A long jump between samples is a rescue, not travel.
         if (Vector3.DistanceSquared(a.Pos, b.Pos) > 30 * 30) { p = f < .5f ? a : b; return true; }
@@ -32,7 +42,7 @@ public sealed class Ghost
     {
         using var ms = new MemoryStream(); using (var z = new DeflateStream(ms, CompressionLevel.Optimal, true)) using (var w = new BinaryWriter(z))
         {
-            w.Write(Magic); w.Write(CourseId); w.Write((byte)Class); w.Write(LapLength); w.Write(Laps); w.Write(Time); w.Write(BestLap); w.Write(PilotId); w.Write(Paint); w.Write(Samples.Length);
+            w.Write(Magic); w.Write(CourseId); w.Write((byte)Class); w.Write(LapLength); w.Write(Laps); w.Write(Time); w.Write(BestLap); w.Write(PilotId); w.Write(Paint); w.Write(Samples.Length); w.Write(Marks.Length); foreach (float m in Marks) w.Write(m);
             Span<int> was = stackalloc int[7], step = stackalloc int[3], now = stackalloc int[7];
             foreach (var s in Samples)
             {
@@ -51,8 +61,9 @@ public sealed class Ghost
         {
             using var z = new DeflateStream(new MemoryStream(data), CompressionMode.Decompress); using var r = new BinaryReader(z);
             if (r.ReadUInt32() != Magic) return null;
-            string course = r.ReadString(); var cls = (SpeedClass)r.ReadByte(); float len = r.ReadSingle(); int laps = r.ReadInt32(); float time = r.ReadSingle(), lap = r.ReadSingle(); string pilot = r.ReadString(), paint = r.ReadString(); int n = r.ReadInt32();
-            if (n is < 0 or > MaxSamples || !Enum.IsDefined(cls) || !float.IsFinite(time)) return null;
+            string course = r.ReadString(); var cls = (SpeedClass)r.ReadByte(); float len = r.ReadSingle(); int laps = r.ReadInt32(); float time = r.ReadSingle(), lap = r.ReadSingle(); string pilot = r.ReadString(), paint = r.ReadString(); int n = r.ReadInt32(), nm = r.ReadInt32();
+            if (n is < 0 or > MaxSamples || !Enum.IsDefined(cls) || !float.IsFinite(time) || nm < 0 || nm > n / MarkEvery + 2) return null;
+            var marks = new float[nm]; for (int i = 0; i < nm; i++) { marks[i] = r.ReadSingle(); if (!float.IsFinite(marks[i]) || i > 0 && marks[i] <= marks[i - 1]) return null; }
             var a = new GhostPose[n]; Span<int> v = stackalloc int[7], step = stackalloc int[3];
             for (int i = 0; i < n; i++)
             {
@@ -61,7 +72,7 @@ public sealed class Ghost
                 byte f = r.ReadByte();
                 a[i] = new() { Pos = new(v[0] * .01f, v[1] * .01f, v[2] * .01f), Fwd = Unoct(v[3], v[4], 2047), Up = Unoct(v[5], v[6], 511), Turbo = (f & 1) != 0, Shield = (f & 2) != 0, Airborne = (f & 4) != 0 };
             }
-            return new() { CourseId = course, Class = cls, LapLength = len, Laps = laps, Time = time, BestLap = lap, PilotId = pilot, Paint = paint, Samples = a };
+            return new() { CourseId = course, Class = cls, LapLength = len, Laps = laps, Time = time, BestLap = lap, PilotId = pilot, Paint = paint, Marks = marks, Samples = a };
         }
         catch (Exception e) when (e is IOException or InvalidDataException or FormatException or ArgumentException or OverflowException) { return null; }
     }
@@ -85,16 +96,18 @@ public sealed class Ghost
 /// <summary>Records one craft at 20 Hz. Call Tick after every RaceSim.Tick, then Finish once the craft is home.</summary>
 public sealed class GhostRecorder(int craft)
 {
-    readonly List<GhostPose> _s = new(4096); int _tick;
+    readonly List<GhostPose> _s = new(4096); readonly List<float> _marks = []; int _tick; float _latest;
     public void Tick(RaceSim sim)
     {
         if (!sim.Started) return; var c = sim.Craft[craft]; if (c.Finished && _s.Count > 0 && _s.Count * Ghost.SampleTime > c.FinishTime + Ghost.SampleTime) return;
-        if (_tick++ % Ghost.SampleTicks == 0) _s.Add(new() { Pos = c.Pos, Fwd = c.Fwd, Up = c.Up, Turbo = c.TurboOn, Shield = c.ShieldUp, Airborne = c.Airborne });
+        if (_tick++ % Ghost.SampleTicks != 0) return;
+        _latest = sim.Clock; if (_s.Count % Ghost.MarkEvery == 0) _marks.Add(_latest);
+        _s.Add(new() { Pos = c.Pos, Fwd = c.Fwd, Up = c.Up, Turbo = c.TurboOn, Shield = c.ShieldUp, Airborne = c.Airborne });
     }
     /// <summary>Null if the craft did not finish.</summary>
     public Ghost? Finish(RaceSim sim, string paint = "yard")
     {
         var c = sim.Craft[craft]; if (!c.Finished) return null;
-        return new() { CourseId = sim.Course.Id, Class = sim.Config.Class, LapLength = sim.Course.LapLength, Laps = sim.Laps, Time = c.FinishTime, BestLap = float.IsFinite(c.BestLap) ? c.BestLap : c.FinishTime, PilotId = c.PilotId, Paint = paint, Samples = [.. _s] };
+        return new() { CourseId = sim.Course.Id, Class = sim.Config.Class, LapLength = sim.Course.LapLength, Laps = sim.Laps, Time = c.FinishTime, BestLap = float.IsFinite(c.BestLap) ? c.BestLap : c.FinishTime, PilotId = c.PilotId, Paint = paint, Marks = (_s.Count - 1) % Ghost.MarkEvery == 0 ? [.. _marks] : [.. _marks, _latest], Samples = [.. _s] };
     }
 }

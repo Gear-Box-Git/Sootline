@@ -25,7 +25,7 @@ public static partial class Lines
         [Moment.DuelDemand] = ["I did not want it to come to this. I have been sick twice. One lap.", "One lap, Seven. I would like to stop feeling like this about you."],
         [Moment.DuelWon] = ["I will take good care of it. You can visit.", "Are you sure? You can say no. No, wait, you cannot, I won."],
         [Moment.DuelLost] = ["Take it. I labelled the bolts so you know which way round they go.", "Fair is fair. I only cried on it a little."],
-        [Moment.PartFitted] = ["Is it behaving? It does not like cold mornings. Neither do I.", "You are wearing my rack. That is fine. That is completely fine."],
+        [Moment.PartFitted] = ["Is it behaving? It does not like cold mornings. Neither do I.", "#You are wearing my rack. That is fine. That is completely fine.", "You fitted it! Did you use the big washer? You have to use the big washer."],
         [Moment.PartSold] = ["You sold it? But I had written you the instructions.", "Someone will buy it who does not know about the squeak."],
         [Moment.PartReturned] = ["You brought it back! I told the Kettle. I told everybody.", "I will never forget this. I forget most things, so that is something."],
         [Moment.WantsBack] = ["That rack rattles if you do not hum to it. Are you humming to it?", "Every time my old rack fires at me I nearly wave."],

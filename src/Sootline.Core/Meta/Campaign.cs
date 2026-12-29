@@ -23,7 +23,7 @@ public sealed class ProfileSave
     public List<string> Courses { get; set; } = ["stacks1"]; public int TopClass { get; set; }
     /// <summary>Best race time by "course/class". Written by time trials.</summary>
     public Dictionary<string, float> BestTimes { get; set; } = [];
-    public List<string> LessonsSeen { get; set; } = []; public Ending Ending { get; set; } public int RacesStarted { get; set; }
+    public List<string> LessonsSeen { get; set; } = []; public Ending Ending { get; set; } public int RacesStarted { get; set; } public int DuelRest { get; set; }
 }
 
 public enum EventState : byte { Locked, Open, Done, Vouched }
@@ -135,6 +135,8 @@ public sealed class Campaign(ProfileSave data)
         var ending = Ending.None;
         if (e.CourseId == "haul" && met && !data.SeasonWon) { data.SeasonWon = true; data.Ending = ending = Endings.Pick(data.Grudges); Totals.Add(data.Totals, Stat.SeasonsWon); }
         // The last race ends the season, so nobody interrupts the finale.
+        // After a duel there is always at least one race before the next, however many rivals are queueing.
+        else if (data.DuelRest > 0) data.DuelRest--;
         else if (e.CourseId != "haul" && data.Duel == null && data.Part == null && data.Grudges.Challenger() is { } who) data.Duel = Offer(who, e);
 
         var rep = new RaceReport
@@ -178,7 +180,7 @@ public sealed class Campaign(ProfileSave data)
     /// </summary>
     public DuelReport CompleteDuel(IReadOnlyList<ResultRow>? rows, RaceWatch? watch = null)
     {
-        var d = data.Duel ?? throw new InvalidOperationException("No duel is waiting."); data.Duel = null;
+        var d = data.Duel ?? throw new InvalidOperationException("No duel is waiting."); data.Duel = null; data.DuelRest = MetaRules.DuelRest;
         if (rows != null && watch is { Closed: false }) { watch.Closed = true; watch.Grudges.Commit(); }
         var outcome = Outcome(rows, MetaRules.Seven, d.Rival); string name = Speech.Short(d.Rival), obj = Speech.Object(d.Rival); string? won = null, lost = null; int scrap = 0; string text; int act = SeasonPlan.Get(d.Event).Act;
         // The yard stays open while a duel waits, so a staked part may have been sold or bought since. Pick again rather than let anyone dodge.
@@ -233,6 +235,8 @@ public sealed class Campaign(ProfileSave data)
     /// <summary>Paints earned by the latest choice, if any.</summary>
     public Paint[] CollectPaints() => [.. NewPaints()];
 
+    /// <summary>For LinePicker: true when this part is the rival's signature, so lines that name it make sense.</summary>
+    public static bool IsOwnPart(string rival, string? partId) => PartList.Find(partId)?.Signature == rival;
     /// <summary>Drives the "wants it back" lines.</summary>
     public bool HoldsPartOf(string rival) => PartList.Signature(rival) is { } p && Garage.Owned.Contains(p.Id);
 
@@ -242,7 +246,7 @@ public sealed class Campaign(ProfileSave data)
     public void StartNextSeason()
     {
         if (!data.SeasonWon) throw new InvalidOperationException("Win The Long Haul first.");
-        data.Season++; data.SeasonWon = false; data.Events.Clear(); data.Duel = null; data.Ending = Ending.None;
+        data.Season++; data.SeasonWon = false; data.Events.Clear(); data.Duel = null; data.DuelRest = 0; data.Ending = Ending.None;
         // An unanswered part is kept as a spare, so nothing won is lost.
         if (data.Part is { } w) { if (!Garage.Owned.Contains(w.PartId)) Garage.Owned.Add(w.PartId); data.Part = null; }
         foreach (var g in data.Grudges.Rivals.Values) { g.Score /= 2; g.Cooldown = 0; if (g.Score == 0) g.Reason = "Old business. Mostly forgotten."; }

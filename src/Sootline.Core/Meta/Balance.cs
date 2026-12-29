@@ -70,7 +70,7 @@ public static class Balance
         foreach (var p in Pilots.All.Skip(1))
         {
             int n = all.Count(l => l.Speaker == p.Id); if (n < 40) bad.Add($"{p.Id} has only {n} lines");
-            for (var m = Moment.PreAlly; m <= Moment.EndBalanced; m++) { int k = Lines.For(p.Id, m).Length; if (k < (m >= Moment.FinalEnemy ? 1 : 2)) bad.Add($"{p.Id} is short of {m} lines"); }
+            for (var m = Moment.PreAlly; m <= Moment.EndBalanced; m++) { int k = Lines.For(p.Id, m).Count(l => !l.OwnPart); if (k < (m >= Moment.FinalEnemy ? 1 : 2)) bad.Add($"{p.Id} is short of {m} lines"); }
         }
         int marl = all.Count(l => l.Speaker == Speech.Marl); if (marl < 60) bad.Add($"Marl has only {marl} lines");
         foreach (var s in Enum.GetValues<Skill>()) if (Lines.For(Speech.Marl, Moment.Lesson, (int)s).Length == 0) bad.Add($"Marl never explains {s}");

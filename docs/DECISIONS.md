@@ -11,3 +11,27 @@
 | 2026-12-29 | Fresh wake settles in about 9 s to a lasting residue | The leader meets calm water by physics alone, with no hidden catch-up. |
 | 2026-12-29 | A reflected rocket adds no grudge mark | The shooter was hit by their own shot. |
 | 2026-12-29 | Any raised shield within 13 m covers a neighbour | Makes "shield someone" a deliberate, reachable act. |
+| 2026-12-29 | Meta numbers live in `Meta/MetaRules.cs` | `Tuning` stays about the race. Scores, scrap and season rules change for other reasons. |
+| 2026-12-29 | A race moves a rival at most 2 points either way from their score on the grid | One messy race cannot go from calm to feud. Further hits still scar and are still counted. |
+| 2026-12-29 | Vex starts at +1 and Hob at -1 | The first grid already has a rival and a friend in it. |
+| 2026-12-29 | Marks are written only when a race is run to its end | Restart is instant and free. Finishing has consequences, even after a missed target. |
+| 2026-12-29 | A duel settles the score to 0. The choice is then the new score: fit +3, sell +2, return -2 | "+3" added to an old +4 would always hit the ceiling. This way one more hit after fitting brings the +4 the concept shows. |
+| 2026-12-29 | After a duel that rival waits 2 races, and no race straight after a duel ends in another | Without the second rule a rough driver fought a duel after nearly every race. |
+| 2026-12-29 | A tied duel leaves the rival at +3 and swaps nothing | One more hit asks for the rematch. |
+| 2026-12-29 | Losing a duel settles it at 0. The stake is the rival's own part if Seven has it, else the dearest fitted part, never a starter | Every slot always has a starter, so nobody can be stripped. Walking away counts as a loss. |
+| 2026-12-29 | Hits in a duel leave scars but no score | The duel is the settling. |
+| 2026-12-29 | Team mates never mark each other, by any means | Shots already pass through them. It also stops partners trading charges for points. |
+| 2026-12-29 | Being hit or covered by a rival changes no solo score, but is shown and remembered | The score is their feeling about Seven, not the other way round. |
+| 2026-12-29 | A party pair owes in one direction only | Payback clears before it can mark, so tags stay simple. |
+| 2026-12-29 | A reflected rocket that hits a debtor counts as payback; otherwise it gives 1 point and no mark | It is a skilful hit, but the shooter started it. |
+| 2026-12-29 | Party duels go to the largest debt with a player in it; ties prefer two players, then the latest hit | Two computer rivals must not hold up the evening. |
+| 2026-12-29 | A party duel ends at 60 s and whoever is ahead wins. The class goes up if a lap would not fit | The promise of a duel under a minute holds on every course. |
+| 2026-12-29 | A tied party duel leaves one mark | It does not repeat at once, and is not forgotten. |
+| 2026-12-29 | From the second miss the target eases one place per miss. After 3 misses Marl signs you through. The finale only eases | Nothing blocks the season, and the ending is still crossed on the road. |
+| 2026-12-29 | Season ending: 4 or more rivals at +2 and up is feuds, 4 or more at -1 and below is allies, else balanced | Four of seven is most of them. Returning parts is the main road to allies. |
+| 2026-12-29 | The next season is one class and one place harder. Parts, scrap and scars carry over; scores halve toward 0 | Old scores matter without deciding the new season. |
+| 2026-12-29 | Quick races and practice never touch the season. Party opens every course | Nobody sits out, and nobody loses a friend in a warm-up. |
+| 2026-12-29 | Every build is held within 12% of standard. Bars start at 2, 3, 3, 2, 3 | Matches the part card in the concept, and leaves room to grow. |
+| 2026-12-29 | Time trials use a standard craft | A time means the same thing in every save. |
+| 2026-12-29 | Tables: points, then wins, seconds and so on, then the latest race, then a shared place. Party bonus points are never doubled | Doubling is the reward for carrying a charge home, nothing else. |
+| 2026-12-29 | A save from a newer version is never opened or overwritten | An old build must not eat a new save. |

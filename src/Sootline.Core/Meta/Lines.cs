@@ -24,7 +24,8 @@ public enum Moment : byte
     Lesson, Before, After, Missed, Vouched, Shop, LowScrap, DuelAdvice, SeasonTwo, Idle
 }
 /// <summary>Key is the Skill for Lesson and the event number for Before and After. Otherwise 0.</summary>
-public sealed record Line(string Speaker, Moment Moment, int Key, string Text);
+/// <remarks>OwnPart lines name the speaker's signature part, so they only fit when that is the part in question.</remarks>
+public sealed record Line(string Speaker, Moment Moment, int Key, string Text, bool OwnPart = false);
 
 public static partial class Lines
 {
@@ -37,7 +38,7 @@ public static partial class Lines
     static IEnumerable<Line> Make()
     {
         foreach (var (who, set) in new[] { ("vex", Vex), ("doc", Doc), ("hob", Hob), ("silas", Silas), ("latch", Latch), ("quill", Quill), ("nan", Nan), (Speech.Marl, Marl) })
-            foreach (var (m, texts) in set) foreach (var t in texts) yield return new(who, m, 0, t);
+            foreach (var (m, texts) in set) foreach (var t in texts) yield return new(who, m, 0, t.TrimStart('#'), t[0] == '#'); // '#' marks an OwnPart line
         foreach (var (s, t) in MarlLessons) yield return new(Speech.Marl, Moment.Lesson, (int)s, t);
         for (int i = 0; i < MarlStory.Length; i++) { yield return new(Speech.Marl, Moment.Before, i + 1, MarlStory[i].before); yield return new(Speech.Marl, Moment.After, i + 1, MarlStory[i].after); }
     }
@@ -50,13 +51,16 @@ public static partial class Lines
 public sealed class LinePicker(ulong seed)
 {
     readonly Rng _rng = new(seed); readonly Dictionary<(string, Moment, int), (List<int> left, int last)> _piles = [];
-    public Line? Pick(string speaker, Moment m, int key = 0)
+    /// <summary>ownPart: the part being won, lost, fitted, sold or returned is the speaker's signature. Use Campaign.IsOwnPart.</summary>
+    public Line? Pick(string speaker, Moment m, int key = 0, bool ownPart = false)
     {
-        var all = Lines.For(speaker, m, key); if (all.Length == 0) return null;
-        var k = (speaker, m, key); var (left, last) = _piles.TryGetValue(k, out var p) ? p : ([], -1);
-        if (left.Count == 0) left.AddRange(Enumerable.Range(0, all.Length));
-        int i; do i = _rng.Int(left.Count); while (left[i] == last && left.Count > 1);
-        int pick = left[i]; left.RemoveAt(i); _piles[k] = (left, pick); return all[pick];
+        var all = Lines.For(speaker, m, key); var k = (speaker, m, key); var (left, last) = _piles.TryGetValue(k, out var p) ? p : ([], -1);
+        bool Fits(int i) => ownPart || !all[i].OwnPart;
+        var open = left.Where(Fits).ToList();
+        if (open.Count == 0) { for (int i = 0; i < all.Length; i++) if (Fits(i)) { open.Add(i); left.Add(i); } }
+        if (open.Count == 0) return null;
+        if (open.Count > 1) open.Remove(last);
+        int pick = open[_rng.Int(open.Count)]; left.RemoveAll(i => i == pick); _piles[k] = (left, pick); return all[pick];
     }
 }
 
@@ -84,7 +88,7 @@ public sealed class Radio
         {
             if (e.Kind == Ev.Wrecked && e.B != _me && e.B >= 0 && (e.A == _me || _rng.Chance(.25f))) Offer(3, e.B, Moment.Wreck);
             else if (e.Kind == Ev.Strike && e.B != _me) Offer(2, e.B, Moment.Storm);
-            else if (e.Kind == Ev.Landed && e.A != _me && e.Value > 1f && _waterSaid.Add(e.A)) Offer(1, e.A, Moment.Water);
+            else if (sim.Course.Water != null && e.Kind == Ev.Landed && e.A != _me && e.Value > 1f && _waterSaid.Add(e.A)) Offer(1, e.A, Moment.Water);
             else if (e.Kind == Ev.Overtake && e.A == _me && e.B >= 0 && _rng.Chance(.4f)) Offer(1, e.B, Moment.Passed);
         }
         int place = sim.Craft[_me].Place;

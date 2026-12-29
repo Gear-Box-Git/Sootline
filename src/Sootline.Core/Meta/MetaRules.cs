@@ -11,6 +11,8 @@ public static class MetaRules
     public const int RaceSwing = 2;
     /// <summary>Races a rival waits after a duel before asking for another.</summary>
     public const int DuelCooldown = 2;
+    /// <summary>Races after any duel that cannot end in another one.</summary>
+    public const int DuelRest = 1;
     /// <summary>A duel settles the old score to zero. The choice about the part is then the new score.</summary>
     public const int SettledScore = 0, FitScore = 3, SellScore = 2, ReturnScore = -2, TieScore = 3;
     public const int MaxScars = 12, MaxScarsPerRacePair = 3, ScarSpots = 24;
