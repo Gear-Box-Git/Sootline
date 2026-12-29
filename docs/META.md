@@ -111,3 +111,13 @@ One JSON file each: `kind`, `version`, `seq`, `sum` (SHA-256 over all the rest),
 - A part: one line in `PartList.All`. `Balance.Parts` rejects anything without a trade-off or strictly better than another.
 - A line: add it to the speaker's file, 90 characters or fewer. Start it with `#` if it names their signature part.
 - An event, lesson or paint: one entry in its table.
+
+## In the game: who calls what
+
+`RaceHost` feeds `RaceWatch` and `PartySession.Live` on every tick. Do not feed them as well. When `Done` fires with `Exit == Finished`, the caller passes `Rows` to `Complete`, `CompleteDuel` or `FinishRace`. For a party duel it asks `PartySession.DuelWinner(outcome.Sim)`. On `Quit`, `Rows` is null.
+
+A restart happens inside the host. It calls `RaceSim.Restart()`, `RaceWatch.Restart()` and `PartySession.RestartRace()`. `watch.Grudges`, `watch.Tally` and `night.Live` are new objects afterwards, so read them again instead of keeping them.
+
+`RaceConfig.Wait` (`HoldBack`) keeps one craft out of the race until another has done `AppearAt`. `Campaign.Build` sets it for The Long Haul. `Ev.Arrived` tells when the craft joins.
+
+`GhostPace.ClockAt(progress)` says when a ghost was at that point of the course. The gap on screen is the race clock minus that.

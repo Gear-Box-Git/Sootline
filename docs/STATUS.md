@@ -3,6 +3,13 @@
 Read this first when resuming. Newest at the top.
 
 ## 2026-12-29
+- `RaceHost` runs every mode from curtain to flag: fly-by, countdown, grudges and radio on the HUD, lessons, goals, ghosts, pause, party duel, finish. It owns the running race. The front end only builds a `RaceRequest` and waits for `Done`.
+- Stage a hosted race with `--mode race|duel|elimination|teams|timeattack|practice|party|partyduel|season N|seasonduel N`. Add `--shot`, `--soak N` or `--poke`. The full list is at the top of `RaceStage.cs`.
+- Measured headless: a restart takes 11 to 22 ms. Eight season races in a row end at the same memory and node counts, with no orphans and nothing in use at exit.
+- Measured with software rendering at Flare Row: no shader pipeline is compiled during a race. Frame times on a real graphics card are not measured yet.
+- Open: `ChaseCamera` calls `Vector3.Slerp` on directions that can be almost equal, which throws. `PlayerPane` holds the last view for that frame until it is fixed.
+- Open: point `RaceHost.OpenPause` at `PauseMenu.Open` once the front end is merged, then delete `PauseFallback.cs`.
+- Open: the season balance tables were not run again after The Long Haul's rival began to wait on the road.
 - Foundation in: core sim (handling, rockets, shield, slam, storm, water), first course Flare Row, Godot shell with split screen, Windows export.
 - All first versions merged: craft art, world, water, effects, HUD, audio, rivals, meta rules, ten courses. A full race runs in the engine.
 - In progress: front end, race glue, look pass, handling and balance pass, Windows smoke test.

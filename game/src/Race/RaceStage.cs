@@ -144,6 +144,8 @@ public partial class RaceStage(LaunchArgs args) : Node
     {
         foreach (var c in GetChildren()) c.QueueFree(); GetTree().Root.GetNodeOrNull("Sound")?.QueueFree(); await ToSignal(GetTree().CreateTimer(.4), SceneTreeTimer.SignalName.Timeout); GetTree().Quit();
     }
+    /// <summary>Shaders compiled because something was about to be drawn: mesh, surface, draw, specialization. Draw is the one that shows as a hitch.</summary>
+    static double[] Pipes() => [Mon(Performance.Monitor.PipelineCompilationsMesh), Mon(Performance.Monitor.PipelineCompilationsSurface), Mon(Performance.Monitor.PipelineCompilationsDraw), Mon(Performance.Monitor.PipelineCompilationsSpecialization)];
     static double Mon(Performance.Monitor m) => Performance.GetMonitor(m);
     async void Soak()
     {
@@ -157,11 +159,11 @@ public partial class RaceStage(LaunchArgs args) : Node
                 {
                     await Frames(120); int before = GetTree().GetNodeCount(); var t = Stopwatch.StartNew(); h.Restart(); double call = t.Elapsed.TotalMilliseconds; await Frames(2); Say($"restart {k}: call {call:0.0} ms, two frames later {t.Elapsed.TotalMilliseconds:0.0} ms, nodes {before} -> {GetTree().GetNodeCount()}");
                 }
-                await Frames(2); _timing = true; int g0 = GC.CollectionCount(0), g1 = GC.CollectionCount(1), g2 = GC.CollectionCount(2); long bytes = GC.GetTotalAllocatedBytes(); var wall = Stopwatch.StartNew();
+                await Frames(2); _timing = true; var pipes = Pipes(); string warm = string.Join("/", pipes); int g0 = GC.CollectionCount(0), g1 = GC.CollectionCount(1), g2 = GC.CollectionCount(2); long bytes = GC.GetTotalAllocatedBytes(); var wall = Stopwatch.StartNew();
                 if (_out == null) { _ended = new(); await _ended.Task; }
-                _timing = false; double min = wall.Elapsed.TotalMinutes; string gc = $"gc/min {(GC.CollectionCount(0) - g0) / min:0.0} {(GC.CollectionCount(1) - g1) / min:0.0} {(GC.CollectionCount(2) - g2) / min:0.0}, alloc {(GC.GetTotalAllocatedBytes() - bytes) / 1024.0 / Math.Max(1, _count):0.0} KB/frame";
+                _timing = false; string late = string.Join("/", Pipes().Select((n, i) => n - pipes[i])); double min = wall.Elapsed.TotalMinutes; string gc = $"gc/min {(GC.CollectionCount(0) - g0) / min:0.0} {(GC.CollectionCount(1) - g1) / min:0.0} {(GC.CollectionCount(2) - g2) / min:0.0}, alloc {(GC.GetTotalAllocatedBytes() - bytes) / 1024.0 / Math.Max(1, _count):0.0} KB/frame";
                 RemoveChild(h); h.QueueFree(); _host = null!; await Frames(4); GC.Collect(); GC.WaitForPendingFinalizers(); GC.Collect(); await Frames(2);
-                Say($"soak {run + 1}/{runs}: load {load:0.0} s, frames {_count}, worst {_worst:0.0} ms, over 25 ms {_slow}, {gc}, managed {GC.GetTotalMemory(false) / 1048576.0:0.0} MB, native {Mon(Performance.Monitor.MemoryStatic) / 1048576:0.0} MB, video {Mon(Performance.Monitor.RenderVideoMemUsed) / 1048576:0.0} MB, nodes {Mon(Performance.Monitor.ObjectNodeCount)}, orphans {Mon(Performance.Monitor.ObjectOrphanNodeCount)}, objects {Mon(Performance.Monitor.ObjectCount)}, resources {Mon(Performance.Monitor.ObjectResourceCount)}");
+                Say($"soak {run + 1}/{runs}: load {load:0.0} s, frames {_count}, worst {_worst:0.0} ms, over 25 ms {_slow}, pipelines before {warm} during {late}, {gc}, managed {GC.GetTotalMemory(false) / 1048576.0:0.0} MB, native {Mon(Performance.Monitor.MemoryStatic) / 1048576:0.0} MB, video {Mon(Performance.Monitor.RenderVideoMemUsed) / 1048576:0.0} MB, nodes {Mon(Performance.Monitor.ObjectNodeCount)}, orphans {Mon(Performance.Monitor.ObjectOrphanNodeCount)}, objects {Mon(Performance.Monitor.ObjectCount)}, resources {Mon(Performance.Monitor.ObjectResourceCount)}");
             }
         }
         catch (Exception e) { GD.PushError(e.ToString()); GetTree().Quit(1); return; }

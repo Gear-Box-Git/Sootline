@@ -43,3 +43,9 @@
 | 2026-12-29 | Two races, not one, between duels | Rough seasons had 8 to 12 duels. Now they have 4 to 8. |
 | 2026-12-29 | The Long Haul asks for a place in the first two | Even good hands never won it at the first try, and it is six minutes long. The second season still asks for the win. |
 | 2026-12-29 | The Long Haul must be won, easing one place per retry from the second miss | The story says win it. The easing keeps the ending reachable. |
+| 2026-12-29 | A restart resets the same race objects and keeps the world | It takes a few hundredths of a second, and cameras, water and pads keep valid references. |
+| 2026-12-29 | The Long Haul's rival waits off the road until Seven has done `AppearAt`, then drives by normal rules | An entrance the player can see, without a rival who cheats to be there. |
+| 2026-12-29 | One radio line on air, one waiting, and lines older than five seconds are dropped. Only the finale's entrance cuts in | A late joke about something forgotten is worse than silence. |
+| 2026-12-29 | At most three mood tags, and only at +3 and up or -2 and below | Eight tags would hide the road. |
+| 2026-12-29 | After a pause the race counts back in for 1.2 s | Hands get back to the controls first. |
+| 2026-12-29 | At 60 s a party duel freezes where it stands | The order cannot change while the flag is out. |
