@@ -144,8 +144,9 @@ public partial class FxDirector
         {
             // The big engine fails first: thin grey, then a black plume with fire licking back over the cowl. The amount is the damage read-out rivals can see.
             float k = 1 - hull * 2; var nz = _race.Visuals[c.Index].Nozzles[0]; var top = p + r * nz.X + u * (nz.Y + nz.W * .8f) - f * (nz.Z - 1.1f);
-            if (R() < .45f + .55f * k) Smoke(top - f * R(0, 1.2f), v * R(.80f, .88f) + u * R(2, 4.5f) + r * Mathf.Sign(nz.X) * R(.5f, 3), R(.6f, 1.1f), R(.32f, .45f) + .35f * k, 2.5f, A(k > .5f ? Soot * 1.2f : Grey, .55f + .35f * k), k > .5f ? .35f : 0, 0, 3);
-            if (k > .45f) for (int i = N(.5f + 1.1f * k); i > 0; i--) Fire(top - f * R(-.5f, .9f) + r * R(-.35f, .35f), v * R(.86f, .93f) + u * R(.5f, 2.5f), R(.10f, .2f), R(.16f, .30f), 1.3f, Colors.White);
+            // Little drag, so the plume hangs behind the engine and rises past the view instead of being torn away at once.
+            for (int i = N(.7f + 1.3f * k); i > 0; i--) Emit(_puff, top - f * R(0, 1.2f), v * R(.95f, 1.01f) + u * R(3, 8) + r * Mathf.Sign(nz.X) * R(.5f, 4), R(.5f, .9f), R(.40f, .55f) + .4f * k, .9f, -5, A(k > .5f ? Soot * 1.1f : Grey, .8f + .2f * k), 0, 2.6f, k > .5f ? .3f : 0);
+            if (k > .45f) for (int i = N(.3f + .5f * k); i > 0; i--) Fire(top - f * R(-.5f, .9f) + r * R(-.35f, .35f), v * R(.86f, .93f) + u * R(.5f, 2.5f), R(.10f, .2f), R(.16f, .30f), 1.3f, Colors.White);
             if (R() < .07f * k) for (int i = N(9); i > 0; i--) Spark(top, v * R(.78f, .9f) + Dir() * 8 + u * 3, R(.3f, .6f), .045f, .05f, Hot);
         }
         if (c.Finished && _sim.Clock - c.FinishTime < s.Salute) Salute(c, ref s, .016f);
