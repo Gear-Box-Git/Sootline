@@ -1,0 +1,238 @@
+using System.Numerics;
+namespace Sootline.Core;
+
+public sealed partial class RivalPilot
+{
+    float _nextShot = 5, _aimErr, _aimAt, _loadedAt; int _loaded;
+    float _slamDwell, _slamNext, _shieldTo = -1;
+    // Rockets already judged: id, when to raise by time-to-impact, and whether the pilot reacts at all.
+    readonly int[] _rkId = [-1, -1, -1, -1, -1, -1]; readonly float[] _rkSeen = new float[6], _rkRaise = new float[6]; readonly bool[] _rkCare = new bool[6]; int _rkAt;
+    // Storm charge
+    bool _held; float _heldSince, _dumpAt, _passAt; bool _forLine;
+
+    bool OnWater
+    {
+        get { if (_sim.Water == null) return false; var l = _book.Lines[_me.RouteId]; return l.Route.Samples[l.Index(_me.S, out _)].Kind == SurfaceKind.Water; }
+    }
+    float Feud(int j) => MathF.Max(0, Mind.Grudge[j]) * .5f + Mind.Debt[j];
+
+    /// <summary>Chooses whom to go for, and takes a place on the hunt board. Humans and rivals are weighed the same.</summary>
+    void PickQuarry()
+    {
+        if (_tick % 18 != 0) return;
+        int now = _board.Quarry(_i), best = -1; float top = .3f;
+        bool armed = _me.ShotCount > 0, slammer = Profile.Slam > .25f || OnWater;
+        if (!armed && !slammer) return;
+        for (int j = 0; j < _n; j++)
+        {
+            if (j == _i || _out[j] || _down[j] || Friend(j) || !_board.Open(_i, j)) continue;
+            float d = _ds[j], feud = Feud(j), want = Profile.Vengeance * feud * .8f;
+            if (armed && d is > 6 and < 260) want += Profile.Aggression * (1 - d / 300) + (_sim.Craft[j].Place == 1 ? .12f : 0);
+            else if (slammer && MathF.Abs(d) < 25) want += Profile.Slam * .7f;
+            else continue;
+            if (_shaken[j]) want -= .6f;
+            if (j == now) want += .25f;
+            if (want > top) { top = want; best = j; }
+        }
+        if (best >= 0) _board.Hunt(_i, best, .7f);
+    }
+
+    /// <summary>Fire, slam and charge. Runs at 20 Hz; buttons are released in between.</summary>
+    void Fight(ref CraftInput inp)
+    {
+        var me = _me;
+        if (me.State != CraftState.Racing) { _slamDwell = 0; _held = false; return; }
+        if (me.ShotCount != _loaded) { if (me.ShotCount > _loaded) _loadedAt = _now; _loaded = me.ShotCount; }
+        if (me.Charged) { Charge(ref inp); _slamDwell = 0; }
+        else
+        {
+            _held = false;
+            if (_shieldTo < _now)
+            {
+                if (me.ShotCount > 0 && me.FireCd <= 0 && _now >= _nextShot && GoodShot()) inp.Fire = true;
+                else if (me.SlamCd <= 0 && _now >= _slamNext && GoodSlam()) inp.Slam = true;
+            }
+        }
+    }
+
+    /// <summary>The craft a slug fired now would warn: the nearest one inside its narrow cone.</summary>
+    int InSights()
+    {
+        int best = -1; float bd = 260; var right = _me.Right;
+        for (int j = 0; j < _n; j++)
+        {
+            if (j == _i || !_sim.Craft[j].Active) continue;
+            var d = _sim.Craft[j].Pos - _me.Pos; float a = Vector3.Dot(d, _me.Fwd);
+            if (a < 3 || a > bd) continue;
+            if (MathF.Abs(Vector3.Dot(d, right)) < 4 + a * .03f) { bd = a; best = j; }
+        }
+        return best;
+    }
+
+    bool GoodShot()
+    {
+        int q = _board.Quarry(_i); if (q < 0) return false;
+        var me = _me; var kind = me.Shot(0); float d = _ds[q];
+        if (_shaken[q] || _down[q] || d < 7) return false;
+        float left = (float)(_sim.RaceLength - me.Progress) / MathF.Max(30, me.Speed); bool last = left < 14;
+        // A feud is worth waiting for: hold the shot while its target is still in reach ahead.
+        float patience = MathX.Lerp(2, 16, Profile.Vengeance);
+        if (Feud(q) < 1 && !last && _now - _loadedAt < patience)
+            for (int j = 0; j < _n; j++)
+                if (j != _i && j != q && !_out[j] && Feud(j) >= 1 && _ds[j] is > 0 and < 500) return false;
+        if (_shield[q] && !last && _skill.Aim > .4f) return false;
+        if (kind == PadKind.Hound)
+        {
+            if (_sim.HoundTarget(me) != q) return false;
+            // Hounds are the good ones: use them where they will arrive and matter.
+            float reach = MathX.Lerp(90, 170, _skill.Aim); bool worth = Feud(q) >= 1 || me.ShotCount >= 2 || _now - _loadedAt > 5 + 6 * _skill.Aim || last;
+            if (d < 16 || d > reach || !worth || FriendInLine(d)) return false;
+        }
+        else
+        {
+            if (InSights() != q || d > MathX.Lerp(70, 135, _skill.Aim)) return false;
+            if (_now - _aimAt > .35f) { _aimAt = _now; _aimErr = _rng.Gauss() * MathX.Lerp(6.5f, .5f, _skill.Aim) * MathF.Max(.35f, d / 80); }
+            // Lead: where will it be when the slug gets there, bend included?
+            ref readonly var o = ref _board.See(q, _lag); float late = _lag * Tuning.Dt, slug = MathF.Max(me.ForwardSpeed, _sim.TopSpeed * .5f) + Tuning.SlugSpeed * me.Stats.Rockets;
+            var r = _sim.Course.Routes[o.Route]; ref var f = ref r.Samples[Math.Min(r.Samples.Length - 1, (int)(o.S / r.SampleStep))];
+            float t = d / MathF.Max(40, slug - o.Speed) + late;
+            var there = o.Pos + o.Vel * t + f.Right * (.5f * f.Curvature * o.Speed * o.Speed * t * t) - me.Pos;
+            if (MathF.Abs(Vector3.Dot(there, me.Right) + _aimErr) > 2.5f || FriendInLine(d)) return false;
+        }
+        if (!_board.Hunt(_i, q, 1f)) return false;
+        _nextShot = _now + MathX.Lerp(4.5f, 1.3f, Profile.Aggression) * (Mind.Difficulty == Difficulty.Easy ? 1.8f : 1) * _rng.Range(.8f, 1.3f);
+        return true;
+    }
+
+    /// <summary>Allies in the line of fire always stop the shot.</summary>
+    bool FriendInLine(float reach)
+    {
+        for (int j = 0; j < _n; j++)
+        {
+            if (j == _i || !Friend(j) || !_sim.Craft[j].Active) continue;
+            var d = _sim.Craft[j].Pos - _me.Pos; float a = Vector3.Dot(d, _me.Fwd);
+            if (a > 0 && a < reach + 45 && MathF.Abs(Vector3.Dot(d, _me.Right)) < 7 + a * .05f) return true;
+        }
+        return false;
+    }
+
+    bool GoodSlam()
+    {
+        var me = _me; float reach = Tuning.SlamRadius * MathF.Sqrt(me.Stats.Slam) - .8f; int near = -1; float want = 0;
+        bool water = OnWater;
+        for (int j = 0; j < _n; j++)
+        {
+            var o = _sim.Craft[j];
+            if (j == _i || !o.Active) continue;
+            float l2 = Vector3.DistanceSquared(o.Pos, me.Pos);
+            if (l2 > reach * reach * 1.5f) continue;
+            if (Friend(j)) return false;                      // never catch a friend in it
+            if (!_board.Open(_i, j)) return false;            // nor pile on
+            if (l2 > reach * reach || _shield[j] || _shaken[j]) continue;
+            float w = Profile.Slam * .9f + Profile.Vengeance * MathF.Min(2, Feud(j)) * .3f + (j == _board.Quarry(_i) ? .15f : 0);
+            // Best when there is a wall right behind them.
+            float side = _lat[j] - me.Lat, room = _sim.Course.Main.Samples[0].Half; ref readonly var p = ref _book.Lines[me.RouteId].Near(o.S);
+            room = side > 0 ? p.Hi - _lat[j] : _lat[j] - p.Lo;
+            if (room < 6) w += .25f;
+            if (w > want) { want = w; near = j; }
+        }
+        if (near < 0 && water && _skill.Water > .4f) return GoodWall();
+        if (near < 0) { _slamDwell = 0; return false; }
+        _slamDwell += .05f;
+        if (_slamDwell < _lag * Tuning.Dt || want < .32f || !_rng.Chance(want * want * .5f)) return false;
+        if (!_board.Hunt(_i, near, .4f)) return false;
+        _slamNext = _now + _rng.Range(.5f, 5) * (1.1f - Profile.Slam); _slamDwell = 0;
+        return true;
+    }
+
+    /// <summary>On water a slam leaves a wall behind. Throw one up in front of whoever follows.</summary>
+    bool GoodWall()
+    {
+        for (int j = 0; j < _n; j++)
+        {
+            if (j == _i || _out[j] || _down[j]) continue;
+            if (_ds[j] is > -14 or < -75 || MathF.Abs(_lat[j] - _me.Lat) > 11) continue;
+            if (Friend(j)) return false;
+            if (_shaken[j] || !_board.Open(_i, j)) continue;
+            float want = (.15f + Profile.Slam * .5f + Profile.Defend * .3f + Profile.Vengeance * MathF.Min(2, Feud(j)) * .25f) * _skill.Water;
+            if (!_rng.Chance(want * .1f) || !_board.Hunt(_i, j, .6f)) continue;
+            _slamNext = _now + _rng.Range(2, 6); return true;
+        }
+        return false;
+    }
+
+    // ---------------------------------------------------------------- shield
+    void Guard(ref CraftInput inp)
+    {
+        var me = _me; if (me.State != CraftState.Racing) { _shieldTo = -1; return; }
+        var rs = _sim.Rockets;
+        for (int k = 0; k < rs.Count; k++)
+        {
+            var r = rs[k]; int t = r.Target; if (t < 0 || r.Dead || r.Owner == _i) continue;
+            bool mine = t == _i;
+            if (!mine && (r.TimeToTarget > 1.2f || Vector3.DistanceSquared(_sim.Craft[t].Pos, me.Pos) > 1.2f * Tuning.CoverRadius * Tuning.CoverRadius)) continue;
+            int slot = Array.IndexOf(_rkId, r.Id);
+            if (slot < 0) { slot = _rkAt; _rkAt = (_rkAt + 1) % _rkId.Length; Judge(slot, r.Id, t, mine); }
+            if (!_rkCare[slot] || _now < _rkSeen[slot] || r.TimeToTarget > _rkRaise[slot]) continue;
+            if (!mine && Vector3.Distance(_sim.Craft[t].Pos, me.Pos) > Tuning.CoverRadius - 1) continue;
+            _rkCare[slot] = false; _shieldTo = _now + MathF.Min(1.1f, r.TimeToTarget + .18f);
+        }
+        // The careful raise it when someone hostile sits right beside them.
+        if (_tick % 6 == 0 && Profile.Caution > .6f && _shieldTo < _now && me.ShieldTank > 1.6f && !me.Charged)
+            for (int j = 0; j < _n; j++)
+                if (j != _i && !_out[j] && !Friend(j) && MathF.Abs(_ds[j]) < 9 && MathF.Abs(_lat[j] - me.Lat) < 10 && _rng.Chance((Profile.Caution - .55f) * .06f * (1 + Feud(j)))) { _shieldTo = _now + .6f; break; }
+        inp.Shield = _shieldTo >= _now;
+        if (inp.Shield) inp.Fire = false;
+    }
+
+    /// <summary>First sight of a rocket: decide whether to react, and how fine to cut it.</summary>
+    void Judge(int slot, int id, int target, bool mine)
+    {
+        float sk = _skill.Shield; _rkId[slot] = id; _rkSeen[slot] = _now + _lag * Tuning.Dt * _rng.Range(.8f, 1.5f);
+        if (!mine)
+        {
+            // Friends first. The generous cover anyone they have nothing against.
+            float will = Friend(target) ? .35f + Profile.Loyalty * .65f : Feud(target) < .5f ? MathF.Max(0, Profile.Loyalty + Profile.Caution - 1.5f) * 1.4f : 0;
+            _rkCare[slot] = _me.ShieldTank > .9f && _rng.Chance(will * MathX.Lerp(.5f, 1, sk)); _rkRaise[slot] = .45f;
+            return;
+        }
+        float shaken = 1 + _pressure * Profile.Panic * 1.5f;
+        _rkCare[slot] = _rng.Chance(MathX.Lerp(.28f, .94f, sk)) && _me.ShieldTank > .3f;
+        bool fine = _rng.Chance(Profile.Showman * .7f + sk * .18f);
+        _rkRaise[slot] = fine ? .13f + _rng.Gauss() * MathX.Lerp(.17f, .05f, sk) * shaken : .3f + Profile.Caution * .35f + _rng.Gauss() * .08f;
+        // A fumble comes too late.
+        if (_rng.Chance(MathX.Lerp(.4f, .02f, sk) * shaken)) _rkRaise[slot] = _rng.Range(-.2f, .08f);
+    }
+
+    // ---------------------------------------------------------------- storm
+    /// <summary>A live charge: faster while it lasts. Pass it, carry it over the line for double points, or ground it in time.</summary>
+    void Charge(ref CraftInput inp)
+    {
+        var me = _me; float sk = _skill.Storm;
+        if (!_held)
+        {
+            _held = true; _heldSince = _now; _forLine = false;
+            float nerve = Profile.ChargeNerve;
+            // The nervous get rid of it at once. The rest ride the boost and trust their count, more or less.
+            _dumpAt = nerve < .15f ? _rng.Range(5f, 8.4f) : MathF.Max(.12f, MathX.Lerp(1.9f, .55f, nerve) + _rng.Gauss() * MathX.Lerp(.8f, .1f, sk));
+            _passAt = nerve < .15f ? 0 : MathX.Lerp(7.5f, 3.2f, nerve * sk);
+        }
+        if (_now - _heldSince < _lag * Tuning.Dt * 1.5f) return;
+        float left = (float)(_sim.RaceLength - me.Progress) / MathF.Max(30, me.Speed);
+        if (left < me.ChargeLeft - MathX.Lerp(.9f, .15f, sk) && Profile.ChargeNerve > .1f) _forLine = true;
+        else if (left > me.ChargeLeft) _forLine = false;
+        if (_forLine) return;
+        int t = _sim.PassTarget(me);
+        if (t >= 0 && !Friend(t) && _shieldTo < _now)
+        {
+            bool time = me.ChargeLeft < _passAt || (Feud(t) >= 1 && Profile.Vengeance > .3f);
+            if (time && _board.Open(_i, t) && _board.Hunt(_i, t, 1.5f)) { inp.Fire = true; return; }
+        }
+        if (me.ChargeLeft >= _dumpAt || me.SlamCd > 0) return;
+        // Grounding is a slam. Give a friend, or someone just hit, a moment to get clear if there is one to give.
+        if (me.ChargeLeft > .45f)
+            for (int j = 0; j < _n; j++)
+                if (j != _i && (Friend(j) || !_board.Open(_i, j)) && Vector3.DistanceSquared(_sim.Craft[j].Pos, me.Pos) < Tuning.SlamRadius * Tuning.SlamRadius * me.Stats.Slam) return;
+        inp.Slam = true;
+    }
+}

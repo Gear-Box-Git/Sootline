@@ -1,0 +1,45 @@
+using System.Text;
+using System.Text.Json;
+using Sootline.Core;
+namespace Sootline.Sim;
+
+/// <summary>Boils a campaign down to one page of Markdown and one JSON file.</summary>
+public static class Report
+{
+    static double Mean(IEnumerable<double> v) => v.DefaultIfEmpty(0).Average();
+    static double Pct(List<double> sorted, double p) => sorted.Count == 0 ? 0 : sorted[Math.Clamp((int)(p * (sorted.Count - 1) + .5), 0, sorted.Count - 1)];
+
+    public static string Markdown(RaceLog[] all, RunOptions o, double seconds)
+    {
+        var sb = new StringBuilder(); var bad = all.Where(r => r.Failure != null).ToArray(); var ok = all.Where(r => r.Failure == null).ToArray();
+        sb.AppendLine($"# Campaign: {all.Length} races, {o.Difficulty}, Seven plays {o.Seven}{(o.Grudges ? ", with grudges" : "")}{(o.Weapons ? "" : ", no weapons")}");
+        sb.AppendLine($"\n{seconds:F1} s wall time. Failures: {bad.Length}. Pilots cost {Mean(all.Select(r => r.ThinkMicros)):F2} us per craft per tick and allocate {Mean(all.Select(r => (double)r.ThinkBytes / Math.Max(1, r.Ticks))):F1} bytes per tick. Most hunters on one craft: {all.Max(r => r.MaxHunters)}.");
+        foreach (var g in bad.GroupBy(r => (r.Course, r.Class, r.Failure!.Split(" at ")[0])).Take(20)) sb.AppendLine($"- FAIL x{g.Count()} {g.Key.Course} {g.Key.Class}: {g.First().Failure} (seed {g.First().Seed})");
+        if (ok.Length == 0) return sb.ToString();
+
+        sb.AppendLine("\n## Races\n\n| Course | Class | Races | Winner s | First to last s (p10-p90) | 1-2 s | Mean gap s | Lead changes | Overtakes | Hits | Slam hits | Wrecks | Resets | Wall hits | Stuck s |\n|---|---|--:|--:|--:|--:|--:|--:|--:|--:|--:|--:|--:|--:|--:|");
+        foreach (var g in ok.GroupBy(r => (r.Course, r.Class)))
+        {
+            var spread = g.Select(r => (double)(r.Times[^1] - r.Times[0])).Order().ToList();
+            double S(Func<CraftLog, double> f) => Mean(g.Select(r => r.Craft.Sum(f)));
+            sb.AppendLine($"| {g.Key.Course} | {g.Key.Class} | {g.Count()} | {Mean(g.Select(r => (double)r.Times[0])):F1} | {spread.Average():F1} ({Pct(spread, .1):F1}-{Pct(spread, .9):F1}) | {Mean(g.Select(r => (double)(r.Times[1] - r.Times[0]))):F2} | {spread.Average() / 7:F2} | {Mean(g.Select(r => (double)r.LeadChanges)):F1} | {Mean(g.Select(r => (double)r.Overtakes)):F0} | {S(c => c.Hits):F1} | {S(c => c.SlamHits):F1} | {S(c => c.Wrecks):F1} | {S(c => c.Resets):F2} | {S(c => c.WallHits):F1} | {S(c => c.Stuck):F1} |");
+        }
+
+        sb.AppendLine("\n## Wins by course (%)\n"); var courses = ok.Select(r => r.Course).Distinct().ToArray();
+        sb.AppendLine($"| Pilot | All | {string.Join(" | ", courses)} | Podium | Mean place |\n|---|--:|{string.Concat(courses.Select(_ => "--:|"))}--:|--:|");
+        foreach (var p in RaceRun.Pilots)
+        {
+            var mine = ok.Select(r => (r.Course, c: r.Craft.First(c => c.Pilot == p))).ToArray();
+            string Win(string? k) { var m = mine.Where(x => k == null || x.Course == k).ToArray(); return $"{100.0 * m.Count(x => x.c.Place == 1) / m.Length:F0} ({m.Average(x => x.c.Place):F1})"; }
+            sb.AppendLine($"| {p} | {Win(null)} | {string.Join(" | ", courses.Select(Win))} | {100.0 * mine.Count(x => x.c.Place <= 3) / mine.Length:F0} | {mine.Average(x => x.c.Place):F2} |");
+        }
+
+        sb.AppendLine("\n## Behaviour per race\n");
+        var cols = new (string, Func<CraftLog, double>)[] { ("Fired", c => c.Fired), ("Hits", c => c.Hits), ("Taken", c => c.HitsTaken), ("On Seven", c => c.HitsOnSeven), ("Slams", c => c.Slams), ("Slam hits", c => c.SlamHits), ("Shields", c => c.Shields), ("Blocks", c => c.Blocks), ("Perfect", c => c.Perfects), ("Covers", c => c.Covers), ("Walls", c => c.WallHits), ("Bumps", c => c.Bumps), ("Wrecks", c => c.Wrecks), ("Resets", c => c.Resets), ("Branches", c => c.Branches), ("Air s", c => c.Air), ("Gates missed", c => c.GatesMissed), ("Water walls", c => c.WaterWalls), ("Strikes", c => c.Strikes), ("Passed", c => c.Passed), ("Grounded", c => c.Grounded), ("Burst", c => c.Burst), ("Charged finish", c => c.ChargedFinish ? 1 : 0), ("Led s", c => c.Lead) };
+        sb.AppendLine($"| Pilot | {string.Join(" | ", cols.Select(c => c.Item1))} |\n|---|{string.Concat(cols.Select(_ => "--:|"))}");
+        foreach (var p in RaceRun.Pilots) { var mine = ok.Select(r => r.Craft.First(c => c.Pilot == p)).ToArray(); sb.AppendLine($"| {p} | {string.Join(" | ", cols.Select(k => mine.Average(k.Item2).ToString("F2")))} |"); }
+        return sb.ToString();
+    }
+
+    public static string Json(RaceLog[] all, RunOptions o) => JsonSerializer.Serialize(new { options = o, races = all }, new JsonSerializerOptions { IncludeFields = true, WriteIndented = false, NumberHandling = System.Text.Json.Serialization.JsonNumberHandling.AllowNamedFloatingPointLiterals, Converters = { new System.Text.Json.Serialization.JsonStringEnumConverter() } });
+}

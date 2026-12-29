@@ -1,0 +1,233 @@
+using System.Numerics;
+namespace Sootline.Core;
+
+/// <summary>
+/// A rival at the controls. It drives only through CraftInput and decides only from what someone in the seat could
+/// see: other craft are remembered a reaction time ago and extrapolated, turbo tanks and shot racks of others are never read.
+/// Three layers: choose (10 Hz: lane, route, quarry), fight (20 Hz: fire, slam, charge), and steer (every tick).
+/// No allocation after construction. Other parts: RivalPilot.Lanes.cs and RivalPilot.Fight.cs.
+/// </summary>
+public sealed partial class RivalPilot : IPilot
+{
+    public RivalProfile Profile { get; }
+    public RivalMind Mind { get; }
+    /// <summary>Shared by the whole field.</summary>
+    public HuntBoard Board => _board;
+    readonly RaceSim _sim; readonly HuntBoard _board; readonly LineBook _book; readonly Rng _rng; readonly Craft _me;
+    readonly int _n, _i; readonly Skill _skill; readonly float _drive, _top; readonly int _lag;
+
+    // What this pilot believes about the others, refreshed at 10 Hz. Ds is metres ahead along the main route.
+    readonly float[] _ds, _lat, _spd, _latV; readonly bool[] _same, _shield, _down, _shaken, _charged, _out;
+
+    int _tick; float _now, _go;
+    float _off, _offV, _goal;             // lane offset from the ideal line, eased
+    float _wander, _wanderTo, _slip, _slipTime; // hand error, and the big mistakes
+    float _lift, _brakeSlip, _freeze, _freezeYaw;
+    float _pressure; int _corner, _route; int _hits; readonly int[] _landed;
+    readonly float _blend, _trustScale; float _nerveNow = 1;
+
+    public RivalPilot(RaceSim sim, int craft, RivalProfile profile, RivalMind mind, HuntBoard board)
+    {
+        _sim = sim; _i = craft; _me = sim.Craft[craft]; Profile = profile; Mind = mind; _board = board; _n = sim.Craft.Length;
+        _book = LineBook.For(sim.Course, sim.Config.Class); _top = sim.TopSpeed * _me.Stats.Speed;
+        _rng = new Rng(sim.Config.Seed * 7919 + (ulong)craft * 104729 + 17);
+        _skill = profile.SkillAt(mind.Difficulty, sim.Course.Place);
+        // Everyone has good days and bad days.
+        _drive = Math.Clamp(_skill.Drive + _rng.Gauss() * .05f, .05f, 1f);
+        _lag = (int)MathX.Lerp(26, 9, _skill.Nerve); _blend = MathX.Lerp(.62f, 1f, MathF.Min(1, _drive * 1.12f));
+        _trustScale = MathF.Pow(_top / 80, 1.4f);
+        _go = MathX.Lerp(.42f, .06f, _skill.Nerve) * _rng.Range(.6f, 1.4f);
+        _ds = new float[_n]; _lat = new float[_n]; _spd = new float[_n]; _latV = new float[_n]; _landed = new int[_n];
+        _same = new bool[_n]; _shield = new bool[_n]; _down = new bool[_n]; _shaken = new bool[_n]; _charged = new bool[_n]; _out = new bool[_n];
+        _tick = craft; _off = _goal = _me.Lat - _book.Main.Near(_me.S).Y * _blend;
+        PlanTurbo(); PlanRoutes();
+    }
+
+    public CraftInput Think(RaceSim sim, Craft me)
+    {
+        _board.Refresh(); _now = sim.Time; _tick++;
+        if (!sim.Started || me.State is CraftState.Eliminated) return default;
+        if (me.Finished) return Coast();
+        if (sim.Clock < _go) return default;
+        var inp = new CraftInput();
+        if (me.RouteId != _route) SwitchRoute();
+        bool choose = _tick % 6 == 0;
+        if (choose) { Look(); Feel(); Choose(); }
+        if (_sim.Config.Weapons)
+        {
+            if (choose) PickQuarry();
+            if (_tick % 3 == 0) Fight(ref inp);
+            Guard(ref inp);
+        }
+        Steer(ref inp);
+        inp.Turbo = WantTurbo(choose);
+        return inp;
+    }
+
+    /// <summary>One line of inner state for tools.</summary>
+    public string Trace() => $"s {_me.S:F0} lat {_me.Lat:F1} goal {_goal:F1} off {_off:F1} slip {_slip:F1} wander {_wander:F1} fork {_fork} open {_forkOpen} quarry {_board.Quarry(_i)} pressure {_pressure:F2} h {_me.Height:F1} v {_me.Speed:F0} air {_me.Airborne}";
+
+    bool Friend(int j) => Mind.Ally(j) || (_me.Team >= 0 && _sim.Craft[j].Team == _me.Team);
+
+    /// <summary>Updates beliefs about the others from sightings a reaction time old, carried forward by eye.</summary>
+    void Look()
+    {
+        float late = _lag * Tuning.Dt, blur = (1 - _skill.Nerve) * .8f; bool closed = _sim.Course.Main.Closed; float L = _sim.Course.LapLength;
+        for (int j = 0; j < _n; j++)
+        {
+            if (j == _i) continue;
+            ref readonly var o = ref _board.See(j, _lag);
+            float d = (float)(o.Progress - _me.Progress) + o.Speed * late;
+            if (closed) d = MathX.LoopDelta(0, d, L);
+            _ds[j] = d; _spd[j] = o.Speed; _latV[j] = o.LatSpeed; _lat[j] = o.Lat + o.LatSpeed * late + (blur > .1f ? _rng.Range(-blur, blur) : 0);
+            _same[j] = o.Route == _me.RouteId; _shield[j] = o.Shield; _down[j] = o.Down; _shaken[j] = o.Shaken; _charged[j] = o.Charged; _out[j] = o.Out;
+        }
+    }
+
+    /// <summary>Pressure, temper and the mistakes they cause.</summary>
+    void Feel()
+    {
+        const float dt = .1f;
+        float push = 0;
+        for (int j = 0; j < _n; j++)
+            if (j != _i && _ds[j] is < 2 and > -28 && !_out[j]) push = MathF.Max(push, .45f + .08f * MathF.Max(0, Mind.Grudge[j]));
+        if (_me.Charged) push += .3f;
+        if (_me.HitSlow > 0) push += .5f;
+        _pressure = MathX.Damp(_pressure, MathF.Min(1, push), push > _pressure ? .7f : .35f, dt);
+
+        // Who hit me, and did I pay someone back?
+        int hits = _board.HitCount[_i];
+        if (hits != _hits)
+        {
+            _hits = hits; int by = _board.LastHitBy[_i];
+            if (by >= 0 && by != _i && !Friend(by)) Mind.Debt[by] = MathF.Min(3, Mind.Debt[by] + .2f + Profile.Vengeance * 1.3f);
+        }
+        for (int j = 0; j < _n; j++)
+        {
+            int l = _board.Landed[_i * _n + j];
+            if (l != _landed[j]) { _landed[j] = l; Mind.Debt[j] = MathF.Max(0, Mind.Debt[j] - 1); }
+        }
+
+        float shake = 1 + _pressure * Profile.Panic * 2.6f;
+        if (_rng.Chance(dt * 1.1f)) _wanderTo = _rng.Gauss() * MathX.Lerp(1.9f, .15f, _drive) * MathF.Min(1.8f, shake);
+        _wander = MathX.Damp(_wander, _wanderTo, 1.4f, dt);
+        _slipTime -= dt; if (_slipTime <= 0) _slip = MathX.Damp(_slip, 0, 2f, dt);
+
+        // Each corner is one chance to get it wrong.
+        var line = _book.Lines[_me.RouteId]; ref readonly var p = ref line.Near(_me.S + _me.Speed * .45f);
+        if (p.Corner == _corner) return;
+        _corner = p.Corner; _nerveNow = 1 + _rng.Gauss() * MathX.Lerp(.16f, .06f, _drive) - _pressure * Profile.Panic * .2f;
+        if (_corner == 0) return;
+        float miss = (1 - _drive) * (1 - _drive);
+        if (_rng.Chance(miss * 1.25f * MathF.Min(1.5f, shake))) _lift = _rng.Range(.2f, .75f) * (1.25f - _drive); // eases off, not trusting the grip
+        if (_rng.Chance(MathF.Min(.5f, (.02f + miss * .3f) * (.45f + Profile.Sloppy * 1.3f) * shake)))
+        {
+            float outward = -MathF.Sign(line.Route.Samples[line.Index(_me.S + _me.Speed * .8f, out _)].Curvature);
+            switch (_rng.Int(3))
+            {
+                case 0: _freeze = _rng.Range(.25f, .55f); _freezeYaw = _me.Steer; break;                      // turns in late
+                case 1: _slip = outward * _rng.Range(4, 9); _slipTime = _rng.Range(.7f, 1.4f); break;         // runs wide
+                default: _brakeSlip = _rng.Range(.15f, .4f); break;                                            // stabs the brake
+            }
+        }
+    }
+
+    void SwitchRoute()
+    {
+        _route = _me.RouteId; var line = _book.Lines[_route]; line.Path(_me.S, out float y, out float dy, out _);
+        _off = _me.Lat - y * _blend; _offV = 0; _goal = 0; _corner = 0;
+        if (_route != 0) _fork = -1;
+    }
+
+    /// <summary>Tracks the line plus the chosen lane: position error sets a course, course sets a heading, heading sets the stick.</summary>
+    void Steer(ref CraftInput inp)
+    {
+        const float dt = Tuning.Dt; var me = _me; var line = _book.Lines[me.RouteId];
+        int i = line.Index(me.S, out float f); ref var a = ref line.Route.Samples[i]; ref var b = ref line.Route.Samples[line.Next(i)];
+        var fwd = Vector3.Lerp(a.Fwd, b.Fwd, f); var right = Vector3.Lerp(a.Right, b.Right, f);
+        float vx = Vector3.Dot(me.Vel, fwd), vy = Vector3.Dot(me.Vel, right), v = MathF.Max(vx, 12);
+        float ff = Vector3.Dot(me.Fwd, fwd), fr = Vector3.Dot(me.Fwd, right);
+        float psi = ff > .5f ? fr / ff : MathF.Atan2(fr, ff);
+
+        float w = 2.1f + _drive * .9f;
+        _offV += (w * w * (_goal - _off) - 2 * w * _offV) * dt; _off += _offV * dt;
+
+        const float Lead = .17f; float s2 = me.S + v * Lead;
+        line.Path(s2, out float y, out float dy, out float k);
+        int i2 = line.Index(s2, out _); ref var p2 = ref line.Points[i2]; float kc = line.Route.Samples[i2].Curvature;
+        float want = y * _blend + _off + _wander + _slip;
+        float slope = dy * _blend + _offV / v;
+        if (_forkOpen == 0)
+        {
+            // No wind-up: the lane never asks for more than the road has.
+            float roomL = p2.Lo - .4f - y * _blend, roomR = p2.Hi + .4f - y * _blend;
+            if (_off > roomR) { _off = roomR; _offV = MathF.Min(_offV, 0); } else if (_off < roomL) { _off = roomL; _offV = MathF.Max(_offV, 0); }
+            want = y * _blend + _off + _wander + _slip; slope = dy * _blend + _offV / v;
+            // At the edge of the safe corridor, follow the edge.
+            ref var p3 = ref line.Points[line.Next(i2)]; float step = line.Route.SampleStep;
+            if (want > p2.Hi) { want = p2.Hi; slope = MathF.Min(slope, (p3.Hi - p2.Hi) / step); } else if (want < p2.Lo) { want = p2.Lo; slope = MathF.Max(slope, (p3.Lo - p2.Lo) / step); }
+        }
+        k = MathX.Lerp(kc, k, _blend);
+        float grip = Tuning.Grip * me.Stats.Grip * (line.Route.Samples[i].Kind == SurfaceKind.Water ? .8f : 1);
+        float err = want - (me.Lat + vy * Lead);
+        float course = slope + Math.Clamp(err / (v * .8f), -.3f, .3f);
+        float nose = me.Airborne ? course : course + k * v / grip;
+        float auth = MathX.Lerp(Tuning.YawLow, Tuning.YawHigh, MathX.Clamp01(me.Speed / Tuning.ClassSpeed[3])) * MathF.Sqrt(me.Stats.Grip);
+        float yaw = k * v + 4.6f * (nose - psi);
+        if (me.Airborne) auth *= .55f;
+        float st = yaw / auth; st += (st - me.Steer) * .35f;
+        if (_freeze > 0) { _freeze -= dt; st = _freezeYaw; }
+        inp.Steer = Math.Clamp(st, -1, 1);
+        float over = MathF.Abs(yaw) - auth * .97f;
+        if (over > 0 && me.Speed > 25 && !me.Airborne && _freeze <= 0)
+        {
+            float ab = MathX.Clamp01(over / Tuning.AirBrakeYaw);
+            if (yaw < 0) inp.AirLeft = ab; else inp.AirRight = ab;
+        }
+
+        // Speed: flat out unless the notes say otherwise.
+        float limit = p2.V;
+        if (limit < _top * 1.2f) limit *= MathX.Lerp(.84f, 1.01f, _drive);
+        // Trust in the grip: a novice will not carry full speed through a bend that would have held.
+        float trust = _nerveNow * MathX.Lerp(15, 57, _drive) * _trustScale, bend = MathF.Abs(p2.K);
+        if (bend > .002f && limit > 40) limit = MathF.Min(limit, MathF.Max(40, MathF.Sqrt(trust / bend)));
+        if (_lineCap > 0) limit = MathF.Min(limit, _lineCap);
+        inp.Accel = 1;
+        if (_lift > 0) { _lift -= dt; inp.Accel = 0; }
+        if (_brakeSlip > 0) { _brakeSlip -= dt; inp.Accel = 0; inp.Brake = .5f; }
+        if (me.Speed > limit) { inp.Accel = 0; if (me.Speed > p2.V) inp.Brake = MathF.Max(inp.Brake, MathX.Clamp01((me.Speed - p2.V) / 9f + .1f)); }
+        // Facing the wrong way: kill the speed and swing round on the air brake.
+        if (MathF.Abs(psi) > 1.1f)
+        {
+            inp.Steer = -MathF.Sign(psi); inp.AirLeft = psi > 0 ? 1 : 0; inp.AirRight = psi > 0 ? 0 : 1;
+            inp.Brake = me.ForwardSpeed > 25 ? 1 : 0; inp.Accel = me.ForwardSpeed > 25 ? 0 : .5f;
+        }
+    }
+
+    /// <summary>After the flag: roll on, keep to one side, bother nobody.</summary>
+    CraftInput Coast()
+    {
+        var inp = new CraftInput();
+        if (_me.RouteId != _route) SwitchRoute();
+        _goal = (_i % 2 == 0 ? -1 : 1) * 4; _wander = _slip = _lift = _brakeSlip = _freeze = 0; _forkOpen = 0; _fork = -1; _lineCap = 0;
+        Steer(ref inp);
+        if (_sim.Course.Main.Closed) inp.Accel = MathF.Min(inp.Accel, .8f);
+        else { inp.Accel = 0; inp.Brake = _me.ForwardSpeed > 3 ? 1 : 0; } // open courses run out of road
+        return inp;
+    }
+}
+
+/// <summary>Builds the opposition for a race.</summary>
+public static class Rivals
+{
+    /// <summary>One pilot per craft, all sharing one hunt board. mind may return null for a rival with no history. Slots of human players can be ignored.</summary>
+    public static RivalPilot[] Field(RaceSim sim, Difficulty difficulty, Func<int, RivalMind?>? mind = null, Func<int, RivalProfile?>? profile = null)
+    {
+        var board = new HuntBoard(sim, difficulty); var p = new RivalPilot[sim.Craft.Length];
+        for (int i = 0; i < p.Length; i++)
+            p[i] = new RivalPilot(sim, i, profile?.Invoke(i) ?? RivalProfile.Get(sim.Craft[i].PilotId), mind?.Invoke(i) ?? new RivalMind(p.Length, difficulty), board);
+        return p;
+    }
+    
+
+}
