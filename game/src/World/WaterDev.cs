@@ -6,18 +6,19 @@ namespace Sootline.Game;
 /// <summary>
 /// Developer switches for judging the sea. Never active in play.
 /// --wall "ahead,age[,spent]" raises a wall in front of the first craft. --eye "x,y,z,tx,ty,tz" puts the camera at an
-/// offset from that craft (right, up, forward) and looks at another. --watercheck compares drawn height with physics. --waterstats prints upload cost.
+/// offset from that craft (right, up, forward) and looks at another. --spy "s,lat,y,s,lat,y" does the same in
+/// course distances. --watercheck compares drawn height with physics. --waterstats prints upload cost.
 /// </summary>
 public partial class WaterDev(RaceSim sim, WaterView view, ShaderMaterial mat) : Node
 {
-    readonly LaunchArgs _a = new(OS.GetCmdlineUserArgs()); int _frame, _sent; double _ms, _worst; SubViewport? _probe;
-    public static bool Wanted => new LaunchArgs(OS.GetCmdlineUserArgs()) is var a && (a.Has("wall") || a.Has("eye") || a.Has("watercheck") || a.Has("waterstats"));
+    readonly LaunchArgs _a = new(OS.GetCmdlineUserArgs()); int _frame, _sent; double _ms, _worst, _best = 99; SubViewport? _probe;
+    public static bool Wanted => new LaunchArgs(OS.GetCmdlineUserArgs()) is var a && (a.Has("wall") || a.Has("eye") || a.Has("spy") || a.Has("watercheck") || a.Has("waterstats"));
     float[] Nums(string k) => [.. _a.Get(k, "").Split(',').Select(s => float.Parse(s, CultureInfo.InvariantCulture))];
-    public override void _Ready() { ProcessPriority = 100; if (_a.Has("watercheck")) { view.GetNode<Node3D>("WallSpray").Visible = false; Probe(); } }
+    public override void _Ready() { ProcessPriority = 100; if (_a.Has("waterstats")) { var (p, u) = view.TimeTile(); GD.Print($"waterstats: one tile packs in {p * 1000:F1} us and uploads in {u * 1000:F1} us at best"); } if (_a.Has("watercheck")) { view.GetNode<Node3D>("WallSpray").Visible = false; foreach (var n in view.GetParent().GetChildren()) if (n is GeometryInstance3D or GateBuoys) ((Node3D)n).Visible = false; Probe(); } }
     public override void _Process(double delta)
     {
         var c = sim.Craft[0]; _frame++;
-        if (_a.Has("waterstats")) { if (_frame > 5) { _sent += view.Sent; _ms += view.SendMs; _worst = Math.Max(_worst, view.SendMs); } if (_frame % 60 == 0) GD.Print($"waterstats: frame {_frame}, tiles {_sent / (_frame - 5f):F1}, upload {_ms / (_frame - 5):F3} ms, worst {_worst:F3} ms, race time {sim.Clock:F1}"); return; }
+        if (_a.Has("waterstats")) { if (_frame > 5) { _sent += view.Sent; _ms += view.SendMs; _worst = Math.Max(_worst, view.SendMs); _best = Math.Min(_best, view.Sent > 0 ? view.SendMs / view.Sent : 99); } if (_frame % 20 == 0) GD.Print($"waterstats: frame {_frame}, tiles {_sent / (_frame - 5f):F1}, upload {_ms / (_frame - 5):F3} ms, worst {_worst:F3} ms, best per tile {_best:F3} ms, race time {sim.Clock:F1}"); return; }
         Node n = this; while (n is not RaceView) n = n.GetParent();
         if (_a.Has("watercheck") && _frame == 1) { ((RaceView)n).FastForward(_a.Num("skip", 60)); ((RaceView)n).Paused = true; return; }
         ((RaceView)n).Paused = true;
@@ -33,6 +34,11 @@ public partial class WaterDev(RaceSim sim, WaterView view, ShaderMaterial mat) :
             var e = Nums("eye"); var b = Conv.BasisOf(new Vector3(c.Fwd.X, 0, c.Fwd.Z).Normalized(), Vector3.Up); var o = c.Pos.G();
             foreach (var k in GetTree().Root.FindChildren("*", "Camera3D", true, false))
                 if (k is ChaseCamera cam) cam.LookAtFromPosition(o + b * new Vector3(e[0], e[1], -e[2]), o + b * new Vector3(e[3], e[4], -e[5]));
+        }
+        if (_a.Has("spy"))
+        {
+            var e = Nums("spy"); Vector3 P(int i) { var f = sim.Course.Main.At(e[i]); var p = (f.Pos + f.Right * e[i + 1]).G(); p.Y = view.Field.BaseY + e[i + 2]; return p; }
+            foreach (var k in GetTree().Root.FindChildren("*", "Camera3D", true, false)) if (k is ChaseCamera cam) cam.LookAtFromPosition(P(0), P(3));
         }
         if (_probe != null) { var p = c.Pos; _at = new(p.X, p.Z); _cam.LookAtFromPosition(new(p.X, 120, p.Z), new(p.X, 0, p.Z), Vector3.Forward); }
         if (_probe != null && _frame == 16) Compare();

@@ -1,5 +1,6 @@
 using System.Runtime.InteropServices;
 using Godot;
+using Vec = System.Numerics.Vector<float>;
 using Sootline.Core;
 namespace Sootline.Game;
 
@@ -13,7 +14,7 @@ public partial class WaterView : Node3D
     readonly RaceSim _sim; readonly WaterField _w; readonly ShaderMaterial _mat;
     readonly Texture2DArray _grid = new(); readonly Image[] _images = new Image[Side * Side];
     readonly byte[] _bytes = new byte[Edge * Edge * 4]; readonly bool[] _dirty = new bool[Side * Side];
-    readonly List<ShaderMaterial> _readers = []; readonly System.Half[] _collar = new System.Half[WaterField.N * WaterField.N];
+    readonly List<ShaderMaterial> _readers = []; readonly float[] _collar = new float[WaterField.N * WaterField.N];
     readonly Vector4[] _wallA = new Vector4[8], _wallB = new Vector4[8];
     readonly WaterDev? _dev; int _next; float _lastTime = -1; double _shown;
     /// <summary>Surface time being drawn, between the last two ticks. Floating scenery uses it too.</summary>
@@ -51,7 +52,7 @@ public partial class WaterView : Node3D
         for (int z = I(at.Y - reach - _w.Origin.Y); z <= I(at.Y + reach - _w.Origin.Y); z++) for (int x = I(at.X - reach - _w.Origin.X); x <= I(at.X + reach - _w.Origin.X); x++)
             {
                 float d = new Vector2(_w.Origin.X + (x + .5f) * _w.Cell - at.X, _w.Origin.Y + (z + .5f) * _w.Cell - at.Y).Length() - radius;
-                _collar[z * N + x] = System.Half.Max(_collar[z * N + x], (System.Half)(.72f * (1 - MathX.SmoothStep(.5f, 5f, d))));
+                _collar[z * N + x] = Math.Max(_collar[z * N + x], .72f * (1 - MathX.SmoothStep(.5f, 5f, d)));
             }
         int I(float m) => Math.Clamp((int)(m / _w.Cell), 0, WaterField.N - 1);
     }
@@ -103,16 +104,31 @@ public partial class WaterView : Node3D
         int At(float m) => Math.Clamp((int)(m / _w.Cell) / Tile, 0, Side - 1);
     }
 
-    /// <summary>Copies one tile and its border into the staging bytes as half floats.</summary>
+    /// <summary>Copies one tile and its border into the staging bytes as half floats, height in the low half of each texel and foam in the high.</summary>
     void Fill(int tile)
     {
-        const int N = WaterField.N; var o = MemoryMarshal.Cast<byte, System.Half>(_bytes.AsSpan());
-        int tx = tile % Side * Tile - 1, tz = tile / Side * Tile - 1; var h = _w.Total; var f = _w.Foam; var c = _collar;
-        for (int z = 0, k = 0; z < Edge; z++)
+        const int N = WaterField.N; var o = MemoryMarshal.Cast<byte, uint>(_bytes.AsSpan()); int w = Vec.Count;
+        int tx = tile % Side * Tile - 1, tz = tile / Side * Tile - 1; float[] h = _w.Total, f = _w.Foam, c = _collar; bool inside = tx >= 0 && tx + Edge <= N;
+        for (int z = 0; z < Edge; z++)
         {
-            int row = Math.Clamp(tz + z, 0, N - 1) * N;
-            for (int x = 0; x < Edge; x++) { int i = row + Math.Clamp(tx + x, 0, N - 1); o[k++] = (System.Half)h[i]; var q = (System.Half)f[i]; o[k++] = q > c[i] ? q : c[i]; }
+            int row = Math.Clamp(tz + z, 0, N - 1) * N, x = 0; var line = o.Slice(z * Edge, Edge);
+            if (inside)
+                for (; x <= Edge - w; x += w) { int i = row + tx + x; (Pack(new Vec(h, i)) | System.Numerics.Vector.ShiftLeft(Pack(System.Numerics.Vector.Max(new Vec(f, i), new Vec(c, i))), 16)).CopyTo(line[x..]); }
+            for (; x < Edge; x++) { int i = row + Math.Clamp(tx + x, 0, N - 1); line[x] = System.BitConverter.HalfToUInt16Bits((System.Half)h[i]) | (uint)System.BitConverter.HalfToUInt16Bits((System.Half)Math.Max(f[i], c[i])) << 16; }
         }
+    }
+    /// <summary>Float to half for ordinary values: scaling by 2^-112 lines the exponents up, then the spare bits are rounded off.</summary>
+    static System.Numerics.Vector<uint> Pack(Vec v)
+    {
+        var bits = System.Numerics.Vector.AsVectorUInt32(v); var sign = System.Numerics.Vector.ShiftRightLogical(bits & new System.Numerics.Vector<uint>(0x80000000), 16);
+        var small = System.Numerics.Vector.AsVectorUInt32(System.Numerics.Vector.Abs(v) * new Vec(1.925929944387236e-34f)); return sign | System.Numerics.Vector.ShiftRightLogical(small + new System.Numerics.Vector<uint>(0x1000), 13);
+    }
+    /// <summary>Best-case milliseconds to pack one tile and to hand it to the driver. The minimum ignores other work on a shared machine.</summary>
+    internal (double pack, double send) TimeTile()
+    {
+        double p = 99, u = 99; for (int i = 0; i < 1500; i++) { long t = System.Diagnostics.Stopwatch.GetTimestamp(); Fill(9 + i % 40); p = Math.Min(p, System.Diagnostics.Stopwatch.GetElapsedTime(t).TotalMilliseconds); }
+        for (int i = 0; i < 60; i++) { Fill(9); long t = System.Diagnostics.Stopwatch.GetTimestamp(); _images[9].SetData(Edge, Edge, false, Image.Format.Rgh, _bytes); _grid.UpdateLayer(_images[9], 9); u = Math.Min(u, System.Diagnostics.Stopwatch.GetElapsedTime(t).TotalMilliseconds); }
+        return (p, u);
     }
 
     /// <summary>Nested square rings. Each has cells twice the size of the one inside it. The shader places and lifts them.</summary>
