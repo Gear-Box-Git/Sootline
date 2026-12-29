@@ -19,12 +19,15 @@ public sealed partial class RivalPilot : IPilot
     // What this pilot believes about the others, refreshed at 10 Hz. Ds is metres ahead along the main route.
     readonly float[] _ds, _lat, _spd, _latV; readonly bool[] _same, _shield, _down, _shaken, _charged, _out;
 
+    /// <summary>How much a pilot's driving varies from race to race.</summary>
+    const float Form = .13f;
+
     int _tick; float _now, _go;
     float _off, _offV, _goal;             // lane offset from the ideal line, eased
     float _wander, _wanderTo, _slip, _slipTime; // hand error, and the big mistakes
     float _lift, _brakeSlip, _freeze, _freezeYaw;
     float _pressure; int _corner, _route; int _hits; readonly int[] _landed;
-    readonly float _blend, _trustScale; float _nerveNow = 1;
+    readonly float _blend, _trustScale; float _nerveNow = 1; readonly float _habit, _tow;
 
     public RivalPilot(RaceSim sim, int craft, RivalProfile profile, RivalMind mind, HuntBoard board)
     {
@@ -33,8 +36,9 @@ public sealed partial class RivalPilot : IPilot
         _rng = new Rng(sim.Config.Seed * 7919 + (ulong)craft * 104729 + 17);
         _skill = profile.SkillAt(mind.Difficulty, sim.Course.Place);
         // Everyone has good days and bad days.
-        _drive = Math.Clamp(_skill.Drive + _rng.Gauss() * .05f, .05f, 1f);
+        _drive = Math.Clamp(_skill.Drive + Math.Clamp(_rng.Gauss(), -1.7f, 1.7f) * Form, .05f, 1f);
         _lag = (int)MathX.Lerp(26, 9, _skill.Nerve); _blend = MathX.Lerp(.62f, 1f, MathF.Min(1, _drive * 1.12f));
+        _habit = _rng.Gauss() * 1.2f; _tow = .8f + .8f * _drive;
         _trustScale = MathF.Pow(_top / 80, 1.4f);
         _go = MathX.Lerp(.42f, .06f, _skill.Nerve) * _rng.Range(.6f, 1.4f);
         _ds = new float[_n]; _lat = new float[_n]; _spd = new float[_n]; _latV = new float[_n]; _landed = new int[_n];
@@ -127,7 +131,7 @@ public sealed partial class RivalPilot : IPilot
             {
                 case 0: _freeze = _rng.Range(.25f, .55f); _freezeYaw = _me.Steer; break;                      // turns in late
                 case 1: _slip = outward * _rng.Range(4, 9); _slipTime = _rng.Range(.7f, 1.4f); break;         // runs wide
-                default: _brakeSlip = _rng.Range(.15f, .4f); break;                                            // stabs the brake
+                default: _brakeSlip = _rng.Range(.3f, .8f); break;                                            // stabs the brake
             }
         }
     }
@@ -150,7 +154,8 @@ public sealed partial class RivalPilot : IPilot
         float psi = ff > .5f ? fr / ff : MathF.Atan2(fr, ff);
 
         float w = 2.1f + _drive * .9f;
-        _offV += (w * w * (_goal - _off) - 2 * w * _offV) * dt; _off += _offV * dt;
+        _offV += (w * w * (_goal - _off) - 2 * w * _offV) * dt; 
+        float cap = MathF.Min(9, v * .12f); _offV = Math.Clamp(_offV, -cap, cap); _off += _offV * dt;
 
         const float Lead = .17f; float s2 = me.S + v * Lead;
         line.Path(s2, out float y, out float dy, out float k);
@@ -189,12 +194,12 @@ public sealed partial class RivalPilot : IPilot
         float limit = p2.V;
         if (limit < _top * 1.2f) limit *= MathX.Lerp(.84f, 1.01f, _drive);
         // Trust in the grip: a novice will not carry full speed through a bend that would have held.
-        float trust = _nerveNow * MathX.Lerp(15, 57, _drive) * _trustScale, bend = MathF.Abs(p2.K);
+        float trust = _nerveNow * MathF.Max(17, 100 * _drive * _drive - 4) * _trustScale, bend = MathF.Abs(p2.K);
         if (bend > .002f && limit > 40) limit = MathF.Min(limit, MathF.Max(40, MathF.Sqrt(trust / bend)));
         if (_lineCap > 0) limit = MathF.Min(limit, _lineCap);
         inp.Accel = 1;
         if (_lift > 0) { _lift -= dt; inp.Accel = 0; }
-        if (_brakeSlip > 0) { _brakeSlip -= dt; inp.Accel = 0; inp.Brake = .5f; }
+        if (_brakeSlip > 0) { _brakeSlip -= dt; inp.Accel = 0; inp.Brake = .6f; }
         if (me.Speed > limit) { inp.Accel = 0; if (me.Speed > p2.V) inp.Brake = MathF.Max(inp.Brake, MathX.Clamp01((me.Speed - p2.V) / 9f + .1f)); }
         // Facing the wrong way: kill the speed and swing round on the air brake.
         if (MathF.Abs(psi) > 1.1f)

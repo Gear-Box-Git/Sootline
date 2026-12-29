@@ -33,7 +33,7 @@ public sealed class HuntBoard
         _sim = sim; _n = sim.Craft.Length; _seen = new Sighting[_n * Memory];
         _quarry = new int[_n]; Array.Fill(_quarry, -1); _until = new float[_n]; _calm = new float[_n];
         HitCount = new int[_n]; LastHitBy = new int[_n]; Landed = new int[_n * _n];
-        _breather = difficulty switch { Difficulty.Easy => 9f, Difficulty.Normal => 5.5f, _ => 3.5f };
+        _breather = difficulty switch { Difficulty.Easy => 9f, Difficulty.Normal => 5f, _ => 4f };
     }
 
     /// <summary>Called by every rival; does its work once per tick.</summary>

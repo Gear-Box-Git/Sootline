@@ -71,9 +71,13 @@ public sealed partial class RivalPilot
 
     bool GoodShot()
     {
-        int q = _board.Quarry(_i); if (q < 0) return false;
-        var me = _me; var kind = me.Shot(0); float d = _ds[q];
-        if (_shaken[q] || _down[q] || d < 7) return false;
+        // The quarry if it is in front of the barrel, otherwise whoever is, if that is fair game.
+        var me = _me; var kind = me.Shot(0); int q = kind == PadKind.Hound ? _sim.HoundTarget(me) : InSights();
+        if (q < 0 || Friend(q) || !_board.Open(_i, q)) return false;
+        float d = _ds[q];
+        // Nobody respects a shot that cannot be answered, except the reckless.
+        float fair = (kind == PadKind.Hound ? 22 : 25) * (1.25f - Profile.Slam * .75f);
+        if (_shaken[q] || _down[q] || d < fair) return false;
         float left = (float)(_sim.RaceLength - me.Progress) / MathF.Max(30, me.Speed); bool last = left < 14;
         // A feud is worth waiting for: hold the shot while its target is still in reach ahead.
         float patience = MathX.Lerp(2, 16, Profile.Vengeance);
@@ -83,14 +87,13 @@ public sealed partial class RivalPilot
         if (_shield[q] && !last && _skill.Aim > .4f) return false;
         if (kind == PadKind.Hound)
         {
-            if (_sim.HoundTarget(me) != q) return false;
             // Hounds are the good ones: use them where they will arrive and matter.
             float reach = MathX.Lerp(90, 170, _skill.Aim); bool worth = Feud(q) >= 1 || me.ShotCount >= 2 || _now - _loadedAt > 5 + 6 * _skill.Aim || last;
-            if (d < 16 || d > reach || !worth || FriendInLine(d)) return false;
+            if (d > reach || !worth || FriendInLine(d)) return false;
         }
         else
         {
-            if (InSights() != q || d > MathX.Lerp(70, 135, _skill.Aim)) return false;
+            if (d > MathX.Lerp(70, 135, _skill.Aim)) return false;
             if (_now - _aimAt > .35f) { _aimAt = _now; _aimErr = _rng.Gauss() * MathX.Lerp(6.5f, .5f, _skill.Aim) * MathF.Max(.35f, d / 80); }
             // Lead: where will it be when the slug gets there, bend included?
             ref readonly var o = ref _board.See(q, _lag); float late = _lag * Tuning.Dt, slug = MathF.Max(me.ForwardSpeed, _sim.TopSpeed * .5f) + Tuning.SlugSpeed * me.Stats.Rockets;
@@ -99,8 +102,23 @@ public sealed partial class RivalPilot
             var there = o.Pos + o.Vel * t + f.Right * (.5f * f.Curvature * o.Speed * o.Speed * t * t) - me.Pos;
             if (MathF.Abs(Vector3.Dot(there, me.Right) + _aimErr) > 2.5f || FriendInLine(d)) return false;
         }
-        if (!_board.Hunt(_i, q, 1f)) return false;
+        if (!OnlyOneInLine(q, d, kind) || !_board.Hunt(_i, q, 1f)) return false;
         _nextShot = _now + MathX.Lerp(4.5f, 1.3f, Profile.Aggression) * (Mind.Difficulty == Difficulty.Easy ? 1.8f : 1) * _rng.Range(.8f, 1.3f);
+        return true;
+    }
+
+    /// <summary>The lock is taken as the shot leaves. If someone else could slip into it, wait: shots go to the chosen quarry or nobody.</summary>
+    bool OnlyOneInLine(int q, float d, PadKind kind)
+    {
+        float reach = Vector3.Distance(_sim.Craft[q].Pos, _me.Pos) + 5;
+        for (int j = 0; j < _n; j++)
+        {
+            if (j == _i || j == q || !_sim.Craft[j].Active) continue;
+            if (kind == PadKind.Hound) { if (_ds[j] > 0 && MathF.Abs(_ds[j] - d) < 3) return false; continue; }
+            // A slug goes for the nearest craft in its path, so nobody protected may be near that path.
+            var to = _sim.Craft[j].Pos - _me.Pos; float a = Vector3.Dot(to, _me.Fwd);
+            if (a > 0 && a < reach && !_board.Open(_i, j) && MathF.Abs(Vector3.Dot(to, _me.Right)) < 6 + a * .05f) return false;
+        }
         return true;
     }
 
@@ -118,7 +136,7 @@ public sealed partial class RivalPilot
 
     bool GoodSlam()
     {
-        var me = _me; float reach = Tuning.SlamRadius * MathF.Sqrt(me.Stats.Slam) - .8f; int near = -1; float want = 0;
+        var me = _me; float reach = Tuning.SlamRadius * MathF.Sqrt(me.Stats.Slam) - .8f; int near = -1, crowd = 0; float want = 0;
         bool water = OnWater;
         for (int j = 0; j < _n; j++)
         {
@@ -129,7 +147,8 @@ public sealed partial class RivalPilot
             if (Friend(j)) return false;                      // never catch a friend in it
             if (!_board.Open(_i, j)) return false;            // nor pile on
             if (l2 > reach * reach || _shield[j] || _shaken[j]) continue;
-            float w = Profile.Slam * .9f + Profile.Vengeance * MathF.Min(2, Feud(j)) * .3f + (j == _board.Quarry(_i) ? .15f : 0);
+            crowd++;
+            float w = Profile.Slam * .8f + Profile.Vengeance * MathF.Min(2, Feud(j)) * .3f + (j == _board.Quarry(_i) ? .15f : 0);
             // Best when there is a wall right behind them.
             float side = _lat[j] - me.Lat, room = _sim.Course.Main.Samples[0].Half; ref readonly var p = ref _book.Lines[me.RouteId].Near(o.S);
             room = side > 0 ? p.Hi - _lat[j] : _lat[j] - p.Lo;
@@ -138,10 +157,12 @@ public sealed partial class RivalPilot
         }
         if (near < 0 && water && _skill.Water > .4f) return GoodWall();
         if (near < 0) { _slamDwell = 0; return false; }
+        if (crowd > 2) return false;
+        if (crowd > 1) want -= (1.3f - Profile.Slam) * .4f; // catching bystanders only makes enemies
         _slamDwell += .05f;
-        if (_slamDwell < _lag * Tuning.Dt || want < .32f || !_rng.Chance(want * want * .5f)) return false;
+        if (_slamDwell < _lag * Tuning.Dt || !_rng.Chance((want - .45f) * .025f)) return false;
         if (!_board.Hunt(_i, near, .4f)) return false;
-        _slamNext = _now + _rng.Range(.5f, 5) * (1.1f - Profile.Slam); _slamDwell = 0;
+        _slamNext = _now + _rng.Range(10, 30) * (1.5f - Profile.Slam); _slamDwell = 0;
         return true;
     }
 
@@ -180,7 +201,7 @@ public sealed partial class RivalPilot
         // The careful raise it when someone hostile sits right beside them.
         if (_tick % 6 == 0 && Profile.Caution > .6f && _shieldTo < _now && me.ShieldTank > 1.6f && !me.Charged)
             for (int j = 0; j < _n; j++)
-                if (j != _i && !_out[j] && !Friend(j) && MathF.Abs(_ds[j]) < 9 && MathF.Abs(_lat[j] - me.Lat) < 10 && _rng.Chance((Profile.Caution - .55f) * .06f * (1 + Feud(j)))) { _shieldTo = _now + .6f; break; }
+                if (j != _i && !_out[j] && !Friend(j) && MathF.Abs(_ds[j]) < 9 && MathF.Abs(_lat[j] - me.Lat) < 10 && _rng.Chance((Profile.Caution - .55f) * .012f * (1 + Feud(j)))) { _shieldTo = _now + .6f; break; }
         inp.Shield = _shieldTo >= _now;
         if (inp.Shield) inp.Fire = false;
     }

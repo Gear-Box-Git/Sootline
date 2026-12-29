@@ -7,7 +7,7 @@ namespace Sootline.Sim;
 public sealed class CraftLog
 {
     public string Pilot = ""; public int Place, Grid; public float Time, BestLap; public bool Finished;
-    public int Hits, HitsTaken, HitsOnSeven, Fired, Slams, SlamHits, Shields, Blocks, Perfects, Covers, WallHits, Wrecks, Resets, Bumps, Launches, Branches, GatesMissed, WaterWalls, WaterWallHits;
+    public int Hits, HitsTaken, HitsOnSeven, Fired, Slams, SlamHits, Shields, Blocks, Perfects, Covers, WallHits, Wrecks, Resets, Bumps, Launches, Branches, Pads, GatesMissed, WaterWalls, WaterWallHits;
     public int Strikes, Passed, Grounded, Burst; public bool ChargedFinish;
     public float Stuck, Air, Lead;
 }
@@ -83,6 +83,7 @@ public static class RaceRun
     {
         switch (e.Kind)
         {
+            case Ev.PadTaken: if (e.Value < 2) c[e.A].Pads++; break;
             case Ev.Fired: c[e.A].Fired++; break;
             case Ev.RocketHit: if (grid[e.B] == "seven") c[e.A].HitsOnSeven++; break;
             case Ev.RocketBlocked: c[e.A].Blocks++; break;

@@ -71,7 +71,7 @@ public sealed partial class RivalPilot
         var me = _me; var line = _book.Lines[me.RouteId]; float v = MathF.Max(25, me.Speed), H = v * 1.7f;
         ref readonly var here = ref line.Near(me.S); ref readonly var mid = ref line.Near(me.S + H * .5f); ref readonly var far = ref line.Near(me.S + H);
         float turn = line.TurnAhead(me.S, H);
-        _laneCount = 0; Lane(0); Lane(_goal); Lane(-4); Lane(4);
+        _laneCount = 0; Lane(_habit); Lane(_goal); Lane(-4); Lane(4);
         bool water = _sim.Water != null && line.Route.Samples[line.Index(me.S, out _)].Kind == SurfaceKind.Water;
         if (water) { Lane(-8); Lane(8); }
         for (int j = 0; j < _n; j++)
@@ -95,6 +95,10 @@ public sealed partial class RivalPilot
             Lane(ps[i].Lat - line.Near(me.S + d).Y * _blend);
         }
 
+        // Do not sit on someone's exhaust: ease off until there is a lane.
+        for (int j = 0; j < _n; j++)
+            if (j != _i && _same[j] && !_out[j] && _ds[j] is > 3 and < 12 && MathF.Abs(_lat[j] - me.Lat) < 4.2f && v > _spd[j] + 1) _lineCap = MathF.Max(30, _spd[j] + (_ds[j] - 9) * .8f);
+
         float best = float.MaxValue, pick = _goal; int q = _board.Quarry(_i);
         float lead = me.S + v * .3f; line.Path(lead, out float yNow, out _, out _);
         for (int c = 0; c < _laneCount; c++)
@@ -102,7 +106,7 @@ public sealed partial class RivalPilot
             float o = _lanes[c];
             float mEff = Math.Clamp(mid.Y * _blend + o, mid.Lo, mid.Hi) - mid.Y * _blend, fEff = Math.Clamp(far.Y * _blend + o, far.Lo, far.Hi) - far.Y * _blend;
             float eff = (mEff + fEff) * .5f, off = MathF.Abs(o - mEff);
-            float cost = MathF.Max(.1f * MathF.Abs(eff), -turn * eff) + off * .25f;
+            float cost = MathF.Max(.1f * MathF.Abs(eff - _habit), -turn * eff) + off * .25f;
             float move = o - _off; cost += MathF.Min(6, move * move / 320) + (MathF.Abs(o - _goal) > .5f ? .35f : 0);
 
             for (int j = 0; j < _n; j++)
@@ -116,7 +120,7 @@ public sealed partial class RivalPilot
                 {
                     float t = (d - 5) / MathF.Max(.5f, close);
                     if (sep < 5.2f && (t < 2.6f || _down[j])) cost += (1.5f + MathF.Max(0, close) * .9f) * (1 - sep / 5.2f) * (_down[j] ? 2.5f : 1) + (d < 12 ? 2 : 0);
-                    else if (sep < 3.2f && d < Tuning.DraftLength - 2 && close < 5) cost -= 1.6f * _drive;                    // tow
+                    else if (sep < 3.2f && d < Tuning.DraftLength - 2 && close < 5) cost -= _tow * _drive;                    // tow
                     if (j == q && me.ShotCount > 0 && me.Shot(0) == PadKind.Slug && d < 120 && sep < 3) cost -= Profile.Aggression * 2.5f; // line up the shot
                 }
                 else if (d > -7)
@@ -124,7 +128,7 @@ public sealed partial class RivalPilot
                     // Alongside. Do not steer through anyone unless that is the point.
                     float now = _lat[j] - me.Lat, then = theirs - mine;
                     if (now * then < 0 && MathF.Abs(now) > 2) cost += 14;
-                    else if (sep < 5.2f) cost += (5.2f - sep) * 2.2f * (1.2f - Profile.Slam * .7f) + (friend ? 3 : 0);
+                    else if (sep < 5.2f) cost += (5.2f - sep) * 3f * (1.2f - Profile.Slam * .6f) + (friend ? 3 : 0);
                     if (!friend && sep is > 4.5f and < 9 && _me.SlamCd < .6f) cost -= Profile.Slam * (1.6f + grudge * .3f);
                 }
                 else if (sep < 3.5f && d > -30 && !friend && _spd[j] > v - 4) cost -= Profile.Defend * (1.2f + .3f * grudge);          // shut the door

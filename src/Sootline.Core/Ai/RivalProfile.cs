@@ -63,7 +63,7 @@ public sealed record RivalProfile
         // Takes the jump because the crowd is watching.
         new() { Id = "silas", Edge = new(.04f, 0, .12f, .03f, 0, .15f), Aggression = .5f, Vengeance = .25f, Slam = .25f, Defend = .3f, Loyalty = .3f, Daring = 1, Showman = 1, Caution = .1f, Panic = .2f, Sloppy = .4f, Impulse = .35f, Greed = .45f, ChargeNerve = .85f },
         // Fast, rude and often in a wall.
-        new() { Id = "latch", Edge = new(.08f, -.1f, -.2f, 0, -.1f, .1f), Aggression = 1, Vengeance = .4f, Slam = 1, Defend = .5f, Loyalty = .15f, Daring = .75f, Showman = .15f, Caution = .05f, Panic = .35f, Sloppy = .9f, Impulse = .9f, Greed = .8f, ChargeNerve = .7f },
+        new() { Id = "latch", Edge = new(.03f, -.1f, -.2f, 0, -.1f, .1f), Aggression = 1, Vengeance = .4f, Slam = 1, Defend = .5f, Loyalty = .15f, Daring = .75f, Showman = .15f, Caution = .05f, Panic = .35f, Sloppy = .9f, Impulse = .9f, Greed = .8f, ChargeNerve = .7f },
         // Ordinary elsewhere. In the storm, a master.
         new() { Id = "quill", Edge = new(-.02f, .05f, .05f, -.08f, .4f, .2f), Home = Place.Works, HomeEdge = .16f, Aggression = .4f, Vengeance = .3f, Slam = .2f, Defend = .3f, Loyalty = .4f, Daring = .4f, Showman = .2f, Caution = .45f, Panic = .1f, Sloppy = .25f, Impulse = .1f, Greed = .4f, ChargeNerve = 1 },
         // Ordinary on dry land. Reads water like print.
@@ -81,7 +81,7 @@ public sealed record RivalProfile
     public static RivalProfile Get(string id) => All.TryGetValue(id, out var p) ? p : All["seven"];
 
     /// <summary>Base skill of a rival at each difficulty.</summary>
-    public static float Level(Difficulty d) => d switch { Difficulty.Easy => .3f, Difficulty.Normal => .6f, _ => .88f };
+    public static float Level(Difficulty d) => d switch { Difficulty.Easy => .36f, Difficulty.Normal => .6f, _ => .88f };
 
     public Skill SkillAt(Difficulty d, Place place)
     {
