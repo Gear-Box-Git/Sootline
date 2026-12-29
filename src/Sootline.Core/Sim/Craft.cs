@@ -83,4 +83,6 @@ public sealed class Rocket
     public Vector3 Pos, Vel; public int RouteId; public float S, Lat, Age; public bool Dead;
     /// <summary>Seconds until it reaches its target at current closing speed. Large when not closing.</summary>
     public float TimeToTarget = 99;
+    /// <summary>Its target has been sent an Ev.Warning.</summary>
+    public bool Warned;
 }

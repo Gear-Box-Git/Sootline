@@ -111,10 +111,9 @@ public sealed partial class RaceSim
         // Steering
         float steerIn = Math.Clamp(inp.Steer, -1, 1);
         c.Steer = MathX.Damp(c.Steer, steerIn, MathF.Abs(steerIn) > MathF.Abs(c.Steer) ? Tuning.SteerRate : Tuning.SteerReturn, dt);
-        float spd01 = MathX.Clamp01(c.Speed / Tuning.ClassSpeed[3]);
         float ab = MathX.Clamp01(inp.AirRight) - MathX.Clamp01(inp.AirLeft);
         float both = MathF.Min(MathX.Clamp01(inp.AirRight), MathX.Clamp01(inp.AirLeft));
-        float yaw = c.Steer * MathX.Lerp(Tuning.YawLow, Tuning.YawHigh, spd01) * MathF.Sqrt(c.Stats.Grip) + ab * Tuning.AirBrakeYaw * MathX.Clamp01(c.Speed / 25f);
+        float yaw = c.Steer * Handling.Yaw(c.Speed) * MathF.Sqrt(c.Stats.Grip) + ab * Tuning.AirBrakeYaw * MathX.Clamp01(c.Speed / 25f);
         if (c.Airborne) yaw *= .55f;
         if (c.Speed < 6) yaw *= c.Speed / 6;
         yaw += c.Wobble * .5f * MathF.Sin(Time * 17f + c.Index * 2);
@@ -261,12 +260,12 @@ public sealed partial class RaceSim
                     c.Vel -= f.Right * (side * into * (1 + Tuning.WallBounce));
                     float scrub = MathX.Clamp01(into / 45f);
                     var fw = f.Fwd * Vector3.Dot(c.Vel, f.Fwd);
-                    c.Vel -= fw * (scrub * Tuning.WallScrub + .0035f);
+                    c.Vel -= fw * (scrub * Tuning.WallScrub + Tuning.WallGrind * dt);
                     // Glance off: nose swings back along the wall so contact is never sticky.
                     float want = Vector3.Dot(c.Fwd, f.Right) * side;
                     if (want > 0) c.Fwd = MathX.SafeNormalize(c.Fwd - f.Right * (side * want * .5f), f.Fwd);
                     if (into > 1.5f) Emit(Ev.WallHit, c.Index, v: MathX.Clamp01(into / 30f), pos: c.Pos + f.Right * (side * Tuning.CraftRadius));
-                    if (c.ShoveTime > 0 && into > 8 && c.ShoveBy >= 0) { c.ShoveTime = 0; Damage(c, 13f, c.ShoveBy); }
+                    IntoWall(c, into);
                 }
             }
         }
@@ -280,7 +279,7 @@ public sealed partial class RaceSim
             if (into > 0)
             {
                 c.Vel += nn * (into * 1.3f); c.Vel *= 1 - .5f * MathX.Clamp01(into / 60f);
-                Emit(Ev.WallHit, c.Index, v: MathX.Clamp01(into / 40f), pos: c.Pos - nn * Tuning.CraftRadius);
+                Emit(Ev.WallHit, c.Index, v: MathX.Clamp01(into / 40f), pos: c.Pos - nn * Tuning.CraftRadius); IntoWall(c, into);
             }
         }
 

@@ -10,12 +10,13 @@ sootsim race  [course] [class] [--seed S] [--difficulty easy|normal|hard] [--sev
 sootsim batch [--races N] [--courses all|test|id,id] [--class all|rated,..] [--seed S] [--difficulty ..] [--seven ..] [--grudges] [--threads N] [--out folder]
 sootsim line  [course] [class] [--step n]   racing line, corners, jumps and branches
 sootsim solo  [course] [class] [--races N] [--log] [--trace]   lone pace by skill level, with wall hits or a full trace
+sootsim handling [--feel] [--courses all|id,id] [--class ..] [--races N]   stick response, and drivers with and without lifting and air brakes
 Races is per course and class. Courses starting with t- are small test courses.
 """;
 if (args.Length == 0) { Console.WriteLine(Usage); return 0; }
 string? Opt(string k) { int i = Array.IndexOf(args, "--" + k); return i >= 0 && i + 1 < args.Length ? args[i + 1] : null; }
 bool Flag(string k) => Array.IndexOf(args, "--" + k) >= 0;
-var plain = new List<string>(); for (int i = 1; i < args.Length; i++) { if (!args[i].StartsWith("--")) plain.Add(args[i]); else if (args[i] is not ("--grudges" or "--log" or "--no-weapons" or "--trace")) i++; }
+var plain = new List<string>(); for (int i = 1; i < args.Length; i++) { if (!args[i].StartsWith("--")) plain.Add(args[i]); else if (args[i] is not ("--grudges" or "--log" or "--no-weapons" or "--trace" or "--feel")) i++; }
 var opt = new RunOptions(Enum.Parse<Difficulty>(Opt("difficulty") ?? "normal", true), Opt("seven") ?? "average", Flag("grudges"), !Flag("no-weapons"), int.Parse(Opt("laps") ?? "0"));
 ulong seed = ulong.Parse(Opt("seed") ?? "1");
 SpeedClass Class(string s) => Enum.Parse<SpeedClass>(s, true);
@@ -75,6 +76,13 @@ switch (args[0])
                 }
                 Console.WriteLine($"skill {k:F2}: {time / done:F2} s, best lap {best / done:F2}, driven {dist / races:F0} m, walls {walls / races:F1}, resets {lost / races:F1}, gates missed {missed / races:F1}, air {air / races:F1} s, finished {done}/{races}");
             }
+            return 0;
+        }
+    case "handling":
+        {
+            // Stick response on an empty pan, then what lifting and air brakes are worth.
+            HandlingBench.Feel(); if (Flag("feel")) return 0; Console.WriteLine();
+            var which = Opt("courses") ?? "all"; HandlingBench.Styles_(which == "all" ? CourseLibrary.Ids.Where(i => i != "haul").ToArray() : which.Split(','), Opt("class") is { } k ? [.. k.Split(',').Select(Class)] : Enum.GetValues<SpeedClass>(), int.Parse(Opt("races") ?? "4"));
             return 0;
         }
     default: Console.WriteLine(Usage); return 1;

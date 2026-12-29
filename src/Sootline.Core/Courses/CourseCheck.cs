@@ -16,22 +16,32 @@ public sealed class RoutePilot(int branch, float approachLane = 0, float branchL
         if (me.RouteId == branch)
         {
             if (me.S + look < b.Length) return Aim(me, b.At(me.S + look), branchLane * MathF.Max(0, b.At(me.S + look).Half - 3.2f), at);
-            return Aim(me, main.At(b.MainEnd + me.S + look - b.Length), 0, at);
+            var on = main.At(b.MainEnd + me.S + look - b.Length); return Aim(me, on, Merge(main, b, me.S + look - b.Length), at);
         }
         float side = MathF.Sign(Vector3.Dot(b.At(MathF.Max(1, b.JoinIn)).Pos - main.At(b.MainIn).Pos, main.At(b.MainIn).Right));
-        if (_was || rel < -220 || rel > b.MainIn - b.MainStart) return _cruise.Think(sim, me) with { Turbo = false };
-        if (rel < -130) return Aim(me, main.At(mainS + look), approachLane, at);
+        float past = main.Closed ? MathX.LoopDelta(b.MainEnd, mainS, main.Length) : mainS - b.MainEnd;
+        if (_was && past > -40 && past + look < MergeOver) return Aim(me, main.At(mainS + look), Merge(main, b, past + look), at);
+        if (_was || rel < -340 || rel > b.MainIn - b.MainStart) return _cruise.Think(sim, me) with { Turbo = false };
+        // Drift across in good time: at speed nobody can swerve into a mouth.
+        if (rel + look < -60) { var f = main.At(mainS + look); return Aim(me, f, MathX.Lerp(approachLane, side * (f.Half - 3.4f), MathX.SmoothStep(-300, -60, rel + look)), at); }
         // Take the outside edge of the road before the mouth, then follow the branch and lean on its side so the change-over happens early.
         if (rel + look < 0) { var f = main.At(mainS + look); return Aim(me, f, side * (f.Half - 3.4f), at); }
         return Aim(me, b.At(b.FromMain(b.MainStart + rel + look)), side * MathF.Min(3, b.At(0).Half * .3f), at);
     }
+    const float MergeOver = 240;
+    /// <summary>Lane d metres past the join: from where the branch came out, easing to the middle.</summary>
+    static float Merge(Route main, Route b, float d)
+    {
+        var f = main.At(b.MainEnd); return Vector3.Dot(b.At(b.Length).Pos - f.Pos, f.Right) * (1 - MathX.SmoothStep(0, MergeOver, d));
+    }
     static CraftInput Aim(Craft me, TrackFrame f, float lane, Route r)
     {
         var to = f.Pos + f.Right * lane - me.Pos;
-        float ang = MathF.Atan2(Vector3.Dot(to, me.Right), Vector3.Dot(to, me.Fwd)), ab = MathX.Clamp01((MathF.Abs(ang) - .16f) * 5);
+        float ang = MathF.Atan2(Vector3.Dot(to, me.Right), Vector3.Dot(to, me.Fwd));
+        var (steer, ab) = Handling.Pursue(ang, to.Length(), me.Speed, me.Stats.Grip);
         float curv = 0; for (int i = 0; i < 6; i++) curv = MathF.Max(curv, MathF.Abs(r.At(me.S + me.Speed * i * .24f).Curvature));
-        float safe = MathF.Sqrt(120f / MathF.Max(1e-4f, curv));
-        return new CraftInput { Accel = me.Speed > safe * 1.06f ? 0 : 1, Brake = me.Speed > safe * 1.12f ? .7f : 0, Steer = Math.Clamp(ang * 3.6f, -1, 1), AirLeft = ang < 0 ? ab : 0, AirRight = ang > 0 ? ab : 0 };
+        float safe = Handling.CornerSpeed(curv, 1, 1);
+        return new CraftInput { Accel = me.Speed > safe * 1.06f ? 0 : 1, Brake = me.Speed > safe * 1.12f ? .7f : 0, Steer = steer, AirLeft = MathF.Max(0, -ab), AirRight = MathF.Max(0, ab) };
     }
 }
 

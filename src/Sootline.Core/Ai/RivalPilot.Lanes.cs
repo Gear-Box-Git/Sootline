@@ -79,6 +79,9 @@ public sealed partial class RivalPilot
         var me = _me; var line = _book.Lines[me.RouteId]; float v = MathF.Max(25, me.Speed), H = v * 1.7f;
         ref readonly var here = ref line.Near(me.S); ref readonly var mid = ref line.Near(me.S + H * .5f); ref readonly var far = ref line.Near(me.S + H);
         float turn = line.TurnAhead(me.S, H);
+        // How much of the craft the bends ahead already use. Near the limit there is nothing left for changing lanes.
+        float hold = 999; for (int k = 0; k < 8; k++) hold = MathF.Min(hold, line.Near(me.S + H * k * .11f).V);
+        float busy = MathX.Clamp01((v / (hold * _bite) - .72f) / .22f);
         _laneCount = 0; Lane(_habit); Lane(_goal); Lane(-4); Lane(4);
         bool water = _sim.Water != null && line.Route.Samples[line.Index(me.S, out _)].Kind == SurfaceKind.Water;
         if (water) { Lane(-8); Lane(8); }
@@ -115,13 +118,13 @@ public sealed partial class RivalPilot
             float mEff = Math.Clamp(mid.Y * _blend + o, mid.Lo, mid.Hi) - mid.Y * _blend, fEff = Math.Clamp(far.Y * _blend + o, far.Lo, far.Hi) - far.Y * _blend;
             float eff = (mEff + fEff) * .5f, off = MathF.Abs(o - mEff);
             float cost = MathF.Max(.1f * MathF.Abs(eff - _habit), -turn * eff) + off * .25f;
-            float move = o - _off; cost += MathF.Min(6, move * move / 320) + (MathF.Abs(o - _goal) > .5f ? .35f : 0);
+            float move = o - _off; cost += busy * MathF.Max(0, MathF.Abs(move) - 1) * 2.2f + MathF.Min(6, move * move / 320) + (MathF.Abs(o - _goal) > .5f ? .35f : 0);
 
             for (int j = 0; j < _n; j++)
             {
                 if (j == _i || _out[j] || !_same[j]) continue;
                 float d = _ds[j]; if (d < -40 || d > 95) continue;
-                ref readonly var at = ref line.Near(me.S + MathF.Max(0, d));
+                int ai = line.Index(me.S + MathF.Max(0, d), out _); ref readonly var at = ref line.Points[ai]; float half = line.Route.Samples[ai].Half;
                 float mine = Math.Clamp(at.Y * _blend + o, at.Lo, at.Hi), close = v - _spd[j], theirs = _lat[j] + _latV[j] * .35f, sep = MathF.Abs(mine - theirs);
                 float grudge = MathF.Max(0, Mind.Grudge[j]) + Mind.Debt[j]; bool friend = Friend(j);
                 if (d > 7)
@@ -141,14 +144,17 @@ public sealed partial class RivalPilot
                 }
                 else if (sep < 3.5f && d > -30 && !friend && _spd[j] > v - 4) cost -= Profile.Defend * (1.2f + .3f * grudge);          // shut the door
                 if (friend && MathF.Abs(d) < 25 && sep is > 5 and < 10) cost -= Profile.Loyalty * 1.4f;                               // stay in reach to cover
-                if (j == q && Profile.Slam > .4f && d is > -8 and < 28 && sep is > 4.5f and < 9) cost -= Profile.Slam * 2.4f;
+                if (j == q && Profile.Slam > .4f && d is > -8 and < 28 && sep is > 4.5f and < 9)
+                    cost -= Profile.Slam * (2.4f + (!water && half - Tuning.CraftRadius - theirs * MathF.Sign(theirs - mine) < WallReach ? 2 : 0));       // on their inside, with the wall beyond them
+                // The careful do not sit between a wall and someone who might slam.
+                if (!water && !friend && MathF.Abs(d) < 9 && sep < 9 && half - Tuning.CraftRadius - mine * MathF.Sign(mine - theirs) < 4) cost += (.5f + grudge * .3f) * (.4f + Profile.Caution);
                 if (me.Charged && Profile.ChargeNerve > .4f && !friend && !_charged[j] && MathF.Abs(d) < 32 && sep < 4.5f) cost -= Profile.ChargeNerve * 2.6f;
             }
             for (int k = 0; k < pads; k++)
             {
                 var pd = ps[pad[k]]; ref readonly var at = ref line.Near(me.S + padD[k]);
                 float miss = MathF.Abs(Math.Clamp(at.Y * _blend + o, at.Lo, at.Hi) - pd.Lat);
-                if (miss > 2.6f || MathF.Abs(o - _off) > padD[k] * .13f + 1.5f) continue;
+                if (miss > 2.6f || MathF.Abs(o - _off) > padD[k] * .13f * (1 - .7f * busy) + 1.5f) continue;
                 float worth = pd.Kind == PadKind.Turbo ? 9 * _drive : (2.2f + 5.5f * Profile.Greed) * (me.ShotCount == 0 ? 1.2f : .75f);
                 cost -= worth * (1 - miss * .12f);
             }

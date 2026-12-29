@@ -20,25 +20,25 @@ public sealed partial class RivalPilot : IPilot
     readonly float[] _ds, _lat, _spd, _latV; readonly bool[] _same, _shield, _down, _shaken, _charged, _out;
 
     /// <summary>How much a pilot's driving varies from race to race.</summary>
-    const float Form = .1f;
+    const float Form = .12f;
 
     int _tick; float _now, _go;
     float _off, _offV, _goal;             // lane offset from the ideal line, eased
     float _wander, _wanderTo, _slip, _slipTime; // hand error, and the big mistakes
     float _lift, _brakeSlip, _freeze, _freezeYaw;
     float _pressure; int _corner, _route; int _hits; readonly int[] _landed;
-    readonly float _blend; float _nerveNow = 1; readonly float _habit, _tow;
+    readonly float _blend; float _nerveNow = 1; readonly float _habit, _tow, _bite;
 
     public RivalPilot(RaceSim sim, int craft, RivalProfile profile, RivalMind mind, HuntBoard board)
     {
         _sim = sim; _i = craft; _me = sim.Craft[craft]; Profile = profile; Mind = mind; _board = board; _n = sim.Craft.Length;
         _book = LineBook.For(sim.Course, sim.Config.Class); _top = sim.TopSpeed * _me.Stats.Speed;
         _rng = new Rng(sim.Config.Seed * 7919 + (ulong)craft * 104729 + 17);
-        _skill = profile.SkillAt(mind.Difficulty, sim.Course.Place);
+        _skill = profile.SkillAt(mind.Level ?? RivalProfile.Level(mind.Difficulty), sim.Course.Place);
         // Everyone has good days and bad days.
         _drive = Math.Clamp(_skill.Drive + Math.Clamp(_rng.Gauss(), -1.7f, 1.7f) * Form, .05f, 1f);
         _lag = (int)MathX.Lerp(26, 9, _skill.Nerve); _blend = MathX.Lerp(.62f, 1f, MathF.Min(1, _drive * 1.12f));
-        _habit = _rng.Gauss() * 1.2f; _tow = .8f + .8f * _drive;
+        _bite = LineBook.Trust(profile.AirBrake); _habit = _rng.Gauss() * 1.2f; _tow = .8f + .8f * _drive;
         _go = MathX.Lerp(.42f, .06f, _skill.Nerve) * _rng.Range(.6f, 1.4f);
         _ds = new float[_n]; _lat = new float[_n]; _spd = new float[_n]; _latV = new float[_n]; _landed = new int[_n];
         _same = new bool[_n]; _shield = new bool[_n]; _down = new bool[_n]; _shaken = new bool[_n]; _charged = new bool[_n]; _out = new bool[_n];
@@ -189,7 +189,7 @@ public sealed partial class RivalPilot : IPilot
             if (then > w4.Hi) course -= MathF.Min(.35f, (then - w4.Hi) / (v * See) * 1.6f); else if (then < w4.Lo) course += MathF.Min(.35f, (w4.Lo - then) / (v * See) * 1.6f);
         }
         float nose = me.Airborne ? course : course + k * v / grip;
-        float auth = MathX.Lerp(Tuning.YawLow, Tuning.YawHigh, MathX.Clamp01(me.Speed / Tuning.ClassSpeed[3])) * MathF.Sqrt(me.Stats.Grip);
+        float auth = Handling.Yaw(me.Speed) * MathF.Sqrt(me.Stats.Grip);
         float yaw = k * v + 4.6f * (nose - psi);
         if (me.Airborne) auth *= .55f;
         float st = yaw / auth; st += (st - me.Steer) * .35f;
@@ -198,12 +198,12 @@ public sealed partial class RivalPilot : IPilot
         float over = MathF.Abs(yaw) - auth * .97f;
         if (over > 0 && me.Speed > 25 && !me.Airborne && _freeze <= 0)
         {
-            float ab = MathX.Clamp01(over / Tuning.AirBrakeYaw);
+            float ab = MathX.Clamp01(over / Tuning.AirBrakeYaw) * Profile.AirBrake;
             if (yaw < 0) inp.AirLeft = ab; else inp.AirRight = ab;
         }
 
         // Speed: flat out unless the notes say otherwise.
-        float limit = p2.V;
+        float limit = p2.V * _bite;
         if (limit < _top * 1.2f) limit *= MathX.Lerp(.84f, 1.01f, _drive);
         // Trust in the grip: a novice will not carry full speed through a bend that would have held.
         float bend = MathF.Abs(p2.K);
@@ -213,7 +213,7 @@ public sealed partial class RivalPilot : IPilot
         inp.Accel = 1;
         if (_lift > 0) { _lift -= dt; inp.Accel = 0; }
         if (_brakeSlip > 0) { _brakeSlip -= dt; inp.Accel = 0; inp.Brake = .6f; }
-        if (me.Speed > limit) { inp.Accel = 0; if (me.Speed > p2.V) inp.Brake = MathF.Max(inp.Brake, MathX.Clamp01((me.Speed - p2.V) / 9f + .1f)); }
+        if (me.Speed > limit) { inp.Accel = 0; if (me.Speed > p2.V * _bite) inp.Brake = MathF.Max(inp.Brake, MathX.Clamp01((me.Speed - p2.V * _bite) / 9f + .1f)); }
         // Facing the wrong way: kill the speed and swing round on the air brake.
         if (MathF.Abs(psi) > 1.1f)
         {
@@ -251,6 +251,16 @@ public static class Rivals
             p[i] = new RivalPilot(sim, i, profile?.Invoke(i) ?? RivalProfile.Get(sim.Craft[i].PilotId), mind?.Invoke(i) ?? new RivalMind(p.Length, difficulty), board);
         return p;
     }
-    
-
+    /// <summary>
+    /// The field for a season event: rivalSkill is SeasonEvent.RivalSkill, and scoreOf gives each craft's grudge against
+    /// Seven (GrudgeState.Score) or 0. Seven's own seat and the feelings between rivals stay neutral.
+    /// </summary>
+    public static RivalPilot[] Field(RaceSim sim, float rivalSkill, Difficulty difficulty, Func<int, int>? scoreOf = null, Func<int, RivalProfile?>? profile = null)
+    {
+        int seven = Array.FindIndex(sim.Craft, c => c.PilotId == "seven"); float level = RivalProfile.Level(rivalSkill, difficulty);
+        return Field(sim, difficulty, i =>
+        {
+            var m = new RivalMind(sim.Craft.Length, difficulty) { Level = level }; if (seven >= 0 && i != seven && scoreOf != null) m.Grudge[seven] = scoreOf(i); return m;
+        }, profile);
+    }
 }

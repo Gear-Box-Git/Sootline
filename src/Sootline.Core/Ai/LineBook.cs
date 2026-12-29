@@ -183,11 +183,16 @@ public sealed class LineBook
         return line;
     }
 
+    /// <summary>Shares of full stick and full air brake that lines are planned with. The rest is kept for corrections.</summary>
+    public const float Stick = .87f, Bite = .55f;
+    /// <summary>Share of the planned corner speeds open to someone who uses only part of the air brake.</summary>
+    public static float Trust(float airBrake) => (Stick * Tuning.YawLow + Bite * airBrake * Tuning.AirBrakeYaw) / (Stick * Tuning.YawLow + Bite * Tuning.AirBrakeYaw);
     /// <summary>Speed at which steering plus a touch of air brake still holds this bend.</summary>
     static float Limit(float k, SurfaceKind kind)
     {
-        const float B = .9f * (Tuning.YawLow - Tuning.YawHigh) / 114f;
-        return (kind == SurfaceKind.Water ? 1.65f : 1.9f) / (MathF.Abs(k) + B);
+        // In a wide bend the air brake finds its own speed, so plan to the full craft. In a tight one a wrong guess means the wall: keep some back and lift.
+        float tight = MathX.SmoothStep(1 / 170f, 1 / 122f, MathF.Abs(k)), v = Handling.CornerSpeed(k, MathX.Lerp(1, Stick, tight), MathX.Lerp(1.2f, Bite, tight)); 
+        return kind == SurfaceKind.Water ? v * .93f : v;
     }
 
     static int W(Route r, int i) { int n = r.Samples.Length; return r.Closed ? ((i % n) + n) % n : Math.Clamp(i, 0, n - 1); }

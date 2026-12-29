@@ -77,7 +77,7 @@ public sealed partial class RivalPilot
         float d = _ds[q];
         // Nobody respects a shot that cannot be answered, except the reckless.
         float fair = (kind == PadKind.Hound ? 22 : 25) * (1.25f - Profile.Slam * .75f);
-        if (_shaken[q] || _down[q] || d < fair) return false;
+        if (_shaken[q] || _down[q] || d < fair || AboutToJump(q)) return false;
         float left = (float)(_sim.RaceLength - me.Progress) / MathF.Max(30, me.Speed); bool last = left < 14;
         // A feud is worth waiting for: hold the shot while its target is still in reach ahead.
         float patience = MathX.Lerp(1, 26, Profile.Vengeance);
@@ -151,14 +151,12 @@ public sealed partial class RivalPilot
             if (l2 > reach * reach || _shield[j] || _shaken[j]) continue;
             crowd++;
             float w = Profile.Slam * .8f + Profile.Vengeance * MathF.Min(2, Feud(j)) * .3f + (j == _board.Quarry(_i) ? .15f : 0);
-            // Best when there is a wall right behind them.
-            float side = _lat[j] - me.Lat, room = _sim.Course.Main.Samples[0].Half; ref readonly var p = ref _book.Lines[me.RouteId].Near(o.S);
-            room = side > 0 ? p.Hi - _lat[j] : _lat[j] - p.Lo;
-            if (room < 6) w += .25f;
+            // Best with a wall right behind them: the shove carries about nine metres, and the wall does the rest.
+            if (WallBehind(j)) w += .3f + Profile.Slam * .15f;
             if (w > want) { want = w; near = j; }
         }
         if (near < 0 && water && _skill.Water > .4f) return GoodWall();
-        if (near < 0) { _slamDwell = 0; return false; }
+        if (near < 0 || AboutToJump(near)) { _slamDwell = 0; return false; }
         if (Profile.Vengeance > .7f && Feud(near) < 1) want -= .2f; // not worth the paint
         if (crowd > 2) return false;
         if (crowd > 1) want -= (1.3f - Profile.Slam) * .4f; // catching bystanders only makes enemies
@@ -168,6 +166,22 @@ public sealed partial class RivalPilot
         _slamNext = _now + _rng.Range(10, 30) * (1.5f - Profile.Slam); _slamDwell = 0;
         return true;
     }
+
+    /// <summary>A hit just before a gap means a fall, however well the victim drives. Even the rude leave that alone.</summary>
+    bool AboutToJump(int j)
+    {
+        var c = _sim.Craft[j]; var line = _book.Lines[c.RouteId];
+        foreach (var g in line.Gaps) { float d = g.S0 - c.S; if (line.Route.Closed && d < -100) d += line.Route.Length; if (d > -(g.S1 - g.S0) && d < c.Speed * 2.6f) return true; }
+        return false;
+    }
+
+    /// <summary>Would a slam from here put this craft into a wall? Open water has none.</summary>
+    bool WallBehind(int j)
+    {
+        var r = _book.Lines[_me.RouteId].Route; ref var f = ref r.Samples[_book.Lines[_me.RouteId].Index(_sim.Craft[j].S, out _)];
+        return f.Kind == SurfaceKind.Road && f.Half - Tuning.CraftRadius - _lat[j] * MathF.Sign(_lat[j] - _me.Lat) < WallReach;
+    }
+    const float WallReach = 7;
 
     /// <summary>On water a slam leaves a wall behind. Throw one up in front of whoever follows.</summary>
     bool GoodWall()
@@ -262,14 +276,14 @@ public sealed partial class RivalPilot
             if (time && _board.Open(_i, t) && _board.Hunt(_i, t, 1.5f)) { inp.Fire = true; return; }
         }
         if (me.ChargeLeft >= _dumpAt + 1.6f || me.SlamCd > 0) return;
-        // Grounding is a slam. Friends, and anyone just hit, should be clear of it: go early if one is drifting in,
-        // wait if one is beside us. The truly loyal would sooner take the burst themselves.
+        // Grounding is a slam. Anyone just hit should be clear of it if there is time. Friends always: go early if one is
+        // drifting in, wait if one is beside us, and if they never clear, take the burst rather than slam a friend.
         bool beside = false, close = false;
         for (int j = 0; j < _n; j++)
         {
             if (j == _i || !_sim.Craft[j].Active || !(Friend(j) || !_board.Open(_i, j))) continue;
             float d2 = Vector3.DistanceSquared(_sim.Craft[j].Pos, me.Pos), r2 = Tuning.SlamRadius * Tuning.SlamRadius * me.Stats.Slam;
-            if (d2 < r2 * 1.1f) beside |= me.ChargeLeft > .45f || (Friend(j) && Profile.Loyalty > .8f); else if (d2 < r2 * 6 && Friend(j)) close = true;
+            if (d2 < r2 * 1.1f) beside |= me.ChargeLeft > .45f || Friend(j); else if (d2 < r2 * 6 && Friend(j)) close = true;
         }
         if (beside || (!close && me.ChargeLeft >= _dumpAt)) return;
         inp.Slam = true;

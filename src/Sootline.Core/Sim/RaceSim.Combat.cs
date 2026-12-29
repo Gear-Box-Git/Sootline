@@ -98,6 +98,7 @@ public sealed partial class RaceSim
                 var to = t.Pos - r.Pos; float dist = to.Length();
                 float closing = Vector3.Dot(r.Vel - t.Vel, to / MathF.Max(.1f, dist));
                 if (closing > 5) r.TimeToTarget = dist / closing;
+                if (!r.Warned && r.TimeToTarget < Tuning.WarnTime) { r.Warned = true; Emit(Ev.Warning, r.Owner, r.Target, (int)r.Kind, t.Pos, r.Id); }
                 if (r.Kind == PadKind.Hound)
                 {
                     speed = MathF.Max(speed, t.Speed + Tuning.HoundSpeed * .75f);
@@ -230,6 +231,13 @@ public sealed partial class RaceSim
             Damage(o, Tuning.SlamDamage * c.Stats.Slam, c.Index);
             if (o.State == CraftState.Racing) o.Protect = MathF.Max(o.Protect, .6f);
         }
+    }
+
+    /// <summary>Someone shoved a moment ago has met something hard at this sideways speed. That hurts more than the slam did.</summary>
+    void IntoWall(Craft c, float into)
+    {
+        if (c.ShoveTime <= 0 || c.ShoveBy < 0 || into <= Tuning.WallSlamSpeed || !c.Active) return;
+        c.ShoveTime = 0; Emit(Ev.WallSlam, c.ShoveBy, c.Index, Tuning.WallSlamDamage, c.Pos); Damage(c, Tuning.WallSlamDamage, c.ShoveBy);
     }
 
     void HitWaterWalls(Craft c)

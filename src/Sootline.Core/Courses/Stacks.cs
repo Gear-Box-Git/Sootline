@@ -9,7 +9,7 @@ public static partial class CourseLibrary
         .Cut("Pipe Rack", 1575, 2620, 1, -1, 7.5f, SpeedClass.Rated, (.33f, 0, 50, 200), (.6f, 0, 54, 200))
         .Cut("Flare Walk", 2440, 3000, 1, 1, 7.5f, SpeedClass.Overdue, (.5f, 0, 42, 200))
         .Cut("Meter Cut", 3570, 4160, -1, -1, 7, SpeedClass.Unsafe)
-        .PadRow(600, 7, PadKind.Slug, PadKind.Hound, PadKind.Slug).Pad(PadKind.Turbo, 1165, 9)
+        .Pad(PadKind.Turbo, 250, 0, 2).PadRow(600, 7, PadKind.Slug, PadKind.Hound, PadKind.Slug).Pad(PadKind.Turbo, 1165, 9)
         .PadRow(1880, 6, PadKind.Hound, PadKind.Slug).Pad(PadKind.Turbo, 560, 0, 1)
         .PadRow(2700, 6, PadKind.Slug, PadKind.Turbo, PadKind.Hound).PadRow(3440, 6, PadKind.Slug, PadKind.Hound).Pad(PadKind.Turbo, 4260, 10)
         .Mark("flarestack", 4300, 44, 16).Mark("flarestack", 4500, 44, 16).Mark("flarestack", 4700, 44, 16, 0, "Flare Row").Mark("flarestack", 100, 44, 16).Mark("flarestack", 300, 44, 16)

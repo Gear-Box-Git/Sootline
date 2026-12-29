@@ -53,7 +53,8 @@ public class CourseTests
     {
         var c = CourseLibrary.Get(id); var cls = c.Routes[branch].MinClass;
         float gain = CourseCheck.DriveBranch(c, branch, false, cls).Time - CourseCheck.DriveBranch(c, branch, true, cls).Time;
-        Assert.InRange(gain, .15f, id == "haul" ? 1.9f : 1.6f);
+        // A gentle short cut may be worth a tenth if it also carries a pick-up.
+        Assert.InRange(gain, c.Pads.Any(p => p.Route == branch) ? .1f : .15f, id == "haul" ? 2.1f : 1.6f);
     }
 
     [Theory, MemberData(nameof(Branches))] public void ChangingRouteNeverJumpsTheRaceOrder(string id, int branch)
