@@ -37,3 +37,8 @@
 | 2026-12-29 | Time trials use a standard craft | A time means the same thing in every save. |
 | 2026-12-29 | Tables: points, then wins, seconds and so on, then the latest race, then a shared place. Party bonus points are never doubled | Doubling is the reward for carrying a charge home, nothing else. |
 | 2026-12-29 | A save from a newer version is never opened or overwritten | An old build must not eat a new save. |
+| 2026-12-29 | Less yaw, and walls that cost speed | With the old numbers holding full throttle along the wall was the fastest way round at every class, so no skill was worth learning. |
+| 2026-12-29 | A quarter of the Speed stat reaches top speed | One for one, a 6% engine cut 5% off a race and 6% of anything else cut under 0.3%, so engines decided every season race. |
+| 2026-12-29 | Grudges move after the race too: a hit not returned -1, being hit more than you hit -1, small grudges left alone -1 | Scores only ever rose, and 65 to 100% of test seasons ended in feuds whatever the style. From +3 up they do not cool on their own. |
+| 2026-12-29 | Two races, not one, between duels | Rough seasons had 8 to 12 duels. Now they have 4 to 8. |
+| 2026-12-29 | The Long Haul asks for a place in the first two | Even good hands never won it at the first try, and it is six minutes long. The second season still asks for the win. |

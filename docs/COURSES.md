@@ -4,19 +4,19 @@ Ten finished courses. Maps and numbers come from `tools/CourseMap`. Times are th
 
 | Course | Place | Character | Length | Times |
 |---|---|---|---|---|
-| [Flare Row](#flare-row) `stacks1` | Stacks | fast | 4,819 m | 57.9 / 51.1 / 45.8 / 41.1 |
-| [Hopper Lane](#hopper-lane) `stacks2` | Stacks | tight | 4,709 m | 57.2 / 50.7 / 46.0 / 42.5 |
-| [High Main](#high-main) `stacks3` | Stacks | vertical | 4,775 m | 57.7 / 50.9 / 45.5 / 40.9 |
-| [Long Acre](#long-acre) `works1` | Works | sweeping | 5,084 m | 61.1 / 53.9 / 48.1 / 43.1 |
-| [The Coil](#the-coil) `works2` | Works | claustrophobic | 4,835 m | 58.2 / 51.4 / 46.1 / 41.4 |
-| [Spillway](#spillway) `works3` | Works | big drop | 4,865 m | 58.4 / 51.5 / 46.2 / 41.5 |
-| [Slick Field](#slick-field) `sump1` | Sump | open | 4,823 m | 60.1 / 53.3 / 47.9 / 43.0 |
-| [Dead Fleet](#dead-fleet) `sump2` | Sump | slalom | 4,676 m | 59.1 / 52.5 / 47.3 / 43.2 |
-| [Burnoff](#burnoff) `sump3` | Sump | rough | 4,492 m | 55.8 / 49.5 / 44.5 / 40.3 |
-| [The Long Haul](#the-long-haul) `haul` | Haul | the last race | 37,699 m | 454 / 400 / 359 / 322 |
+| [Flare Row](#flare-row) `stacks1` | Stacks | fast | 4,819 m | 58.0 / 51.0 / 45.7 / 41.5 |
+| [Hopper Lane](#hopper-lane) `stacks2` | Stacks | tight | 4,709 m | 57.3 / 52.0 / 49.2 / 47.5 |
+| [High Main](#high-main) `stacks3` | Stacks | vertical | 4,775 m | 57.6 / 50.8 / 45.5 / 41.8 |
+| [Long Acre](#long-acre) `works1` | Works | sweeping | 5,084 m | 61.4 / 53.7 / 48.2 / 43.5 |
+| [The Coil](#the-coil) `works2` | Works | claustrophobic | 4,835 m | 58.6 / 51.6 / 46.0 / 41.9 |
+| [Spillway](#spillway) `works3` | Works | big drop | 4,865 m | 58.5 / 51.4 / 46.2 / 42.2 |
+| [Slick Field](#slick-field) `sump1` | Sump | open | 4,823 m | 59.0 / 52.2 / 47.0 / 43.1 |
+| [Dead Fleet](#dead-fleet) `sump2` | Sump | slalom | 4,676 m | 59.2 / 53.2 / 48.4 / 46.1 |
+| [Burnoff](#burnoff) `sump3` | Sump | rough | 4,492 m | 55.1 / 49.8 / 45.8 / 41.7 |
+| [The Long Haul](#the-long-haul) `haul` | Haul | the last race | 37,699 m | 456 / 401 / 359 / 323 |
 
 ## Flare Row
-Four long esses over a ridge, then a 1.5 km straight along the flare stacks. Turbo decides it, but a hump sits 430 m past the line and throws anyone still boosting. **Pipe Rack** leaves right at 1,575 and crosses over the main road on the pipe bridges. It is shorter, but it misses the turbo and hound in the dips. **Flare Walk** (Overdue) hops the second dip. **Meter Cut** (Unsafe) slices the last corner and drops you onto the straight.
+Four long esses over a ridge, then a 1.5 km straight along the flare stacks. Turbo decides it, but a hump sits 430 m past the line and throws anyone still boosting. **Pipe Rack** leaves right at 1,575 and crosses over the main road on the pipe bridges. It is shorter, but it misses the turbo and hound in the dips. **Flare Walk** (Overdue) hops the second dip past a turbo pad. **Meter Cut** (Unsafe) slices the last corner and drops you onto the straight.
 
 ![Map of Flare Row](courses/stacks1.svg)
 

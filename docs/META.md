@@ -47,6 +47,10 @@ var report = career.Complete(ev, sim.Results(), watch, cfg);
 store.SaveProfile(1, career.Data);
 ```
 
+Drive the rivals with `Rivals.Field(sim, ev.RivalSkill, difficulty, i => career.Data.Grudges.Score(cfg.Entrants[i].PilotId))`, or the season's difficulty curve is lost.
+
+`Complete` also settles rivals Seven did not provoke, and adds a line for each to `report.Grudges` (`Clock` is -1): `LetGo`, `Square` and `Cooled`. Show them on the result page.
+
 Restart or quit before `Complete`: throw the sim and the watch away. Nothing was written.
 
 After `Complete`, look at `career.Data.Duel`. If it is set, the season waits:
