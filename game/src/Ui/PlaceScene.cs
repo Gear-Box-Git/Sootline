@@ -7,17 +7,18 @@ public enum PlaceShot : byte { Grid, Street, High, Low, Away }
 /// <summary>A real course as a backdrop: the same world the race uses, with a few parked craft and a slow camera. Built when it comes on stage.</summary>
 public partial class PlaceScene(string courseId, PlaceShot shot, (string id, CraftLook look)[] craft, float at) : Node3D, IStageScene
 {
-    readonly Camera3D _cam = new() { Fov = 50, Near = .15f, Far = 2600 }; public Camera3D Camera => _cam; public string CourseId => courseId; RaceSim _sim = null!; float _t, _s; PlaceShot _shot = shot; readonly List<CraftVisual> _craft = [];
+    readonly Camera3D _cam = new() { Fov = 50, Near = .15f, Far = 2600 }; public Camera3D Camera => _cam; public string CourseId => courseId; RaceSim? _built; RaceSim _sim => _built!; (string id, CraftLook look)[] _who = craft; float _from = at, _t, _s; PlaceShot _shot = shot; readonly List<CraftVisual> _craft = [];
     public override void _Ready()
     {
-        AddChild(_cam); _sim = new RaceSim(new RaceConfig { Course = CourseLibrary.Get(courseId), Mode = RaceMode.Practice, Weapons = false, Entrants = [new() { PilotId = MetaRules.Seven }] }); AddChild(WorldBuilder.Build(_sim)); Aim(_shot, craft, at);
+        AddChild(_cam); _built = new RaceSim(new RaceConfig { Course = CourseLibrary.Get(courseId), Mode = RaceMode.Practice, Weapons = false, Entrants = [new() { PilotId = MetaRules.Seven }] }); AddChild(WorldBuilder.Build(_sim)); Aim(_shot, _who, _from);
         if (GetViewport() is SubViewport v) WorldEnv.Attach(_cam, v); _Process(0);
     }
     public void Tune() { }
     /// <summary>Another view of the same place, without building it again.</summary>
     public void Aim(PlaceShot shot, (string id, CraftLook look)[] craft, float at)
     {
-        _shot = shot; _t = 0; var main = _sim.Course.Main; _s = shot == PlaceShot.Grid ? _sim.StartLine : at * main.Length; foreach (var c in _craft) c.QueueFree(); _craft.Clear();
+        _shot = shot; _t = 0; _who = craft; _from = at; if (_built == null) return; // Still waiting for its turn on stage.
+        var main = _sim.Course.Main; _s = shot == PlaceShot.Grid ? _sim.StartLine : at * main.Length; foreach (var c in _craft) c.QueueFree(); _craft.Clear();
         for (int i = 0; i < craft.Length; i++)
         {
             // Two abreast behind the line for a duel, a loose file along the road otherwise.

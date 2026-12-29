@@ -18,6 +18,8 @@ public abstract partial class Screen : Control
 {
     public ScreenHost H { get; internal set; } = null!;
     public Item? Focus { get; internal set; }
+    /// <summary>The fade now running. Coming back to a page that is still leaving must stop the old one, or it would hide the page again.</summary>
+    internal Tween? Fade;
     /// <summary>An overlay keeps the page below it visible.</summary>
     public virtual bool Overlay => false;
     public virtual Shade Shade => Shade.Left;
