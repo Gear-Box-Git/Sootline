@@ -53,7 +53,7 @@ public static class FinishGate
             float s = at - d; if (m.Closed) s = MathX.Wrap(s, m.Length); else if (s < 0) break; var f = m.At(s); if ((f.Kind == SurfaceKind.Water) != wet || f.Kind == SurfaceKind.Gap) continue; var b = Upright(f);
             foreach (float sg in new[] { -1f, 1f })
             {
-                var p = On(f, sg * (f.Half + (wet ? 5 : 1.6f))); if (wet) p.Y = c.Sim.Water!.BaseY; if (!wet && (Corridor.Inside(c.Course, SpeedClass.Unlicensed, -1, p.N(), -.4f, out _) || !c.Roads.Clear(p.N(), .2f, p.Y + 5.2f, p.Y + 8, .4f))) continue; float h = wet ? 11 : 7.2f, w = wet ? 3.4f : 2.1f;
+                var p = On(f, sg * (f.Half + (wet ? 5 : 1.6f + 7 * MathF.Abs(f.Right.Y)))); if (wet) p.Y = c.Sim.Water!.BaseY; if (!wet && (Corridor.Inside(c.Course, SpeedClass.Unlicensed, -1, p.N(), -.4f, out _) || !c.Roads.Clear(p.N(), .2f, p.Y - 1, p.Y + 8, .4f))) continue; float h = wet ? 11 : 7.2f, w = wet ? 3.4f : 2.1f;
                 if (wet) q.Pipe(p - up * 6, p + up * 1.8f, 1.1f, k % 2 == 0 ? Red : Bone, .4f, Reach.Far, false, .2f, true); q.Beam(p - up * 2, p + up * h, wet ? .34f : .16f, Steel, .4f, Reach.Far);
                 // Pennant: a tapering row of cloth cells, leaning with the wind.
                 var fly = (b.X * sg * .55f + b.Z * .8f).Normalized(); var fb = new Basis(fly, up, fly.Cross(up)); for (int i = 0; i < 3; i++) { float y = h * .30f * (1 - i * .27f); q.Block(p + up * (h - h * .17f - i * .1f) + fly * ((i + .5f) * w * .36f), fb, new(w * .36f, y, .05f), (i + k) % 2 == 0 ? Bone : c.Course.Place == Place.Works ? Black : Red, .2f, Reach.Far, false, .30f); }

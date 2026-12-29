@@ -212,5 +212,6 @@ public partial class WorldEnv(WorldContext c) : Node3D
             var id = _views[i].Port.GetViewportRid(); int G(RenderingServer.ViewportRenderInfoType t, RenderingServer.ViewportRenderInfo k) => (int)RenderingServer.ViewportGetRenderInfo(id, t, k); const RenderingServer.ViewportRenderInfoType Vis = RenderingServer.ViewportRenderInfoType.Visible, Sh = RenderingServer.ViewportRenderInfoType.Shadow; const RenderingServer.ViewportRenderInfo D = RenderingServer.ViewportRenderInfo.DrawCallsInFrame, P = RenderingServer.ViewportRenderInfo.PrimitivesInFrame, O = RenderingServer.ViewportRenderInfo.ObjectsInFrame;
             GD.Print($"STATS view {i}: draws {G(Vis, D)} + {G(Sh, D)} shadow, triangles {G(Vis, P)} + {G(Sh, P)} shadow, objects {G(Vis, O)}, fps {Engine.GetFramesPerSecond():F0}");
         }
+        double M(RenderingServer.RenderingInfo k) => RenderingServer.GetRenderingInfo(k) / 1048576.0; GD.Print($"STATS card memory {M(RenderingServer.RenderingInfo.VideoMemUsed):F0} MB: textures and targets {M(RenderingServer.RenderingInfo.TextureMemUsed):F0}, buffers {M(RenderingServer.RenderingInfo.BufferMemUsed):F0}");
     }
 }
