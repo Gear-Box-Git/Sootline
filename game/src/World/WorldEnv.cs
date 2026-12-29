@@ -18,7 +18,7 @@ public partial class WorldEnv(WorldContext c) : Node3D
     }
 
     public override void _EnterTree() => Current = this;
-    public override void _ExitTree() { if (Current == this) Current = null; }
+    public override void _ExitTree() { if (Current == this) Current = null; FreeLook = false; }
 
     public override void _Ready()
     {
@@ -82,10 +82,12 @@ public partial class WorldEnv(WorldContext c) : Node3D
         return new MultiMeshInstance3D { Multimesh = mm, MaterialOverride = _rain, CustomAabb = new(new(-1e5f, -1e4f, -1e5f), new(2e5f, 2e4f, 2e5f)), CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
     }
 
+    /// <summary>Set while cameras fly free of their craft: air and light then follow the camera.</summary>
+    public static bool FreeLook;
     static Vector3 Weights(Place z) => WorldBuilder.ZoneOf(z) switch { Place.Works => new(0, 1, 0), Place.Sump => new(0, 0, 1), _ => new(1, 0, 0) };
     Vector3 ZoneAt(View v)
     {
-        if (v.Craft is { } k) { var r = _c.Course.Routes[k.RouteId]; Vector3 w = default; for (int i = 0; i < 8; i++) w += Weights(r.At(r.Closed ? k.S - 60 + i * 40 : Math.Clamp(k.S - 60 + i * 40, 0, r.Length)).Zone); return w / 8; }
+        if (!FreeLook && v.Craft is { } k) { var r = _c.Course.Routes[k.RouteId]; Vector3 w = default; for (int i = 0; i < 8; i++) w += Weights(r.At(r.Closed ? k.S - 60 + i * 40 : Math.Clamp(k.S - 60 + i * 40, 0, r.Length)).Zone); return w / 8; }
         var p = v.Cam.GlobalPosition; return Weights(_c.Roads.Nearest(p.X, p.Z, out _).Zone);
     }
 

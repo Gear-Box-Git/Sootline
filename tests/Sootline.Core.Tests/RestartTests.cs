@@ -57,6 +57,16 @@ public class RestartTests
         Assert.True(worst < sim.TopSpeed * (1 + Tuning.TurboBoost + Tuning.ChargeBoost + Tuning.DraftBoost) * 1.05f, $"{worst}");
     }
 
+    [Fact] public void GhostPaceMatchesTheRunItCameFrom()
+    {
+        var sim = new RaceSim(Modes.TimeTrial(CourseLibrary.Get("stacks1"), SpeedClass.Rated)); var rec = new GhostRecorder(0); var p = Rivals.Field(sim, Difficulty.Normal)[0]; var inp = new CraftInput[1]; var seen = new List<(double at, float clock)>();
+        while (!sim.Craft[0].Finished) { inp[0] = p.Think(sim, sim.Craft[0]); sim.Tick(inp); rec.Tick(sim); if (sim.Clock > 3 && seen.Count < 40 * (int)(sim.Clock / 4)) seen.Add((sim.Craft[0].Progress, sim.Clock)); }
+        for (int i = 0; i < 6; i++) { sim.Tick(inp); rec.Tick(sim); }
+        var pace = new GhostPace(rec.Finish(sim)!, sim.Course);
+        foreach (var (at, clock) in seen) Assert.InRange(pace.ClockAt(at) - clock, -.01f, .01f);
+        Assert.Equal(sim.Craft[0].FinishTime, pace.ClockAt(1e9));
+    }
+
     [Fact] public void OnlyTheLongHaulHoldsSomeoneBack()
     {
         var c = new Campaign(new ProfileSave());

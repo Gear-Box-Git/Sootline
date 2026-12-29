@@ -45,7 +45,7 @@ public partial class HudWorld : Control
         for (int pass = 0; pass < 2; pass++)
             foreach (var c in _h.Sim.Craft)
             {
-                if (c == _h.Me || c.State == CraftState.Eliminated || (pass == 1 && (c.Index == _shooter || c.Index == _passTo || !_h.Me.Active)) || (_tags[c.Index] != "") != (pass == 0)) continue;
+                if (c == _h.Me || c.State is CraftState.Eliminated or CraftState.Waiting || (pass == 1 && (c.Index == _shooter || c.Index == _passTo || !_h.Me.Active)) || (_tags[c.Index] != "") != (pass == 0)) continue;
                 bool tag = pass == 0; var at = PosOf(c.Index); float d = at.DistanceTo(PosOf(_h.Me.Index)), reach = tag ? 260 : 120;
                 if (d > reach || !Project(at + _h.Race.Visuals[c.Index].Shown.Basis.Y * 2.3f, out var p) || p.X < 0 || p.X > Size.X || p.Y < 0 || p.Y > Size.Y) continue;
                 // Alongside, the tag would cover the craft itself; let go of it.
@@ -70,13 +70,14 @@ public partial class HudWorld : Control
         int size = Ui.Px(M.Name); string s = _h.Names[c.Index]; bool friend = c.Team >= 0 && c.Team == _h.Me.Team; float w = Ui.Width(Ui.Text, s, size), pip = size * .34f, gap = size * .3f;
         var r = Place(new Rect2(p.X - (w + pip + gap) * .5f, p.Y - size * 1.5f, w + pip + gap, size));
         // The pip wears the craft's paint, so the name teaches the colour. Team mates get a shield instead.
-        var paint = c.Player >= 0 && _h.Panes > 1 ? Ui.PlayerColour(c.Player) : _paint[c.Index] ??= new Color(Pilots.Get(c.PilotId).Paint).Lightened(.18f);
+        var paint = c.Team >= 0 ? TeamPaint[c.Team & 3] : c.Player >= 0 && _h.Panes > 1 ? Ui.PlayerColour(c.Player) : _paint[c.Index] ??= new Color(Pilots.Get(c.PilotId).Paint).Lightened(.18f);
         // A stack three high is noise: the furthest names give way.
         if (p.Y - r.End.Y > size * 2.4f || r.Position.Y < Size.Y * (_h.Compact && _h.Me.Charged ? .37f : .26f)) { if (_placedCount > 0) _placedCount--; return; }
         float cy = r.GetCenter().Y; if (friend) Ui.Icon(this, UiIcon.Shield, new(r.Position.X + pip * .4f, cy), size * .62f, Ui.Ally with { A = a }); else { Ui.Slant(this, r.Position.X - 2, cy - size * .38f, pip + 3, size * .76f, size * .2f, Ui.Ink with { A = a * .7f }); Ui.Slant(this, r.Position.X, cy - size * .3f, pip, size * .6f, size * .16f, paint with { A = a }); }
         Ui.Write(this, Ui.Text, s, new(r.Position.X + pip + gap, cy + Ui.Cap(Ui.Text, size) * .5f), size, Ui.Bone with { A = a });
     }
     readonly Color?[] _paint = new Color?[20];
+    static readonly Color[] TeamPaint = [new("ff6a47"), new("ffc68c"), new("8fb8e8"), new("cda3e0")];
 
     // ---------------------------------------------------------------- locks
     /// <summary>Half-width on screen of a craft-sized circle around a point.</summary>

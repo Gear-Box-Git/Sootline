@@ -60,6 +60,9 @@ public sealed class Campaign(ProfileSave data)
     public EventRecord? Record(int number) => data.Events.GetValueOrDefault(number.ToString());
     bool Passed(int n) => Record(n) is { } r && (r.Done || r.Vouched);
     public SeasonEvent Event(int number) => SeasonPlan.ForSeason(SeasonPlan.Get(number), data.Season);
+    /// <summary>A lesson carried out once is not shown again, also after a restart.</summary>
+    public bool Knows(Skill s) => data.LessonsSeen.Contains(s.ToString());
+    public void Learn(Skill s) { if (!Knows(s)) data.LessonsSeen.Add(s.ToString()); }
     /// <summary>First event not passed, or 16 once everything is.</summary>
     public int Current { get { for (int i = 1; i <= SeasonPlan.Events.Length; i++) if (!Passed(i)) return i; return SeasonPlan.Events.Length; } }
     public int Act => SeasonPlan.Get(Current).Act;

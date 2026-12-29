@@ -41,7 +41,7 @@ public partial class FxDirector
     {
         _quality = Settings.Quality switch { 0 => .45f, 1 => .75f, _ => 1f };
         TickShields(); TickRockets(); TickStorm(); TickWater();
-        foreach (var c in _sim.Craft) if (c.State != CraftState.Eliminated && Near(c.Pos.G(), 360)) TickCraft(c);
+        foreach (var c in _sim.Craft) if (c.State is not (CraftState.Eliminated or CraftState.Waiting) && Near(c.Pos.G(), 360)) TickCraft(c);
     }
 
     // ---------------------------------------------------------------- metal on metal
