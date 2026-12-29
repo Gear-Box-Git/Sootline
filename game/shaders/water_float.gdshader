@@ -18,6 +18,8 @@ void vertex() {
 }
 void fragment() {
 	float dist = length(CAMERA_POSITION_WORLD - v_w), n = air_fbm(vec2(atan(v_w.x, v_w.z) * 60.0, v_l * 2.0) + v_w.xz, 3);
+	// A mark that comes right up to the eye dissolves instead of filling the view.
+	if (dist < 5.0 + 5.0 * fract(52.9829189 * fract(dot(floor(FRAGCOORD.xy), vec2(0.06711056, 0.00583715))))) discard;
 	vec3 c = mix(COLOR.rgb, vec3(0.12, 0.05, 0.025), smoothstep(0.5, 0.68, n) * 0.7) * (0.8 + 0.4 * n);
 	ALBEDO = mix(c, vec3(0.012, 0.018, 0.014), (1.0 - smoothstep(0.2, 0.9, v_l)) * 0.8); ROUGHNESS = 0.45; SPECULAR = 0.5;
 	// A little self light keeps paint readable against the sun.

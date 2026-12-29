@@ -94,7 +94,7 @@ public partial class CraftVisual : Node3D
     void Build(string id, CraftLook look, bool display)
     {
         PilotId = id; Fresh = look; AddChild(_model = Load(id).Instantiate<Node3D>());
-        _paint = PaintFor(id, look); _flame = new ShaderMaterial { Shader = _flameShader }; _flame.SetShaderParameter("colour", new Color(Pilots.Get(id).Flame));
+        _paint = PaintFor(id, look); if (!display) _paint.SetShaderParameter("near_fade", 1f); _flame = new ShaderMaterial { Shader = _flameShader }; _flame.SetShaderParameter("colour", new Color(Pilots.Get(id).Flame));
         if (display && _model.GetNodeOrNull("LOD1") is { } l) { _model.RemoveChild(l); l.Free(); }
         Dress(_model, _paint, display ? 0 : Settings.Quality switch { 0 => 24, 1 => 38, _ => 55 });
         _mast = _model.GetNodeOrNull<Node3D>("Mast"); _skids = _model.GetNodeOrNull<Node3D>("Skids"); _engine = _model.GetNode<Node3D>("Engine_Main");
