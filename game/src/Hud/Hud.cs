@@ -69,7 +69,7 @@ public partial class Hud : Control
     public void ShowPoints(int points, string why) => _centre.Toast($"+{points}", why, false, 0);
     /// <summary>Set when the grudge book announces hits itself, so nobody reads the same hit twice.</summary>
     public bool HitsAnnounced;
-    internal float BoardHeight => _board.Height;
+    internal float BoardHeight => _board.Height; internal float GoalBottom => _board.GoalBottom; internal float RowsBottom => _board.RowsBottom;
     internal ReadOnlySpan<Rect2> Busy => _centre.Busy;
     internal bool ShowsBest => Sim.Config.Mode is Core.RaceMode.TimeAttack or Core.RaceMode.Practice && float.IsFinite(Me.BestLap);
 

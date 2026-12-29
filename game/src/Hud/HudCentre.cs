@@ -27,6 +27,7 @@ public partial class HudCentre : Control
     public bool WrongWay; public int WreckedBy = -1;
     // Start and finish
     bool _hold;
+    bool _aside;
     float _goAge => _h.Sim.Started ? _h.Sim.Clock : 99; float _finishAge = -1; string _finTime = "", _finBest = "";
     public void Finish() { _finishAge = 0; _finTime = Ui.Clock(_h.Me.FinishTime); _finBest = Ui.Clock(_h.Me.BestLap); }
     // Charge
@@ -105,7 +106,9 @@ public partial class HudCentre : Control
         // Small panes cannot hold the dial and a card, and the dial is what kills you.
         bool hold = _h.Compact && DialOn;
         if (_card != null && !hold && (_cardAge += dt) > _card.Life) _card = null;
-        while (_card == null && !hold && _queue.Count > 0) { var (c, at) = _queue.Dequeue(); if (_t - at < 12) { _card = c; _cardAge = 0; } }
+        while (_card == null && !hold && _queue.Count > 0) { var (c, at) = _queue.Dequeue(); if (_t - at < 12) { _card = c; _cardAge = 0; _aside = false; } }
+        // On the grid and beside the goal card the radio keeps left, so that the road, the lamps and the goal all stay in view.
+        if (_h.Panes == 1 && (!_h.Sim.Started || _h.GoalBottom > 0)) _aside = true;
         bool any = !_h.Sim.Started || _goAge < 1.2f || DialOn || _card != null || _warnAge < 2.4f || WrongWay || _splashAge < _splashLife || _promptLeft > 0 || _finishAge >= 0 || _notes[0].Age < NoteLife || _notes[1].Age < NoteLife || _notes[2].Age < NoteLife
             || _h.Me.State is CraftState.Wrecked or CraftState.Eliminated || _h.Me.StuckTime > .7f || _h.InDanger() || _h.Race.PadGone || EndsIn <= 15;
         if (any || _drew) QueueRedraw(); else _busyN = 0; _drew = any;
@@ -183,12 +186,12 @@ public partial class HudCentre : Control
 
     float DrawCard(float cx, float y)
     {
-        var card = _card!; bool small = !_h.Compact && _h.Panes == 1 && DialOn; var s = _h.Safe;
+        var card = _card!; var s = _h.Safe; bool small = !_h.Compact && _h.Panes == 1 && (DialOn || _aside); float top = Mathf.Max(s.Position.Y + 170, _h.GoalBottom + 12);
         float a = Fade(_cardAge, card.Life, .1f, .25f), w = Mathf.Min(M.RadioW, Size.X - (_h.Compact ? 270 : 60)), h = M.RadioH, slide = (1 - Ease(_cardAge / .22f)) * -h * .35f;
         // With the dial up, the card moves under the place figure instead of covering the road.
         if (small) { w = 620; h = 128; }
         int name = Ui.Px(small ? 34 : M.RadioName), line = Ui.Px(small ? 28 : M.RadioLine); float pad = h * .15f, edge = h * .055f;
-        var r = new Rect2(small ? s.Position.X : cx - w * .5f, (small ? s.Position.Y + 170 : y) + slide, w, h); bool talk = Settings.Subtitles;
+        var r = new Rect2(small ? s.Position.X : cx - w * .5f, (small ? top : y) + slide, w, h); bool talk = Settings.Subtitles;
         float tx = r.Position.X + edge + h + pad, tw = r.End.X - tx - pad;
         // Long lines and large text get a taller card, never a clipped one.
         float need = Ui.Cap(Ui.Stencil, name) + pad * 1.6f + (talk ? Ui.Text.GetMultilineStringSize(card.Line, HorizontalAlignment.Left, tw, line).Y + pad * .3f : 0);
@@ -288,9 +291,11 @@ public partial class HudCentre : Control
     }
     void DrawFinish(float cx)
     {
-        var me = _h.Me; bool fin = me.Finished; float a = fin ? Ease(_finishAge / .3f) : 1; int huge = Ui.PxBig(M.Splash * 1.9f), body = Ui.Px(M.Tag);
-        bool lap = fin && _h.Sim.Course.Main.Closed && float.IsFinite(me.BestLap); float w = Mathf.Max(M.Splash * 6.8f, body * 15), rows = fin ? (lap ? 2 : 1) + (me.FinishedCharged ? 1 : 0) : 1, h = huge * 1.12f + body * (1.5f * rows + .9f), cy = Size.Y * (_h.Compact ? .42f : .4f);
-        var r = new Rect2(cx - w * .5f, cy - h * .5f, w, h); Mark(r); Ui.Plate(this, r, Ui.PanelColor with { A = .93f * a }); DrawRect(new(r.Position, new(w, 8)), (_h.Panes > 1 && me.Player >= 0 ? Ui.PlayerColour(me.Player) : me.Place <= 3 && fin ? Ui.Amber : Ui.Ash) with { A = a });
+        var me = _h.Me; bool fin = me.Finished; float a = fin ? Ease(_finishAge / .3f) : 1; int huge = Ui.PxBig(M.Splash * (_h.Compact ? 1.4f : 1.9f)), body = Ui.Px(M.Tag);
+        bool lap = fin && !_h.Compact && _h.Sim.Course.Main.Closed && float.IsFinite(me.BestLap); float w = Mathf.Max(M.Splash * 6.8f, body * (_h.Compact ? 12 : 15)), rows = fin ? (lap ? 2 : 1) + (me.FinishedCharged ? 1 : 0) : 1, h = huge * 1.12f + body * (1.5f * rows + .9f);
+        // Clear of the finish shot: alone at the right under the chequers, in a split at the top of the pane. The clock and place make room, the card says both.
+        float top = fin ? Mathf.Max(_h.Compact ? 56 : 100, _h.Panes == 1 ? _h.RowsBottom + 8 : 0) : Size.Y * (_h.Compact ? .42f : .4f) - h * .5f; if (fin && _h.Panes == 1) cx = _h.Safe.End.X - w * .5f;
+        var r = new Rect2(cx - w * .5f, top, w, h); Mark(r); Ui.Plate(this, r, Ui.PanelColor with { A = .93f * a }); DrawRect(new(r.Position, new(w, 8)), (_h.Panes > 1 && me.Player >= 0 ? Ui.PlayerColour(me.Player) : me.Place <= 3 && fin ? Ui.Amber : Ui.Ash) with { A = a });
         string ord = Ui.Ordinal(me.Place); float y = r.Position.Y + huge * .62f; string tail = fin ? "Finished" : "Out"; int th = (int)(huge * .4f);
         float ow = Ui.Width(Ui.Stencil, ord, huge), tw = Ui.Width(Ui.Stencil, tail, th), x = cx - (ow + tw + th * .5f) * .5f, bl = y + Ui.Cap(Ui.Stencil, huge) * .5f;
         Ui.Write(this, Ui.Stencil, ord, new(x, bl), huge, (me.Place == 1 && fin ? Ui.Amber : Ui.Bone) with { A = a }, 0); Ui.Write(this, Ui.Stencil, tail, new(x + ow + th * .5f, bl), th, Ui.Bone with { A = a }, 0);

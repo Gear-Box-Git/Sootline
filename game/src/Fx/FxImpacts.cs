@@ -87,7 +87,7 @@ public partial class FxDirector
 
     // ---------------------------------------------------------------- wreck and return
     void OnWreck(in RaceEvent e)
-    { var c = _sim.Craft[e.B]; Ground(c); var v = c.Vel.G(); Explode(c.Pos.G(), v, 1.45f, true, Flash()); Flecks(e.B, c.Pos.G(), v, 46); if (_water) Splash(c, 1.2f); }
+    { var c = _sim.Craft[e.B]; Ground(c); var v = c.Vel.G(); Explode(c.Pos.G(), v, 1.45f, true, Flash(c.Pos.G())); Flecks(e.B, c.Pos.G(), v, 46); if (_water) Splash(c, 1.2f); }
     void OnRejoin(in RaceEvent e)
     {
         var c = _sim.Craft[e.A]; Ground(c); var v = c.Vel.G(); ref var s = ref _cs[e.A]; s.ScrapeUntil = -9; var col = A(Mul(Bone, 1.3f), .9f);

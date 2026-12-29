@@ -75,16 +75,21 @@ public partial class FxDirector : Node3D
     public Action<int, Vector3>? NearMiss;
     float _lastFlash = -9;
     /// <summary>Strength allowed for a big flash now. Keeps the whole screen well under three flashes a second, and soft when asked.</summary>
-    float Flash()
+    float Flash(Vector3 at, bool sky = false)
     {
+        // Far away it is a spark on the horizon. It must neither be dimmed nor take the turn of a blast beside the player.
+        if (!sky && !Near(at, 90)) return Settings.ReducedFlash ? .3f : 1;
         float gap = _sim.Time - _lastFlash;
         if (gap is >= 0 and < .02f) return Settings.ReducedFlash ? .3f : 1; // parts of one event
-        if (gap is >= 0 and < .62f) return Settings.ReducedFlash ? .04f : .08f;
+        if (gap is >= 0 and < 1f) return Settings.ReducedFlash ? .04f : .08f;
         _lastFlash = _sim.Time; return Settings.ReducedFlash ? .3f : 1;
     }
 
     /// <summary>For the parts of a big effect that stay to show what happened: bolts, fire and scorch light. Dimmer between flashes, and soft when asked.</summary>
-    static float Lit(float fl) => Settings.ReducedFlash ? fl > .1f ? .45f : .18f : .35f + .65f * MathF.Min(1, fl);
+    static float Lit(float fl) => Settings.ReducedFlash ? fl > .1f ? .4f : .08f : .12f + .88f * MathF.Min(1, fl);
+
+    /// <summary>Share of the particles for the same. A second blast in the smoke of the first needs few.</summary>
+    static float Few(float lit) => .3f + .7f * MathF.Min(1, lit * (Settings.ReducedFlash ? 1.6f : 1));
 
     // ground under the emitter, so particles land on the road or water
     Vector3 _gp, _gn = Vector3.Up; bool _water;

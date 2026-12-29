@@ -28,6 +28,6 @@ sealed class FlashMeter(float fps)
     {
         int worst = 0; for (int i = 0; i < _large.Count; i++) { int c = 0; for (int k = i; k < _large.Count && _large[k] - _large[i] < fps; k++) c++; worst = Math.Max(worst, c); }
         float jump = 0; int f = Math.Max(1, (int)(fps * .1f)); for (int i = f; i < _mean.Count; i++) jump = MathF.Max(jump, _mean[i] - _mean[i - f]);
-        return $"{_n} frames, large flashes {_large.Count}, most in one second {worst}, widest at once {_peakShare:P0} of the picture, mean luminance {_mean.Min():0.000} to {_mean.Max():0.000}, fastest rise in 0.1 s {jump:0.000}";
+        return $"{_n} frames, large flashes {_large.Count} at {string.Join(" ", _large.Select(i => $"{i / fps:0.00}"))} s, most in one second {worst}, widest at once {_peakShare:P0} of the picture, mean luminance {_mean.Min():0.000} to {_mean.Max():0.000}, fastest rise in 0.1 s {jump:0.000}";
     }
 }

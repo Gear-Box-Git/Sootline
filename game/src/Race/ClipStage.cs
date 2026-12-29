@@ -12,7 +12,7 @@ namespace Sootline.Game;
 /// Setting: --race, --class, --players, --seed, --laps, --fxdemo name, --solo (nobody else), --nohud.
 /// Place: --from metres on the main road puts player one there at racing speed. --branch n drives that alternate route, starting --lead metres (260) before its mouth.
 /// --tour photographs every alternate route of the course instead, twelve pictures each.
-/// Hand: --hand auto (a rival's driver), keys (the same wish through on/off keys, late), route (centre line), feel, tap, hold, correct, panic, none.
+/// Hand: --hand auto (a rival's driver), keys (the same wish through on/off keys, late), route (centre line), feel, tap, hold, correct, panic, none. idle, gas and eyes go through the driving help of --assist: nothing pressed, throttle only, and good steering that never lifts.
 /// </summary>
 public partial class ClipStage(LaunchArgs args) : Node
 {
@@ -29,7 +29,7 @@ public partial class ClipStage(LaunchArgs args) : Node
 
     async System.Threading.Tasks.Task Go()
     {
-        string demo = args.Get("fxdemo", ""), id = args.Get("race", "stacks1"); var cls = Enum.Parse<SpeedClass>(args.Get("class", "Rated"), true); int players = (int)args.Num("players", 1);
+        args.Comfort(); string demo = args.Get("fxdemo", ""), id = args.Get("race", "stacks1"); var cls = Enum.Parse<SpeedClass>(args.Get("class", "Rated"), true); int players = (int)args.Num("players", 1);
         var course = demo != "" && !args.Has("race") ? FxDemo.CourseFor(demo) : id == "pan" ? Pan() : CourseLibrary.Get(id); string[] who = ["seven", "vex", "doc", "hob"];
         // The demos hold craft 0 and count on it being the player.
         var cfg = demo != "" ? new RaceConfig { Course = course, Class = cls, Entrants = [.. ((string[])["seven", "vex", "doc", "hob", "silas", "latch", "quill", "nan"]).Select((p, i) => new Entrant { PilotId = p, Player = i < players ? i : -1 })] }
@@ -102,7 +102,8 @@ public partial class ClipStage(LaunchArgs args) : Node
             {
                 case "route": return route.Think(sim, c) with { Turbo = args.Has("turbo") };
                 case "keys": return Keys(V.Pilot(c.Index).Think(sim, c));
-                case "none": return new CraftInput { Accel = 1 };
+                case "none": return new CraftInput { Accel = 1 }; case "idle": return PlayerInput.Helped(sim, c, default); case "gas": return PlayerInput.Helped(sim, c, new CraftInput { Accel = 1 });
+                case "eyes": return PlayerInput.Helped(sim, c, V.Pilot(c.Index).Think(sim, c) with { Accel = 1, Brake = 0, AirLeft = 0, AirRight = 0 }); // steers well, never lifts
                 case "tap": return new CraftInput { Accel = 1, Steer = In(.5f, .6f) ? 1 : In(1.5f, 1.6f) ? -1 : In(2.5f, 2.7f) ? 1 : In(3.5f, 3.7f) ? -1 : 0 };
                 case "hold": return new CraftInput { Accel = 1, Steer = In(.5f, 2) ? 1 : 0 };
                 case "correct": return new CraftInput { Accel = 1, Steer = t < .5f ? 0 : .35f * MathF.Sign(MathF.Sin(t * 9)) };

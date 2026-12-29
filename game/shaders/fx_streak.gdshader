@@ -21,7 +21,7 @@ void vertex() {
 		float dist = max(-c.z, 0.05), px = 2.0 * dist / (PROJECTION_MATRIX[1][1] * VIEWPORT_SIZE.y);
 		px = abs(px);
 		bool wind = kind > 0.5 && kind < 1.5; float w = max(r2.x, px * (wind ? 1.3 : 2.4));
-		tint.a *= mix(1.0, r2.x / w, 0.6) * far_fade(dist) * (wind ? smoothstep(4.0, 11.0, dist) : smoothstep(1.0, 5.0, dist));
+		tint.a *= mix(1.0, r2.x / w, 0.6) * far_fade(dist) * (wind ? smoothstep(4.0, 11.0, dist) : smoothstep(3.0, 8.0, dist)) * smoothstep(3.0, 6.5, max(-max(h.z, t.z), 0.05)); // a streak with one end at the lens would cross the whole picture;
 		VERTEX = c + side * (UV.y - 0.5) * w + normalize(h - t + vec3(1e-5)) * (UV.x - 0.5) * w;
 	}
 	NORMAL = vec3(0.0, 0.0, 1.0);

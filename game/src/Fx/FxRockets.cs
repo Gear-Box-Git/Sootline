@@ -78,7 +78,7 @@ public partial class FxDirector
     void OnFired(in RaceEvent e)
     {
         var c = _sim.Craft[e.A]; Ground(c); var f = c.Fwd.G(); var v = c.Vel.G(); float rail = e.C % 2 == 0 ? 2.5f : -2.5f; var p = c.Pos.G() + f * 3.6f + c.Right.G() * rail + c.Up.G() * .4f; bool slug = (PadKind)(int)e.Value == PadKind.Slug; var g = slug ? SlugGlow : HoundGlow;
-        float fl = Flash();
+        float fl = Flash(c.Pos.G());
         AddCard(6, c.Index, Off(rail, .5f, -3.6f), slug ? 1.7f : 1.3f, slug ? 2.8f : 2.0f, .16f, A(g, .75f * fl)); Light(c.Index, new(rail, 1, -5), Mul(g, .3f), 4 * fl, 14, .18f);
         AddDecal(1, p - _gn * c.Height, _gn, 6, .16f, A(g, (slug ? .3f : .12f) * fl));
         if (slug) { AddCard(0, c.Index, new Transform3D(Basis.Identity, new(rail, 0, 0)) * Hoop(-4.2f, .4f), .3f, 2.0f, .22f, A(Mul(g, .5f), .9f)); for (int i = N(14); i > 0; i--) Spark(p, v + f * R(10, 50) + Dir() * 7, R(.12f, .3f), .045f, .04f, Hot); }
@@ -91,12 +91,12 @@ public partial class FxDirector
         if (!Near(p, 900)) return;
         var warm = sooty ? new Color(3.2f, 1.1f, .4f) : new Color(3.4f, 2.0f, .9f);
         AddCard(6, -1, new(Basis.Identity, p + v * .03f), 3f * big, 5.5f * big, .14f, A(warm, .8f * fl)); Light(-1, p + Vector3.Up * 1.5f, new(1, .62f, .3f), 6 * fl * big, 24 + 8 * big, .4f);
-        var q = p - _gn * (p - _gp).Dot(_gn); float lit = Lit(fl);
+        var q = p - _gn * (p - _gp).Dot(_gn); float lit = Lit(fl), few = Few(lit);
         if (!_water) { AddDecal(0, q, _gn, 9 * big, .5f, A(new(1.5f, .95f, .55f), .85f * lit)); AddDecal(2, q, _gn, 3.6f * big, 7, new(1, 1, 1, .9f)); }
         AddDecal(1, q, _gn, 13 * big, .35f, A(warm, .25f * fl), 2);
-        for (int i = N(11 * big); i > 0; i--) { var d = Dir(); d.Y = Mathf.Abs(d.Y) * .8f; Fire(p + d * R(.2f, 1.0f) * big, v * R(.6f, .85f) + d * R(5, 15) * big, R(.3f, .62f), R(.9f, 1.7f) * big, 1.1f, Mul(Colors.White, lit), R(0, .05f)); }
-        for (int i = N((sooty ? 15 : 9) * big); i > 0; i--) { var d = Dir(); d.Y = Mathf.Abs(d.Y); Smoke(p + d * big, v * R(.4f, .8f) + d * R(4, 11) * big + Vector3.Up * 2, R(1.0f, 2.1f), R(1.0f, 1.7f) * big, 1.9f, A(sooty ? Soot * 1.5f : Grey * .55f, .85f), 1.1f, R(.05f, .16f), 3); }
-        for (int i = N(52 * big); i > 0; i--) { var d = Dir(); d.Y = Mathf.Abs(d.Y) * .9f; Spark(p + d * .5f, v * R(.45f, .9f) + d * R(12, 44) * Mathf.Sqrt(big), R(.3f, .95f), R(.05f, .085f), .055f, sooty ? new(3.6f, 1.5f, .5f) : Hot); }
+        for (int i = N(11 * big * few); i > 0; i--) { var d = Dir(); d.Y = Mathf.Abs(d.Y) * .8f; Fire(p + d * R(.2f, 1.0f) * big, v * R(.6f, .85f) + d * R(5, 15) * big, R(.3f, .62f), R(.9f, 1.7f) * big, 1.1f, Mul(Colors.White, lit), R(0, .05f)); }
+        for (int i = N((sooty ? 15 : 9) * big * few); i > 0; i--) { var d = Dir(); d.Y = Mathf.Abs(d.Y); Smoke(p + d * big, v * R(.4f, .8f) + d * R(4, 11) * big + Vector3.Up * 2, R(1.0f, 2.1f), R(1.0f, 1.7f) * big, 1.9f, A(sooty ? Soot * 1.5f : Grey * .55f, .85f), 1.1f * lit, R(.05f, .16f), 3); }
+        for (int i = N(52 * big * few); i > 0; i--) { var d = Dir(); d.Y = Mathf.Abs(d.Y) * .9f; Spark(p + d * .5f, v * R(.45f, .9f) + d * R(12, 44) * Mathf.Sqrt(big), R(.3f, .95f), R(.05f, .085f), .055f, Mul(sooty ? new(3.6f, 1.5f, .5f) : Hot, .3f + .7f * lit)); }
         for (int i = N(11 * big); i > 0; i--) { var d = Dir(); d.Y = Mathf.Abs(d.Y); Shard(p, v * R(.5f, .8f) + d * R(8, 24), R(.8f, 1.7f), R(.16f, .5f), new(.09f, .08f, .075f), R(.3f, 1)); }
     }
     /// <summary>Chips of a craft's own paint, primer and trim.</summary>
@@ -106,7 +106,7 @@ public partial class FxDirector
     void OnRocketHit(in RaceEvent e)
     {
         var c = _sim.Craft[e.B]; Ground(c); var away = (c.Pos - _sim.Craft[e.A].Pos).G(); var side = away.LengthSquared() > 1 ? -away.Normalized() * 2 : Vector3.Zero;
-        Explode(c.Pos.G() + side + Vector3.Up * .4f, c.Vel.G(), 1, true, Flash()); Flecks(e.B, c.Pos.G(), c.Vel.G(), 18);
+        Explode(c.Pos.G() + side + Vector3.Up * .4f, c.Vel.G(), 1, true, Flash(c.Pos.G())); Flecks(e.B, c.Pos.G(), c.Vel.G(), 18);
         if (_water) Splash(c, .8f);
     }
     void OnExpired(in RaceEvent e)
@@ -114,7 +114,7 @@ public partial class FxDirector
         var p = e.Pos.G(); int why = (int)e.Value; if (!Near(p, 600)) return;
         if (why == 2 && e.B >= 0) { var t = _sim.Craft[e.B]; Ground(t); Glance(p, t.Vel.G(), .5f); return; }
         (_gp, _gn, _water) = _rocketGround[e.C & 31];
-        if (why == 1) Explode(p, Vector3.Zero, .6f, false, Flash() * .6f);
+        if (why == 1) Explode(p, Vector3.Zero, .6f, false, Flash(p) * .6f);
         else for (int i = N(8); i > 0; i--) { Smoke(p, Dir() * 4, R(.5f, 1), .6f, 1.8f, A(Grey, .6f), .4f); Spark(p, Dir() * 14, .35f, .05f, .05f, Hot); }
     }
     void Glance(Vector3 p, Vector3 v, float k)
@@ -131,7 +131,7 @@ public partial class FxDirector
     {
         var c = _sim.Craft[e.A]; Ground(c); ref var s = ref _cs[e.A]; s.Hit = _sim.Time; s.HitDir = LocalDir(c, e.B >= 0 ? _sim.Craft[e.B].Pos.G() : e.Pos.G()); s.HitDir.Y = Mathf.Max(s.HitDir.Y, .15f); s.HitDir = s.HitDir.Normalized();
         if (e.Value > .5f) return; // slams and waves only ring the wall
-        var p = Skin(c, s.HitDir); var v = c.Vel.G(); float fl = Flash(); AddCard(6, e.A, new(Basis.Identity, Bubble * s.HitDir), 1.6f, 3.0f, .14f, A(Mul(Amber, 2.0f), .8f * fl)); Light(e.A, Vector3.Up * 2, new(1, .8f, .55f), 8 * fl, 18, .3f);
+        var p = Skin(c, s.HitDir); var v = c.Vel.G(); float fl = Flash(c.Pos.G()); AddCard(6, e.A, new(Basis.Identity, Bubble * s.HitDir), 1.6f, 3.0f, .14f, A(Mul(Amber, 2.0f), .8f * fl)); Light(e.A, Vector3.Up * 2, new(1, .8f, .55f), 8 * fl, 18, .3f);
         for (int i = N(34); i > 0; i--) { var d = Dir(); d -= (c.Pos.G() - p).Normalized() * .6f; Spark(p, v * R(.7f, 1) + d * R(8, 26), R(.2f, .55f), .055f, .05f, Hot); }
         for (int i = N(9); i > 0; i--) { Fire(p + Dir() * .5f, v * .9f + Dir() * 7, R(.2f, .4f), R(.7f, 1.2f), 1, Colors.White); Smoke(p + Dir(), v * .8f + Dir() * 6, R(.6f, 1.2f), .9f, 1.7f, A(Grey * .6f, .7f), .7f, .05f); }
     }
@@ -139,7 +139,7 @@ public partial class FxDirector
     void OnReflected(in RaceEvent e)
     {
         var c = _sim.Craft[e.A]; Ground(c); ref var s = ref _cs[e.A]; s.Perfect = _sim.Time; s.PerfectDir = LocalDir(c, _sim.Craft[e.B].Pos.G()); s.Hit = _sim.Time; s.HitDir = s.PerfectDir;
-        var p = Skin(c, s.PerfectDir); var v = c.Vel.G(); var to = (_sim.Craft[e.B].Pos.G() - c.Pos.G()).Normalized(); float fl = Flash(); var white = Mul(Bone, 2.6f);
+        var p = Skin(c, s.PerfectDir); var v = c.Vel.G(); var to = (_sim.Craft[e.B].Pos.G() - c.Pos.G()).Normalized(); float fl = Flash(c.Pos.G()); var white = Mul(Bone, 2.6f);
         var x = to.Cross(Vector3.Up).Normalized(); var face = new Basis(x, to, x.Cross(to)); // hoops face the attacker, carried along with the craft
         var l = new Basis(c.Right.G(), c.Up.G(), -c.Fwd.G()).Transposed() * face; var at = Bubble * s.PerfectDir;
         AddCard(1, e.A, new(l, at), 1.4f, 5.2f, .55f, A(white, 1)); AddCard(1, e.A, new(l, at * 1.7f), .6f, 3.0f, .55f, A(white, .9f), .08f); AddCard(1, e.A, new(l, at * 2.6f), .4f, 1.9f, .5f, A(white, .8f), .16f);
@@ -155,7 +155,7 @@ public partial class FxDirector
         AddBolt(new() { Ca = e.A, Cb = e.B, A = new(0, 1.2f, 0), B = new(0, 1.2f, 0), Life = 1.1f, Width = .13f, Mode = 1, Core = 1, C = A(green, 1.6f), Bow = new(0, 1.8f, 0) });
         for (int i = N(26); i > 0; i--) Spark(p, v * R(.7f, 1) + Dir() * R(8, 24), R(.2f, .5f), .05f, .05f, Hot);
         for (int i = N(7); i > 0; i--) { Fire(p + Dir() * .5f, v * .9f + Dir() * 7, R(.2f, .4f), R(.7f, 1.1f), 1, Colors.White); Smoke(p, v * .8f + Dir() * 6, R(.6f, 1.1f), .9f, 1.6f, A(Grey * .6f, .7f), .6f, .05f); }
-        AddCard(6, e.B, new(Basis.Identity, Bubble * s.CoverDir), 1.6f, 3f, .14f, A(Mul(Amber, 2f), .8f * Flash()));
+        AddCard(6, e.B, new(Basis.Identity, Bubble * s.CoverDir), 1.6f, 3f, .14f, A(Mul(Amber, 2f), .8f * Flash(c.Pos.G())));
     }
 
     void TickShields()

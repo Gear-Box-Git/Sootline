@@ -172,9 +172,9 @@ public static class PlayerInput
     }
     static float Pull(float v) => v < .06f ? 0 : Mathf.Min(1, (v - .06f) / .88f);
     /// <summary>The player's intent with their chosen driving help blended in. Use this for races.</summary>
-    public static CraftInput Read(RaceSim sim, Craft me)
+    public static CraftInput Read(RaceSim sim, Craft me) => Helped(sim, me, Read(me.Player));
+    internal static CraftInput Helped(RaceSim sim, Craft me, CraftInput i)
     {
-        var i = Read(me.Player);
         var (steer, brake, auto) = HelpOf(me.Player) switch { DrivingHelp.Full => (true, true, true), DrivingHelp.Steering => (true, false, false), DrivingHelp.None => (false, false, false), _ => (Settings.AssistSteer, Settings.AssistBrake, Settings.AutoAccelerate) };
         return steer || brake || auto ? Help[me.Player].Apply(sim, me, i, steer, brake, auto) : i;
     }

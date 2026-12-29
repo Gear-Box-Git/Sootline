@@ -20,7 +20,7 @@ public partial class RaceStage(LaunchArgs args) : Node
     static void Say(string s) => GD.Print("STATS " + s);
     RaceHost Open(Setup s, bool manual)
     {
-        _out = null; _host = new RaceHost(s.Request) { Auto = !args.Has("drive") && !args.Has("poke"), Manual = manual, Rush = manual ? 0 : (int)args.Num("rush", 0) };
+        args.Comfort(); _out = null; _host = new RaceHost(s.Request) { Auto = !args.Has("drive") && !args.Has("poke"), Manual = manual, Rush = manual ? 0 : (int)args.Num("rush", 0) };
         _host.Built += () => _host.View.Ticked += s => { foreach (var e in s.Events) if (e.Kind == Ev.Arrived) Say($"{s.Craft[e.A].PilotId} arrived at {s.Clock:0.0} s, place {s.Craft[e.A].Place}, {s.Craft[e.A].Progress - s.Craft[e.B].Progress:0} m ahead"); };
         _host.Done += o => { _out = o; try { Say(s.Settle(o)); } catch (Exception e) { GD.PushError(e.ToString()); GetTree().Quit(1); } _ended?.TrySetResult(); }; AddChild(_host); return _host;
     }

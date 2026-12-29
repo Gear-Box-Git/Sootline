@@ -49,7 +49,7 @@ public partial class HudCorners : Control
         long shots = 0; for (int i = 0; i < me.ShotCount; i++) shots = shots * 4 + (int)me.Shot(i) + 1;
         _load.Key(shots * 100000 + (long)(SlamFill * 24) * 1000 + (int)(Mathf.Min(_loadedAge, 1.6f) * 30));
         _speed.Key((int)(Math.Abs(me.ForwardSpeed) * Tuning.DialKmh));
-        _bars.Visible = _load.Visible = _speed.Visible = !over;
+        _bars.Visible = _load.Visible = _speed.Visible = !over; _place.Visible = _lap.Visible = !me.Finished;
     }
     int LapNumber() => _h.Sim.Course.Main.Closed ? Math.Clamp(_h.Me.Lap, 1, _h.Sim.Laps) : Math.Clamp(_h.Me.Quarter + 1, 1, 4);
     float SlamFill => 1 - Mathf.Clamp(_h.Me.SlamCd / (Tuning.SlamCooldown / _h.Me.Stats.Slam), 0, 1);

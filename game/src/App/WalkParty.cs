@@ -80,7 +80,7 @@ public partial class Walk
         for (int g = 0; g < 6 && f.Host.Top is not NightScreen; g++) { await Tap(one, Act.Accept); await Settle(); }
 
         // Changing over from the controllers page.
-        if (n > 1) { await Tap(one, Act.Extra); await Settle(); Check("the controllers page opens", f.Host.Top is SeatsScreen); var a = PlayerInput.Device(0); var b = PlayerInput.Device(1); await Tap(one, Act.Accept); await Pause(.2f); await Tap(who[1], Act.Accept); Check("two players change over", PlayerInput.Device(0) == b && PlayerInput.Device(1) == a); await Frames(4); await Tap(one, Act.Accept); await Pause(.2f); await Tap(who[0], Act.Accept); Check("and back again", PlayerInput.Device(0) == a && PlayerInput.Device(1) == b); await Frames(4); await Tap(one, Act.Back); await Settle(); }
+        if (n > 1) { await Tap(one, Act.Extra); await Settle(); Check("the controllers page opens", f.Host.Top is SeatsScreen); var a = PlayerInput.Device(0); var b = PlayerInput.Device(1); await Tap(one, Act.Accept); await RealPause(.2f); await Tap(who[1], Act.Accept); Check("two players change over", PlayerInput.Device(0) == b && PlayerInput.Device(1) == a); await Frames(4); await Tap(one, Act.Accept); await RealPause(.2f); await Tap(who[0], Act.Accept); Check("and back again", PlayerInput.Device(0) == a && PlayerInput.Device(1) == b); await Frames(4); await Tap(one, Act.Back); await Settle(); }
         await Tap(one, Act.Back); await Settle(); await Tap(one, Act.MenuRight); await Tap(one, Act.Accept); await Settle(); Check($"the night ends, not {At}", f.Host.Top is NightEndScreen); string owed = string.Join(";", s.Book.Debts.Select(x => $"{x.From}>{x.To}:{x.Marks}").Order()); await Tap(one, Act.Accept); await Settle(); if (_fail != "") return;
 
         if (crew)

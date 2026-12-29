@@ -12,7 +12,7 @@ sealed class HudDemo
     readonly Hud _h; readonly int _n; int _frame; Rocket? _rocket; readonly HudCorners _corners; readonly HudCentre _centre; readonly HudWorld _world;
     public HudDemo(Hud h, LaunchArgs a)
     {
-        _h = h; _n = (int)a.Num("huddemo", 1); Settings.TextScale = a.Num("textscale", Settings.TextScale); Settings.ColourSafe |= a.Has("safe");
+        _h = h; a.Comfort(); _n = (int)a.Num("huddemo", 1); Settings.TextScale = a.Num("textscale", Settings.TextScale); Settings.ColourSafe |= a.Has("safe");
         _corners = h.GetChildren().OfType<HudCorners>().First(); _centre = h.GetChildren().OfType<HudCentre>().First(); _world = h.GetChildren().OfType<HudWorld>().First();
         if (!a.Has("hudbg")) return;
         string bg = a.Get("hudbg", ""); Control c = bg is "bright" or "dark" ? new ColorRect { Color = bg == "bright" ? new("efe6cf") : new("0d0c0a") } : new TextureRect { Texture = ImageTexture.CreateFromImage(Image.LoadFromFile(bg)), ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, StretchMode = TextureRect.StretchModeEnum.KeepAspectCovered };

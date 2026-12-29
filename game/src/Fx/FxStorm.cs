@@ -62,7 +62,7 @@ public partial class FxDirector
 
     void OnStrike(in RaceEvent e)
     {
-        var c = _sim.Craft[e.B]; Ground(c); var v = c.Vel.G(); float fl = Flash(), side = R() < .5f ? -1 : 1, life = Settings.ReducedFlash ? 1.1f : .75f, lit = Lit(fl); var tipW = TipOffset(c);
+        var c = _sim.Craft[e.B]; Ground(c); var v = c.Vel.G(); float fl = Flash(c.Pos.G(), true), side = R() < .5f ? -1 : 1, life = Settings.ReducedFlash ? 1.1f : .75f, lit = Lit(fl); var tipW = TipOffset(c);
         // Big kinks are joints we choose; the shader adds the small ones. Branches leave from the joints.
         _joint[0] = SkyPoint(c, side * 1.6f);
         for (int i = 1; i < 4; i++) _joint[i] = _joint[0].Lerp(tipW, i / 4f + R(-.04f, .04f)) + c.Right.G() * R(8, 14) * side * (i % 2 == 0 ? 1 : -1) * (1.2f - i * .27f);
@@ -73,20 +73,20 @@ public partial class FxDirector
             int j = 2 + i % 2; var d = (_joint[j] - _joint[j - 1]).Normalized() * R(4, 16) + c.Right.G() * R(10, 34) * (i % 4 < 2 ? 1 : -1) + Vector3.Up * R(-9, 3);
             AddBolt(new() { Ca = e.B, Cb = e.B, LooseA = true, LooseB = true, A = _joint[j], B = _joint[j] + d, Life = life * .8f, Width = StrokeWidth[j] * .6f, Jitter = 3.4f, Taper = 1, Core = 2 * lit, C = A(Mul(Violet, 1.2f), .9f * lit) });
         }
-        HullArcs(e.B, 5, life, .06f); SkyFlash?.Invoke(.8f * fl);
+        HullArcs(e.B, 5, life, .06f, lit); SkyFlash?.Invoke(.8f * fl);
         AddCard(6, e.B, new(Basis.Identity, MastTip(e.B)), 2.4f, 4.2f, Settings.ReducedFlash ? .8f : .26f, A(new(1.5f, 1.45f, 2.6f), .8f * fl)); Light(e.B, MastTip(e.B) + Vector3.Up * 3, new(.80f, .80f, 1), 8 * fl, 70, Settings.ReducedFlash ? 1f : .6f);
         AddDecal(1, _gp, _gn, 22, .5f, A(new(.8f, .8f, 1.6f), .5f * fl), 6); AddDecal(0, _gp, _gn, 10, .5f, A(new(.9f, .9f, 1.8f), .8f * lit));
-        for (int i = N(46); i > 0; i--) Spark(c.Pos.G() + tipW, v * R(.8f, .98f) + Dir() * R(4, 18), R(.3f, .9f), .03f, .05f, new(2.4f, 2.4f, 4.2f), 20);
+        for (int i = N(46 * Few(lit)); i > 0; i--) Spark(c.Pos.G() + tipW, v * R(.8f, .98f) + Dir() * R(4, 18), R(.3f, .9f), .03f, .05f, Mul(new(2.4f, 2.4f, 4.2f), .3f + .7f * lit), 20);
     }
     /// <summary>Arcs from the mast down onto the hull.</summary>
-    void HullArcs(int craft, int n, float life, float width)
-    { for (int i = 0; i < n; i++) AddBolt(new() { Ca = craft, Cb = craft, A = MastTip(craft), B = HullPoint(i), Life = life * R(.7f, 1), Width = width, Jitter = .38f, Taper = .4f, Core = 2, Rate = 5, C = A(Mul(Violet, 1.3f), 1) }); }
+    void HullArcs(int craft, int n, float life, float width, float lit = 1)
+    { for (int i = 0; i < n; i++) AddBolt(new() { Ca = craft, Cb = craft, A = MastTip(craft), B = HullPoint(i), Life = life * R(.7f, 1), Width = width, Jitter = .38f, Taper = .4f, Core = 2 * lit, Rate = 5, C = A(Mul(Violet, 1.3f), lit) }); }
     static readonly Vector3[] Hull = [new(-1.9f, .5f, 2.0f), new(1.8f, .5f, 2.0f), new(-2.6f, .0f, .6f), new(.3f, .6f, -2.2f), new(2.3f, .1f, -.4f), new(0, 1.0f, 2.7f), new(-1.2f, .2f, -2.4f), new(1.2f, .7f, .8f)];
     static Vector3 HullPoint(int i) => Hull[(i % Hull.Length + Hull.Length) % Hull.Length];
 
     void OnPassed(in RaceEvent e)
     {
-        var a = _sim.Craft[e.A]; var b = _sim.Craft[e.B]; Ground(b); float fl = Flash(), lit = Lit(fl); var mid = ((a.Pos + b.Pos) * .5f).G() + Vector3.Up * 2.4f; var col = A(Mul(Violet, 1.5f), lit);
+        var a = _sim.Craft[e.A]; var b = _sim.Craft[e.B]; Ground(b); float fl = Flash(b.Pos.G()), lit = Lit(fl); var mid = ((a.Pos + b.Pos) * .5f).G() + Vector3.Up * 2.4f; var col = A(Mul(Violet, 1.5f), lit);
         for (int i = 0; i < 4; i++) AddBolt(new() { Ca = e.A, Cb = e.B, A = MastTip(e.A), B = MastTip(e.B), Life = .62f - i * .07f, Width = i == 0 ? .26f : .08f, Jitter = i == 0 ? .7f : 1.5f, Core = 2.4f, Rate = i == 0 ? 0 : 6, C = col, Bow = new(R(-1, 1) * i, i * .7f, 0) });
         // Loose ends thrown off both masts.
         for (int i = 0; i < 6; i++) { int c = i % 2 == 0 ? e.A : e.B; AddBolt(new() { Ca = c, Cb = c, A = MastTip(c), B = MastTip(c) + new Vector3(R(-3.4f, 3.4f), R(-1.2f, 3.2f), R(-2, 2)), Life = .45f, Width = .07f, Jitter = .6f, Taper = 1, Core = 2.2f, C = col }); }
@@ -99,7 +99,7 @@ public partial class FxDirector
 
     void OnGrounded(in RaceEvent e)
     {
-        var c = _sim.Craft[e.A]; Ground(c); float fl = Flash() * .7f; var v = c.Vel.G();
+        var c = _sim.Craft[e.A]; Ground(c); float fl = Flash(c.Pos.G()) * .7f; var v = c.Vel.G();
         for (int i = 0; i < 9; i++)
         {
             float a = i * Mathf.Tau / 9 + R(-.2f, .2f), r = R(5, 9); var foot = new Vector3(Mathf.Cos(a) * r, -c.Height + .1f, Mathf.Sin(a) * r);
@@ -110,11 +110,11 @@ public partial class FxDirector
     }
     void OnBurst(in RaceEvent e)
     {
-        var c = _sim.Craft[e.B]; Ground(c); var p = c.Pos.G() + c.Up.G() * 1.4f; var v = c.Vel.G(); float fl = Flash(), lit = Lit(fl);
-        Explode(p, v, .55f, true, fl * .5f); Flecks(e.B, p, v, 14); HullArcs(e.B, 8, 1.4f, .06f);
+        var c = _sim.Craft[e.B]; Ground(c); var p = c.Pos.G() + c.Up.G() * 1.4f; var v = c.Vel.G(); float fl = Flash(c.Pos.G()), lit = Lit(fl);
+        Explode(p, v, .55f, true, fl * .5f); Flecks(e.B, p, v, 14); HullArcs(e.B, 8, 1.4f, .06f, lit);
         for (int i = 0; i < 12; i++) { var d = Dir(); d.Y = Mathf.Abs(d.Y); AddBolt(new() { Ca = e.B, Cb = e.B, A = new(0, 1, 0), B = d * R(7, 13), Life = .6f, Width = .15f, Jitter = 1.1f, Taper = 1, Core = 2.4f * lit, C = A(Mul(Violet, 1.6f), lit) }); }
         AddCard(6, e.B, Off(0, 1.4f, 0), 3.4f, 6, Settings.ReducedFlash ? .9f : .3f, A(new(2.2f, 2, 3.6f), fl)); Light(e.B, Vector3.Up * 3, new(.82f, .8f, 1), 10 * fl, 50, .55f); AddDecal(0, _gp, _gn, 17, .7f, A(new(1.2f, 1.1f, 2.6f), lit));
-        for (int i = N(60); i > 0; i--) { var d = Dir(); d.Y = Mathf.Abs(d.Y); Spark(p, v * R(.6f, .95f) + d * R(10, 40), R(.4f, 1.1f), .06f, .06f, new(2.4f, 2.2f, 4.4f), 18); }
+        for (int i = N(60 * Few(lit)); i > 0; i--) { var d = Dir(); d.Y = Mathf.Abs(d.Y); Spark(p, v * R(.6f, .95f) + d * R(10, 40), R(.4f, 1.1f), .06f, .06f, Mul(new(2.4f, 2.2f, 4.4f), .3f + .7f * lit), 18); }
     }
 
     // ---------------------------------------------------------------- steady states

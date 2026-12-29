@@ -5,6 +5,12 @@ namespace Sootline.Game;
 public sealed class LaunchArgs
 {
     readonly Dictionary<string, string> _v = [];
+    /// <summary>Comfort settings for a staged race: --textscale 1.5, --safe colours, --calm for less flash and shake, --nosubs, --assist steer, brake or auto.</summary>
+    public void Comfort()
+    {
+        Settings.TextScale = Num("textscale", Settings.TextScale); Settings.ColourSafe |= Has("safe"); if (Has("calm")) Settings.ReducedFlash = Settings.ReducedShake = true; if (Has("nosubs")) Settings.Subtitles = false;
+        string help = Get("assist", ""); Settings.AssistSteer |= help.Contains("steer"); Settings.AssistBrake |= help.Contains("brake"); Settings.AutoAccelerate |= help.Contains("auto");
+    }
     public LaunchArgs(string[] a)
     {
         for (int i = 0; i < a.Length; i++)
