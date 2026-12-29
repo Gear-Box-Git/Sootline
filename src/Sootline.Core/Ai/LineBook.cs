@@ -82,7 +82,7 @@ public sealed class LineBook
         lock (set) return set[(int)cls] ??= Build(course, cls);
     }
 
-    const float WallMargin = 1.3f;
+    const float WallMargin = 1.6f;
 
     static LineBook Build(Course course, SpeedClass cls)
     {
@@ -113,7 +113,7 @@ public sealed class LineBook
         float baseW = MathF.Max(1500, 5e-4f * top * top * top * 3f);
         for (int i = 0; i < n; i++)
         {
-            float lim = MathF.Max(.3f, r.Samples[i].Half - Tuning.CraftRadius - (r.Samples[i].Kind == SurfaceKind.Water ? 2f : WallMargin) - Math.Clamp(MathF.Abs(r.Samples[i].Curvature) - .005f, 0, .015f) * 90);
+            float lim = MathF.Max(.3f, r.Samples[i].Half - Tuning.CraftRadius - (r.Samples[i].Kind == SurfaceKind.Water ? 2f : WallMargin) - Math.Clamp(MathF.Abs(r.Samples[i].Curvature) - .003f, 0, .012f) * 130);
             lo[i] = -lim; hi[i] = lim; w[i] = baseW;
         }
         // Take off straight and stay straight in the air.
@@ -200,16 +200,15 @@ public sealed class LineBook
     static void Obstruct(Course course, Route r, float[] free, float[] lo, float[] hi)
     {
         int n = lo.Length; float h = r.SampleStep;
+        if (course.Obstacles.Length > 0 || course.Gates.Length > 0) free = Thread(course, r, free, lo, hi);
         foreach (var o in course.Obstacles)
         {
-            float s = r.ProjectGlobal(o.Pos); var f = r.At(s); var d = o.Pos - f.Pos;
-            float lat = Vector3.Dot(d, f.Right), up = Vector3.Dot(d, f.Up);
-            if (MathF.Abs(Vector3.Dot(d, f.Fwd)) > 12 || up > 8 || up + o.Height < -3) continue;
+            if (!OnRoute(r, o, out float s, out float lat)) continue;
             float need = o.Radius + Tuning.CraftRadius + 1.6f;
             int c = W(r, (int)(s / h));
             if (lat - need > hi[c] || lat + need < lo[c]) continue;
             float left = lat - need - lo[c], right = hi[c] - lat - need;
-            bool goLeft = left > 3 && right > 3 ? free[c] < lat : left > right;
+            bool goLeft = left > .5f && right > .5f ? free[c] < lat : left > right;
             int reach = (int)MathF.Ceiling((need + 5) / h);
             for (int j = -reach; j <= reach; j++)
             {
@@ -219,10 +218,17 @@ public sealed class LineBook
             }
         }
         if (r.IsMain)
-            foreach (var g in course.Gates)
+            for (int e = 0; e < course.Gates.Length;)
             {
-                int c = W(r, (int)(g.S / h)); float room = MathF.Max(.4f, g.HalfGap - 2f);
-                for (int j = -1; j <= 2; j++)
+                // Openings level with each other are alternatives: take the one the thread went through.
+                var g = course.Gates[e]; int c = W(r, (int)(g.S / h)); float best = float.MaxValue;
+                for (float at = g.S; e < course.Gates.Length && course.Gates[e].S - at < 1; e++)
+                {
+                    var o = course.Gates[e]; float far = MathF.Max(0, MathF.Abs(free[c] - o.Lat) - o.HalfGap + 2);
+                    if (far < best) { best = far; g = o; }
+                }
+                float room = MathF.Max(.4f, g.HalfGap - 2.8f);
+                for (int j = -2; j <= 5; j++) // held a little past the buoys, because the pilot looks ahead
                 {
                     int i = W(r, c + j);
                     float a = MathF.Max(lo[i], g.Lat - room), b = MathF.Min(hi[i], g.Lat + room);
@@ -230,13 +236,79 @@ public sealed class LineBook
                 }
             }
         // Funnel in and out so nobody has to jink.
-        float slope = .1f * h;
+        float slope = .16f * h;
         for (int pass = 0; pass < 2; pass++)
         {
             for (int i = 0; i < n; i++) { int a = W(r, i - 1); hi[i] = MathF.Min(hi[i], hi[a] + slope); lo[i] = MathF.Max(lo[i], lo[a] - slope); }
             for (int i = n - 1; i >= 0; i--) { int a = W(r, i + 1); hi[i] = MathF.Min(hi[i], hi[a] + slope); lo[i] = MathF.Max(lo[i], lo[a] - slope); }
         }
         for (int i = 0; i < n; i++) if (hi[i] - lo[i] < .2f) { float m = (hi[i] + lo[i]) * .5f; lo[i] = m - .1f; hi[i] = m + .1f; }
+    }
+
+    static bool OnRoute(Route r, in Obstacle o, out float s, out float lat)
+    {
+        s = r.ProjectGlobal(o.Pos); var f = r.At(s); var d = o.Pos - f.Pos;
+        lat = Vector3.Dot(d, f.Right); float up = Vector3.Dot(d, f.Up);
+        return MathF.Abs(Vector3.Dot(d, f.Fwd)) < 12 && up < 8 && up + o.Height > -3;
+    }
+
+    /// <summary>
+    /// Finds which side of every obstacle and which opening of every gate to take, all together, by dynamic programming
+    /// over a one-metre grid. Only the topology matters; Relax then finds the real line.
+    /// </summary>
+    static float[] Thread(Course course, Route r, float[] free, float[] lo, float[] hi)
+    {
+        int n = lo.Length; float h = r.SampleStep, min = lo.Min(), cell = 1f; int m = (int)MathF.Ceiling((hi.Max() - min) / cell) + 1;
+        var pen = new float[n * m];
+        for (int i = 0; i < n; i++) for (int j = 0; j < m; j++) { float y = min + j * cell; pen[i * m + j] = y < lo[i] - .5f || y > hi[i] + .5f ? 500 : .0015f * (y - free[i]) * (y - free[i]); }
+        foreach (var o in course.Obstacles)
+        {
+            if (!OnRoute(r, o, out float s, out float lat)) continue;
+            float need = o.Radius + Tuning.CraftRadius + 2.2f; int c = (int)(s / h), reach = (int)MathF.Ceiling(need / h) + 1;
+            for (int k = -reach; k <= reach; k++)
+            {
+                if (!r.Closed && (c + k < 0 || c + k >= n)) continue;
+                for (int j = 0; j < m; j++) if (MathF.Abs(min + j * cell - lat) < need) pen[W(r, c + k) * m + j] += 200;
+            }
+        }
+        if (r.IsMain)
+            for (int e = 0; e < course.Gates.Length;)
+            {
+                float at = course.Gates[e].S; int i = W(r, (int)(at / h)), first = e;
+                while (e < course.Gates.Length && course.Gates[e].S - at < 1) e++;
+                for (int j = 0; j < m; j++)
+                {
+                    float best = 120, y = min + j * cell;
+                    // A tight opening has to be worth the risk.
+                    for (int g = first; g < e; g++) if (MathF.Abs(y - course.Gates[g].Lat) < course.Gates[g].HalfGap - 2) best = MathF.Min(best, course.Gates[g].HalfGap < 12 ? 9 : 0);
+                    pen[i * m + j] += best;
+                }
+            }
+        int laps = r.Closed ? 2 : 1, total = n * laps; var cost = new float[m]; var next = new float[m]; var from = new sbyte[total * m];
+        for (int t = 0; t < total; t++)
+        {
+            int i = t % n; float k = r.Samples[i].Curvature;
+            for (int j = 0; j < m; j++)
+            {
+                float best = float.MaxValue; sbyte arg = 0;
+                for (int d = -1; d <= 1; d++)
+                {
+                    int q = j + d; if (q < 0 || q >= m) continue;
+                    float v = cost[q] + (d == 0 ? 0 : .35f * cell * cell / h); if (v < best) { best = v; arg = (sbyte)d; }
+                }
+                next[j] = best + pen[i * m + j] - k * (min + j * cell) * h; from[t * m + j] = arg;
+            }
+            (cost, next) = (next, cost);
+        }
+        int at2 = 0; for (int j = 1; j < m; j++) if (cost[j] < cost[at2]) at2 = j;
+        var y2 = new float[n];
+        for (int t = total - 1; t >= 0; t--)
+        {
+            // On a loop the first lap only settles the start; keep the middle of the run.
+            if (laps == 1 || (t >= n / 2 && t < n / 2 + n)) y2[t % n] = min + at2 * cell;
+            at2 += from[t * m + at2];
+        }
+        return y2;
     }
 
     /// <summary>

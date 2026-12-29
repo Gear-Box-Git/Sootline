@@ -30,8 +30,8 @@ public static class TestCourses
         .Node3(0, 10, 400, 14).Node3(0, 10, 0, 14).Node3(0, 14, -400, 14).Node3(60, 12, -760, 13).Node3(140, 10, -850, 13).Node3(260, 10, -820, 13)
         .Node3(420, 10, -480, 13).Node3(700, 10, -300, 13).Node3(780, 10, 100, 13).Node3(520, 10, 400, 13).Node3(500, 10, 760, 13).Node3(250, 10, 900, 13).Node3(40, 10, 760, 13)
         .Surface(760, 785, SurfaceKind.Gap)
-        .Branch("Short cut", 1960, 8, 2420, 9, 7, SpeedClass.Rated, [new(665, 10, -300), new(740, 10, -170)])
-        .Branch("Leap", 2560, 10, 3080, 9, 6, SpeedClass.Rated, [new(712, 13, 230), new(590, 17, 345)], (228, 268))
+        .Branch("Short cut", 1960, 8, 2420, 9, 7, SpeedClass.Rated, new Vector3[] { new(665, 10, -300), new(740, 10, -170) })
+        .Branch("Leap", 2560, 10, 3080, 9, 6, SpeedClass.Rated, new Vector3[] { new(712, 13, 230), new(590, 17, 345) }, (228, 268))
         .PadRow(500, 6, PadKind.Slug, PadKind.Hound).PadRow(1600, 6, PadKind.Slug, PadKind.Turbo).PadRow(3100, 6, PadKind.Hound, PadKind.Slug).Build();
 
     static Course Haul() => new CourseBuilder("t-haul", "Test Haul", Place.Haul, "One long run.", closed: false)

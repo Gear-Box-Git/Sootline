@@ -176,8 +176,8 @@ public sealed partial class RivalPilot
             if (Friend(j)) return false;
             if (_shaken[j] || !_board.Open(_i, j)) continue;
             float want = (.15f + Profile.Slam * .5f + Profile.Defend * .3f + Profile.Vengeance * MathF.Min(2, Feud(j)) * .25f) * _skill.Water;
-            if (!_rng.Chance(want * .1f) || !_board.Hunt(_i, j, .6f)) continue;
-            _slamNext = _now + _rng.Range(2, 6); return true;
+            if (!_rng.Chance(want * .015f) || !_board.Hunt(_i, j, .6f)) continue;
+            _slamNext = _now + _rng.Range(5, 16) * (1.35f - Profile.Slam); return true;
         }
         return false;
     }
@@ -234,8 +234,8 @@ public sealed partial class RivalPilot
         {
             _held = true; _heldSince = _now; _forLine = false;
             float nerve = Profile.ChargeNerve;
-            // The nervous get rid of it at once. The rest ride the boost and trust their count, more or less.
-            _dumpAt = nerve < .15f ? _rng.Range(5f, 8.4f) : MathF.Max(.12f, MathX.Lerp(1.9f, .55f, nerve) + _rng.Gauss() * MathX.Lerp(.8f, .1f, sk));
+            // The nervous get rid of it at once. The rest ride the boost and trust their count; a bad count goes off in the seat.
+            _dumpAt = nerve < .15f ? _rng.Range(5f, 8.4f) : MathX.Lerp(1.9f, .55f, nerve) + _rng.Gauss() * MathX.Lerp(1.15f, .06f, sk);
             _passAt = nerve < .15f ? 0 : MathX.Lerp(7.5f, 3.2f, nerve * sk);
         }
         if (_now - _heldSince < _lag * Tuning.Dt * 1.5f) return;
@@ -249,11 +249,17 @@ public sealed partial class RivalPilot
             bool time = me.ChargeLeft < _passAt || (Feud(t) >= 1 && Profile.Vengeance > .3f);
             if (time && _board.Open(_i, t) && _board.Hunt(_i, t, 1.5f)) { inp.Fire = true; return; }
         }
-        if (me.ChargeLeft >= _dumpAt || me.SlamCd > 0) return;
-        // Grounding is a slam. Give a friend, or someone just hit, a moment to get clear if there is one to give.
-        if (me.ChargeLeft > .45f)
-            for (int j = 0; j < _n; j++)
-                if (j != _i && (Friend(j) || !_board.Open(_i, j)) && Vector3.DistanceSquared(_sim.Craft[j].Pos, me.Pos) < Tuning.SlamRadius * Tuning.SlamRadius * me.Stats.Slam) return;
+        if (me.ChargeLeft >= _dumpAt + 1.6f || me.SlamCd > 0) return;
+        // Grounding is a slam. Friends, and anyone just hit, should be clear of it: go early if one is drifting in,
+        // wait if one is beside us. The truly loyal would sooner take the burst themselves.
+        bool beside = false, close = false;
+        for (int j = 0; j < _n; j++)
+        {
+            if (j == _i || !_sim.Craft[j].Active || !(Friend(j) || !_board.Open(_i, j))) continue;
+            float d2 = Vector3.DistanceSquared(_sim.Craft[j].Pos, me.Pos), r2 = Tuning.SlamRadius * Tuning.SlamRadius * me.Stats.Slam;
+            if (d2 < r2 * 1.1f) beside |= me.ChargeLeft > .45f || (Friend(j) && Profile.Loyalty > .8f); else if (d2 < r2 * 6 && Friend(j)) close = true;
+        }
+        if (beside || (!close && me.ChargeLeft >= _dumpAt)) return;
         inp.Slam = true;
     }
 }

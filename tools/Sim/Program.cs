@@ -54,7 +54,7 @@ switch (args[0])
             {
                 Console.WriteLine($"route {l.Route.Id} {l.Route.Name}: {l.Route.Length:F0} m, {l.Time:F2} s{(l.Route.IsMain ? "" : $" against {book.MainTime[l.Route.Id]:F2} s on the main road, {l.Route.MainStart:F0} to {l.Route.MainEnd:F0}")}, slowest {l.Points.Min(p => p.V):F0} m/s, tightest {1 / l.Points.Max(p => MathF.Abs(p.K)):F0} m, corners {l.Points.Max(p => p.Corner)}");
                 foreach (var g in l.Gaps) Console.WriteLine($"  jump {g.S0:F0}-{g.S1:F0} needs {g.MinV:F0} m/s");
-                if (l.Route.IsMain) for (int i = 0; i < l.Points.Length; i += 25) { var p = l.Points[i]; Console.WriteLine($"  {i * l.Route.SampleStep,6:F0} y {p.Y,6:F1} [{p.Lo,6:F1} {p.Hi,6:F1}] k {p.K,8:F4} centre {l.Route.Samples[i].Curvature,8:F4} v {p.V,4:F0} corner {p.Corner} at {l.Route.Samples[i].Pos.X:F0} {l.Route.Samples[i].Pos.Y:F0} {l.Route.Samples[i].Pos.Z:F0}"); }
+                if (l.Route.IsMain) for (int i = 0; i < l.Points.Length; i += (Opt("step") is { } st ? int.Parse(st) : 25)) { var p = l.Points[i]; Console.WriteLine($"  {i * l.Route.SampleStep,6:F0} y {p.Y,6:F1} [{p.Lo,6:F1} {p.Hi,6:F1}] k {p.K,8:F4} centre {l.Route.Samples[i].Curvature,8:F4} v {p.V,4:F0} corner {p.Corner} at {l.Route.Samples[i].Pos.X:F0} {l.Route.Samples[i].Pos.Y:F0} {l.Route.Samples[i].Pos.Z:F0}"); }
             }
             return 0;
         }
@@ -68,7 +68,7 @@ switch (args[0])
                 for (int r = 0; r < races; r++)
                 {
                     var sim = new RaceSim(new RaceConfig { Course = RaceRun.Course(id), Class = cls, Seed = seed + (ulong)r, Entrants = [new Entrant { PilotId = "seven" }] });
-                    var p = Rivals.Field(sim, opt.Difficulty, null, _ => new RivalProfile { Id = "solo", Fixed = Skill.Flat(k) })[0]; var inp = new CraftInput[1]; var me = sim.Craft[0]; int resets = 0;
+                    var p = Rivals.Field(sim, opt.Difficulty, null, _ => new RivalProfile { Id = "solo", Fixed = PilotSkill.Flat(k) })[0]; var inp = new CraftInput[1]; var me = sim.Craft[0]; int resets = 0;
                     while (!sim.Over && sim.Clock < 500) { inp[0] = p.Think(sim, me); sim.Tick(inp); if (Flag("trace") && r == 0 && k > .8f && k < .9f && (int)(sim.Clock * 60) % 6 == 0) Console.WriteLine($"{sim.Clock:F1} {p.Trace()}"); dist += me.Finished ? 0 : me.Speed / 60; if (me.Airborne) air += 1 / 60.0; foreach (var e in sim.Events) { if (e.Kind == Ev.Reset) resets++; if (e.Kind == Ev.WallHit) walls++; if (Flag("log") && e.Kind is Ev.WallHit or Ev.GateMissed && r == 0) Console.WriteLine($"  {e.Kind} {sim.Clock:F2} route {me.RouteId} s {me.S:F0} lat {me.Lat:F1} v {me.Speed:F0} {e.Value:F2} {(me.Airborne ? "air" : "")}"); } }
                     if (me.Finished) { done++; time += me.FinishTime; best += me.BestLap; }
                     lost += resets; missed += me.GatesMissed;

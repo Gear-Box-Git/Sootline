@@ -14,6 +14,8 @@ public sealed partial class RivalPilot
     {
         var rs = _sim.Course.Routes; _routeTaste = new float[rs.Length]; _routeLap = new int[rs.Length];
         Array.Fill(_routeLap, -1);
+        // Everyone has roads they like and roads they do not, on the day.
+        for (int i = 1; i < rs.Length; i++) _routeTaste[i] = _rng.Gauss() * .45f - .25f;
     }
 
     /// <summary>Seconds this pilot expects to gain from a branch. Danger costs the careful and pays the showman.</summary>
@@ -25,11 +27,11 @@ public sealed partial class RivalPilot
         float reach = _top * (_me.TurboTank > .9f ? 1 + Tuning.TurboBoost * .9f : .985f);
         if (l.MinSpeed > reach) return -99;
         float gain = _book.MainTime[id] - l.Time;
-        float danger = l.Gaps.Length * .5f + MathF.Max(0, l.MinSpeed - _top * .93f) * .06f + MathF.Max(0, 9 - r.Samples[r.Samples.Length / 2].Half) * .06f;
-        gain += (Profile.Daring - .5f) * 2.4f * danger - danger * (1 - _drive) * .7f;
+        float danger = .35f + l.Gaps.Length * .5f + MathF.Max(0, l.MinSpeed - _top * .93f) * .06f + MathF.Max(0, 9 - r.Samples[r.Samples.Length / 2].Half) * .1f;
+        gain += (Profile.Daring - .5f) * 2.6f * danger - danger * (1 - _drive) * .7f;
         // A clear road is worth something when the main one is full.
         for (int j = 0; j < _n; j++) if (j != _i && _ds[j] is > 5 and < 90 && !_out[j]) gain += .08f;
-        return gain + _rng.Gauss() * (.12f + (1 - _drive) * .4f);
+        return gain + _routeTaste[id] + _rng.Gauss() * (.12f + (1 - _drive) * .4f);
     }
 
     void Forks()
@@ -48,15 +50,21 @@ public sealed partial class RivalPilot
             }
         if (_fork < 0) return;
         var b = rs[_fork]; float to = closed ? MathX.LoopDelta(_me.S, b.MainStart, L) : b.MainStart - _me.S;
-        if (to < -75) { _fork = -1; return; } // missed it
-        // The branch starts beside the road. Line up early, then cross the edge where the branch has begun.
-        ref readonly var p = ref _book.Main.Near(_me.S + _me.Speed * .3f);
-        var start = b.Samples[to < 0 ? Math.Min(b.Samples.Length - 1, (int)(-to / b.SampleStep) + 4) : 2];
-        var m = rs[0].At(b.MainStart + MathF.Max(8, -to + 16)); float lat = Vector3.Dot(start.Pos - m.Pos, m.Right), side = MathF.Sign(lat);
-        float edge = m.Half - Tuning.CraftRadius;
-        if (to < 6) { _forkOpen = (int)side; lat = side * MathF.Max(MathF.Abs(lat), edge + 1.5f); }
-        else lat = Math.Clamp(lat, -edge + 1.2f, edge - 1.2f);
-        _goal = lat - p.Y * _blend;
+        // Line up beside the mouth early. Once level with it, Steer follows the branch itself out through the gap in the wall.
+        float past = MathF.Max(0, -to), lat = ForkLat(b, past + 12, out _), edge = rs[0].Samples[_book.Main.Index(_me.S, out _)].Half - Tuning.CraftRadius;
+        if (to < -30 && (MathF.Abs(lat) > edge + b.Samples[0].Half + 3 || past > b.Length * .4f)) { _fork = -1; return; } // missed it
+        if (to < 10) _forkOpen = (int)MathF.Sign(lat);
+        _goal = Math.Clamp(lat, -edge + 1.2f, edge - 1.2f) - _book.Main.Near(_me.S + _me.Speed * .3f).Y * _blend;
+    }
+
+    /// <summary>Where a branch lies, in metres right of the main road, d metres past its mouth, and how fast it is leaving.</summary>
+    float ForkLat(Route b, float d, out float slope)
+    {
+        var main = _sim.Course.Main; float f = Math.Clamp(d / b.SampleStep, 0, b.Samples.Length - 2); int i = (int)f; f -= i;
+        ref var p = ref b.Samples[i]; ref var q = ref b.Samples[i + 1];
+        var pos = Vector3.Lerp(p.Pos, q.Pos, f); int k = _book.Main.Index(b.MainStart + d, out _); ref var m = ref main.Samples[k];
+        slope = Vector3.Dot(p.Fwd, m.Right) / MathF.Max(.3f, Vector3.Dot(p.Fwd, m.Fwd));
+        return Vector3.Dot(pos - m.Pos, m.Right);
     }
 
     // ---------------------------------------------------------------- lanes

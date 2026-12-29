@@ -76,7 +76,8 @@ public static class RaceRun
             if (!r.Finished) log.Failure ??= $"unfinished: {r.PilotId}";
         }
         log.Times = [.. c.Select(k => k.Time).Order()];
-        if (sim.Clock > 420) log.Failure ??= "over time";
+        // Nobody should need half as long again as the ideal lap times suggest.
+        if (sim.Clock > 60 + 1.5f * LineBook.For(sim.Course, sim.Config.Class).Main.Time * sim.Laps) log.Failure ??= "over time";
     }
 
     static void Count(CraftLog[] c, in RaceEvent e, string[] grid)

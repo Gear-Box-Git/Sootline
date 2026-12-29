@@ -14,20 +14,20 @@ public sealed partial class RivalPilot : IPilot
     /// <summary>Shared by the whole field.</summary>
     public HuntBoard Board => _board;
     readonly RaceSim _sim; readonly HuntBoard _board; readonly LineBook _book; readonly Rng _rng; readonly Craft _me;
-    readonly int _n, _i; readonly Skill _skill; readonly float _drive, _top; readonly int _lag;
+    readonly int _n, _i; readonly PilotSkill _skill; readonly float _drive, _top; readonly int _lag;
 
     // What this pilot believes about the others, refreshed at 10 Hz. Ds is metres ahead along the main route.
     readonly float[] _ds, _lat, _spd, _latV; readonly bool[] _same, _shield, _down, _shaken, _charged, _out;
 
     /// <summary>How much a pilot's driving varies from race to race.</summary>
-    const float Form = .13f;
+    const float Form = .1f;
 
     int _tick; float _now, _go;
     float _off, _offV, _goal;             // lane offset from the ideal line, eased
     float _wander, _wanderTo, _slip, _slipTime; // hand error, and the big mistakes
     float _lift, _brakeSlip, _freeze, _freezeYaw;
     float _pressure; int _corner, _route; int _hits; readonly int[] _landed;
-    readonly float _blend, _trustScale; float _nerveNow = 1; readonly float _habit, _tow;
+    readonly float _blend; float _nerveNow = 1; readonly float _habit, _tow;
 
     public RivalPilot(RaceSim sim, int craft, RivalProfile profile, RivalMind mind, HuntBoard board)
     {
@@ -39,7 +39,6 @@ public sealed partial class RivalPilot : IPilot
         _drive = Math.Clamp(_skill.Drive + Math.Clamp(_rng.Gauss(), -1.7f, 1.7f) * Form, .05f, 1f);
         _lag = (int)MathX.Lerp(26, 9, _skill.Nerve); _blend = MathX.Lerp(.62f, 1f, MathF.Min(1, _drive * 1.12f));
         _habit = _rng.Gauss() * 1.2f; _tow = .8f + .8f * _drive;
-        _trustScale = MathF.Pow(_top / 80, 1.4f);
         _go = MathX.Lerp(.42f, .06f, _skill.Nerve) * _rng.Range(.6f, 1.4f);
         _ds = new float[_n]; _lat = new float[_n]; _spd = new float[_n]; _latV = new float[_n]; _landed = new int[_n];
         _same = new bool[_n]; _shield = new bool[_n]; _down = new bool[_n]; _shaken = new bool[_n]; _charged = new bool[_n]; _out = new bool[_n];
@@ -140,7 +139,7 @@ public sealed partial class RivalPilot : IPilot
     {
         _route = _me.RouteId; var line = _book.Lines[_route]; line.Path(_me.S, out float y, out float dy, out _);
         _off = _me.Lat - y * _blend; _offV = 0; _goal = 0; _corner = 0;
-        if (_route != 0) _fork = -1;
+        _fork = -1; _forkOpen = 0;
     }
 
     /// <summary>Tracks the line plus the chosen lane: position error sets a course, course sets a heading, heading sets the stick.</summary>
@@ -173,6 +172,13 @@ public sealed partial class RivalPilot : IPilot
             if (want > p2.Hi) { want = p2.Hi; slope = MathF.Min(slope, (p3.Hi - p2.Hi) / step); } else if (want < p2.Lo) { want = p2.Lo; slope = MathF.Max(slope, (p3.Lo - p2.Lo) / step); }
         }
         k = MathX.Lerp(kc, k, _blend);
+        if (_forkOpen != 0)
+        {
+            var br = _sim.Course.Routes[_fork]; float d = me.S - br.MainStart; if (line.Route.Closed) d = MathX.LoopDelta(br.MainStart, me.S, line.Route.Length);
+            d = MathF.Max(0, d + v * Lead);
+            want = ForkLat(br, d, out slope) + _wander * .5f; k = br.Samples[Math.Clamp((int)(d / br.SampleStep), 0, br.Samples.Length - 1)].Curvature;
+            _off = want - y * _blend; _offV = 0;
+        }
         float grip = Tuning.Grip * me.Stats.Grip * (line.Route.Samples[i].Kind == SurfaceKind.Water ? .8f : 1);
         float err = want - (me.Lat + vy * Lead);
         float course = slope + Math.Clamp(err / (v * .8f), -.3f, .3f);
@@ -194,8 +200,9 @@ public sealed partial class RivalPilot : IPilot
         float limit = p2.V;
         if (limit < _top * 1.2f) limit *= MathX.Lerp(.84f, 1.01f, _drive);
         // Trust in the grip: a novice will not carry full speed through a bend that would have held.
-        float trust = _nerveNow * MathF.Max(17, 100 * _drive * _drive - 4) * _trustScale, bend = MathF.Abs(p2.K);
-        if (bend > .002f && limit > 40) limit = MathF.Min(limit, MathF.Max(40, MathF.Sqrt(trust / bend)));
+        float bend = MathF.Abs(p2.K);
+        if (bend > .0018f && limit > 40)
+            limit = MathF.Min(limit, _top * (1.2f - (.2f + 1.03f * (1 - _drive) * (2 - _nerveNow)) * bend / (bend + .008f)));
         if (_lineCap > 0) limit = MathF.Min(limit, _lineCap);
         inp.Accel = 1;
         if (_lift > 0) { _lift -= dt; inp.Accel = 0; }
@@ -217,7 +224,12 @@ public sealed partial class RivalPilot : IPilot
         _goal = (_i % 2 == 0 ? -1 : 1) * 4; _wander = _slip = _lift = _brakeSlip = _freeze = 0; _forkOpen = 0; _fork = -1; _lineCap = 0;
         Steer(ref inp);
         if (_sim.Course.Main.Closed) inp.Accel = MathF.Min(inp.Accel, .8f);
-        else { inp.Accel = 0; inp.Brake = _me.ForwardSpeed > 3 ? 1 : 0; } // open courses run out of road
+        else
+        {
+            // Open courses run out of road: stop before it does.
+            float v = _me.ForwardSpeed, room = _sim.Course.LapLength - _me.S - 12;
+            inp.Accel = v * v > room * 60 ? 0 : .4f; inp.Brake = v > 3 && v * v > room * 90 ? 1 : 0;
+        }
         return inp;
     }
 }
