@@ -32,12 +32,13 @@ public partial class RaceView : Node
         AddChild(_audio = new AudioDirector(this));
         var players = Sim.Craft.Where(c => c.Player >= 0).OrderBy(c => c.Player).ToArray();
         if (players.Length == 0) players = [Sim.Craft[0]];
+        PlayerInput.EnsureAssigned(players.Max(c => c.Player) + 1);
         Panes = PlayerPane.Layout(this, players);
     }
 
     void Step()
     {
-        foreach (var c in Sim.Craft) _inputs[c.Index] = c.Player < 0 || AutoDrive || c.Finished ? _pilots[c.Index].Think(Sim, c) : PlayerInput.Read(c.Player);
+        foreach (var c in Sim.Craft) _inputs[c.Index] = c.Player < 0 || AutoDrive || c.Finished ? _pilots[c.Index].Think(Sim, c) : PlayerInput.Read(Sim, c);
         foreach (var v in Visuals) v.BeginTick();
         Sim.Tick(_inputs);
         foreach (var e in Sim.Events)
