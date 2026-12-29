@@ -1,18 +1,81 @@
 using System.Diagnostics;
+using System.Globalization;
 using Sootline.Core;
-// sootsim race <course> [class] : one race with a text report
-var id = args.Length > 1 ? args[1] : "stacks1"; var cls = args.Length > 2 ? Enum.Parse<SpeedClass>(args[2], true) : SpeedClass.Rated;
-var course = CourseLibrary.Get(id);
-var sim = new RaceSim(new RaceConfig { Course = course, Class = cls, Entrants = [.. Enumerable.Range(0, 8).Select(i => new Entrant { PilotId = "p" + i })] });
-var p = new CruisePilot(); var inp = new CraftInput[8]; var sw = Stopwatch.StartNew(); int ticks = 0;
-var counts = new Dictionary<Ev, int>(); float maxH = 0; double sumV = 0;
-while (!sim.Over && ticks < 60 * 900)
+using Sootline.Core.Tests;
+using Sootline.Sim;
+CultureInfo.DefaultThreadCurrentCulture = CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
+
+const string Usage = """
+sootsim race  [course] [class] [--seed S] [--difficulty easy|normal|hard] [--seven average|good] [--grudges] [--laps N] [--no-weapons] [--log]
+sootsim batch [--races N] [--courses all|test|id,id] [--class all|rated,..] [--seed S] [--difficulty ..] [--seven ..] [--grudges] [--threads N] [--out folder]
+sootsim line  [course] [class] [--step n]   racing line, corners, jumps and branches
+sootsim solo  [course] [class] [--races N] [--log] [--trace]   lone pace by skill level, with wall hits or a full trace
+Races is per course and class. Courses starting with t- are small test courses.
+""";
+if (args.Length == 0) { Console.WriteLine(Usage); return 0; }
+string? Opt(string k) { int i = Array.IndexOf(args, "--" + k); return i >= 0 && i + 1 < args.Length ? args[i + 1] : null; }
+bool Flag(string k) => Array.IndexOf(args, "--" + k) >= 0;
+var plain = new List<string>(); for (int i = 1; i < args.Length; i++) { if (!args[i].StartsWith("--")) plain.Add(args[i]); else if (args[i] is not ("--grudges" or "--log" or "--no-weapons" or "--trace")) i++; }
+var opt = new RunOptions(Enum.Parse<Difficulty>(Opt("difficulty") ?? "normal", true), Opt("seven") ?? "average", Flag("grudges"), !Flag("no-weapons"), int.Parse(Opt("laps") ?? "0"));
+ulong seed = ulong.Parse(Opt("seed") ?? "1");
+SpeedClass Class(string s) => Enum.Parse<SpeedClass>(s, true);
+
+switch (args[0])
 {
-    foreach (var c in sim.Craft) inp[c.Index] = p.Think(sim, c);
-    sim.Tick(inp); ticks++;
-    foreach (var e in sim.Events) counts[e.Kind] = counts.GetValueOrDefault(e.Kind) + 1;
-    maxH = MathF.Max(maxH, sim.Craft[0].Height < 90 ? sim.Craft[0].Height : 0); sumV += sim.Craft[0].Speed;
+    case "race":
+        {
+            var names = Array.Empty<string>();
+            var log = RaceRun.Run(plain.ElementAtOrDefault(0) ?? "stacks1", Class(plain.ElementAtOrDefault(1) ?? "rated"), seed, opt, !Flag("log") ? null : sim =>
+            {
+                foreach (var e in sim.Events)
+                    if (e.Kind is not (Ev.CountdownBeep or Ev.TurboOn or Ev.TurboEmpty or Ev.Launched or Ev.Landed or Ev.ChargeTick or Ev.GatePassed))
+                        Console.WriteLine($"{sim.Clock,7:F2} {e.Kind,-15} {(e.A >= 0 ? sim.Craft[e.A].PilotId : "-"),-6} {(e.B >= 0 ? sim.Craft[e.B].PilotId : ""),-6} {e.Value:F2}");
+            });
+            foreach (var c in log.Craft.OrderBy(c => c.Place)) Console.WriteLine($"{c.Place} {c.Pilot,-6} grid {c.Grid} {c.Time:F2} best {c.BestLap:F2} hits {c.Hits}/{c.HitsTaken} slams {c.SlamHits}/{c.Slams} shields {c.Shields} walls {c.WallHits} resets {c.Resets} wrecks {c.Wrecks} branches {c.Branches} air {c.Air:F1} charge {c.Strikes}s {c.Passed}p {c.Grounded}g {c.Burst}b gates missed {c.GatesMissed}");
+            Console.WriteLine($"lead changes {log.LeadChanges}, overtakes {log.Overtakes}, {log.ThinkMicros:F2} us per craft per tick, {log.ThinkBytes} bytes, max hunters {log.MaxHunters}. {log.Failure ?? "ok"}");
+            return log.Failure == null ? 0 : 1;
+        }
+    case "batch":
+        {
+            var which = Opt("courses") ?? "all"; var ids = which switch { "all" => CourseLibrary.Ids.ToArray(), "test" => TestCourses.Ids, _ => which.Split(',') };
+            var cs = Opt("class") ?? "rated"; var classes = cs == "all" ? Enum.GetValues<SpeedClass>() : [.. cs.Split(',').Select(Class)]; int races = int.Parse(Opt("races") ?? "40");
+            var jobs = (from c in ids from k in classes from r in Enumerable.Range(0, races) select (c, k, s: seed + (ulong)r)).ToArray();
+            var logs = new RaceLog[jobs.Length]; var sw = Stopwatch.StartNew();
+            Parallel.For(0, jobs.Length, new ParallelOptions { MaxDegreeOfParallelism = int.Parse(Opt("threads") ?? Environment.ProcessorCount.ToString()) }, i => logs[i] = RaceRun.Run(jobs[i].c, jobs[i].k, jobs[i].s, opt));
+            var md = Report.Markdown(logs, opt, sw.Elapsed.TotalSeconds); Console.WriteLine(md);
+            if (Opt("out") is { } dir) { Directory.CreateDirectory(dir); File.WriteAllText(Path.Combine(dir, "report.md"), md); File.WriteAllText(Path.Combine(dir, "report.json"), Report.Json(logs, opt)); }
+            return logs.Any(l => l.Failure != null) ? 1 : 0;
+        }
+    case "line":
+        {
+            var course = RaceRun.Course(plain.ElementAtOrDefault(0) ?? "stacks1"); var cls = Class(plain.ElementAtOrDefault(1) ?? "rated"); var sw = Stopwatch.StartNew(); var book = LineBook.For(course, cls);
+            Console.WriteLine($"{course.Name} {course.LapLength:F0} m, solved in {sw.ElapsedMilliseconds} ms");
+            foreach (var l in book.Lines)
+            {
+                Console.WriteLine($"route {l.Route.Id} {l.Route.Name}: {l.Route.Length:F0} m, {l.Time:F2} s{(l.Route.IsMain ? "" : $" against {book.MainTime[l.Route.Id]:F2} s on the main road, {l.Route.MainStart:F0} to {l.Route.MainEnd:F0}")}, slowest {l.Points.Min(p => p.V):F0} m/s, tightest {1 / l.Points.Max(p => MathF.Abs(p.K)):F0} m, corners {l.Points.Max(p => p.Corner)}");
+                foreach (var g in l.Gaps) Console.WriteLine($"  jump {g.S0:F0}-{g.S1:F0} needs {g.MinV:F0} m/s");
+                if (l.Route.IsMain) for (int i = 0; i < l.Points.Length; i += (Opt("step") is { } st ? int.Parse(st) : 25)) { var p = l.Points[i]; Console.WriteLine($"  {i * l.Route.SampleStep,6:F0} y {p.Y,6:F1} [{p.Lo,6:F1} {p.Hi,6:F1}] k {p.K,8:F4} centre {l.Route.Samples[i].Curvature,8:F4} v {p.V,4:F0} corner {p.Corner} at {l.Route.Samples[i].Pos.X:F0} {l.Route.Samples[i].Pos.Y:F0} {l.Route.Samples[i].Pos.Z:F0}"); }
+            }
+            return 0;
+        }
+    case "solo":
+        {
+            // Pure pace: one craft alone at several skill levels.
+            var id = plain.ElementAtOrDefault(0) ?? "stacks1"; var cls = Class(plain.ElementAtOrDefault(1) ?? "rated"); int races = int.Parse(Opt("races") ?? "8");
+            foreach (float k in new[] { .2f, .3f, .45f, .6f, .75f, .88f, 1f })
+            {
+                double time = 0, best = 0, dist = 0, lost = 0, walls = 0, missed = 0, air = 0; int done = 0;
+                for (int r = 0; r < races; r++)
+                {
+                    var sim = new RaceSim(new RaceConfig { Course = RaceRun.Course(id), Class = cls, Seed = seed + (ulong)r, Entrants = [new Entrant { PilotId = "seven" }] });
+                    var p = Rivals.Field(sim, opt.Difficulty, null, _ => new RivalProfile { Id = "solo", Fixed = PilotSkill.Flat(k) })[0]; var inp = new CraftInput[1]; var me = sim.Craft[0]; int resets = 0;
+                    while (!sim.Over && sim.Clock < 500) { inp[0] = p.Think(sim, me); sim.Tick(inp); if (Flag("trace") && r == 0 && k > .8f && k < .9f && (int)(sim.Clock * 60) % 6 == 0) Console.WriteLine($"{sim.Clock:F1} {p.Trace()}"); dist += me.Finished ? 0 : me.Speed / 60; if (me.Airborne) air += 1 / 60.0; foreach (var e in sim.Events) { if (e.Kind == Ev.Reset) resets++; if (e.Kind == Ev.WallHit) walls++; if (Flag("log") && e.Kind is Ev.WallHit or Ev.GateMissed && r == 0) Console.WriteLine($"  {e.Kind} {sim.Clock:F2} route {me.RouteId} s {me.S:F0} lat {me.Lat:F1} v {me.Speed:F0} {e.Value:F2} {(me.Airborne ? "air" : "")}"); } }
+                    if (me.Finished) { done++; time += me.FinishTime; best += me.BestLap; }
+                    lost += resets; missed += me.GatesMissed;
+                }
+                Console.WriteLine($"skill {k:F2}: {time / done:F2} s, best lap {best / done:F2}, driven {dist / races:F0} m, walls {walls / races:F1}, resets {lost / races:F1}, gates missed {missed / races:F1}, air {air / races:F1} s, finished {done}/{races}");
+            }
+            return 0;
+        }
+    default: Console.WriteLine(Usage); return 1;
 }
-Console.WriteLine($"{course.Name}: lap {course.LapLength:F0} m, minR {1 / course.Main.Samples.Max(s => MathF.Abs(s.Curvature)):F0} m, {ticks} ticks in {sw.ElapsedMilliseconds} ms, mean v {sumV / ticks:F1}, maxH {maxH:F1}");
-foreach (var r in sim.Results()) Console.WriteLine($"{r.Place} {r.PilotId} {r.Time:F2} best {r.BestLap:F2} pts {r.Points} hits {r.HitsLanded} wrecks {r.Wrecks}");
-Console.WriteLine(string.Join(", ", counts.Select(k => $"{k.Key}={k.Value}")));
