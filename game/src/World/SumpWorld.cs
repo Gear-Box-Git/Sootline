@@ -12,6 +12,8 @@ namespace Sootline.Game;
 /// </summary>
 public static class SumpWorld
 {
+    /// <summary>The lighthouse the last race ends at.</summary>
+    public const string LastLight = "The Last Light";
     public static Node3D Build(RaceSim sim)
     {
         var root = new Node3D { Name = "Sump" }; var course = sim.Course;
@@ -79,8 +81,8 @@ public static class SumpWorld
                 case "tank": case "sunkentank": Put(SumpModels.Tank(m.Size, seed), t); water.Collar(new(t.Origin.X, t.Origin.Z), m.Size * .5f); break;
                 case "flareboom": Put(SumpMarks.FlareBoom(m.Size, seed, out var fl), t); foreach (var f in fl) Burn(t * f, m.Size * 2.1f); water.Collar(new(t.Origin.X, t.Origin.Z), m.Size * .3f); break;
                 case "lighthouse":
-                    // The one the last race winds in on stands far off, so it is built twice as tall.
-                    float big = MathF.Abs(m.Lat) > 300 ? 1.7f : 1; Put(SumpMarks.Lighthouse(m.Size * big, seed, out float lamp), t); water.Collar(new(t.Origin.X, t.Origin.Z), m.Size * big * .45f); _beams.Add(new(Basis.Identity.Scaled(Vector3.One * (big > 1 ? 620 : 260)), t.Origin + Vector3.Up * lamp)); break;
+                    // The one the last race runs at stands beyond its finish and is built taller.
+                    float big = m.Name == LastLight ? 3.1f : 1; Put(SumpMarks.Lighthouse(m.Size * big, seed, out float lamp), t); water.Collar(new(t.Origin.X, t.Origin.Z), m.Size * big * .45f); _beams.Add(new(Basis.Identity.Scaled(Vector3.One * (big > 1 ? 900 : 260)), t.Origin + Vector3.Up * lamp)); break;
                 case "wreckyard":
                     for (int i = 0; i < 6; i++)
                     {
@@ -103,8 +105,11 @@ public static class SumpWorld
 
         bool Clear(Vector3 p, float room)
         {
-            // Nothing may stand between the course and a mark set far out to be seen, such as The Last Light.
-            foreach (var m in course.Landmarks) if (MathF.Abs(m.Lat) > 300 && new Vector2(Spot(m.S, m.Lat, 0).Origin.X - p.X, Spot(m.S, m.Lat, 0).Origin.Z - p.Z).Length() < MathF.Abs(m.Lat)) return false;
+            // Nothing may stand between the last straight and The Last Light, nor crowd its foot.
+            foreach (var m in course.Landmarks) if (m.Name == LastLight)
+                {
+                    var q = Spot(m.S, m.Lat, 0).Origin; var a = course.Main.At(course.Main.Length - 900).Pos.G(); var ab = new Vector2(q.X - a.X, q.Z - a.Z); var ap = new Vector2(p.X - a.X, p.Z - a.Z); float k = Mathf.Clamp(ap.Dot(ab) / ab.LengthSquared(), 0, 1.25f); if ((ap - ab * k).Length() < room + 95) return false;
+                }
             foreach (var r in course.Routes) for (int i = 0; i < r.Samples.Length; i += 4) { var s = r.Samples[i]; float d = new Vector2(s.Pos.X - p.X, s.Pos.Z - p.Z).Length(); if (d < s.Half + room) return false; }
             return true;
         }

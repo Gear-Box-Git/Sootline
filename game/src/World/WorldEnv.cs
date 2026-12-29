@@ -45,7 +45,7 @@ public partial class WorldEnv(WorldContext c) : Node3D
             for (float s = 0; s < main.Length; s += 25)
             {
                 var f = main.At(s); var g = new Vector3(f.Fwd.X, 0, f.Fwd.Z).Normalized(); float off = MathF.Abs(MathF.Acos(Math.Clamp(g.Dot(d), -1, 1)) - .30f);
-                sum += MathF.Exp(-off * off * 9) * (f.Kind == SurfaceKind.Water ? 2.5f : 1) * (MathF.Abs(s - _c.Sim.StartLine - 150) < 200 ? 3 : 1);
+                sum += MathF.Exp(-off * off * 9) * (f.Kind == SurfaceKind.Water ? 2.5f : 1) * (MathF.Abs(s - _c.Sim.StartLine - 150) < 200 ? 3 : 1) * (_c.Course.Place == Place.Haul && s > main.Length - 760 ? 60 : 1); // the last race runs its last straight into first light
             }
             if (sum > best) { best = sum; at = d; }
         }

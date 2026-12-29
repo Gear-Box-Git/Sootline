@@ -16,7 +16,7 @@ public sealed record Mood(Vector3 Low, Vector3 High, Vector3 Glow, float Haze, f
     {
         // The Stacks. Flare Row: late amber light, fire on the roofs. Hopper Lane: a pale morning of concrete dust. High Main: night, clear enough to see the whole city lit.
         ["stacks1"] = new(V(1.04f, .97f, .88f), One, V(1.18f, 1, .86f), .95f, .55f, 1, 1.1f, 1, One, One, One, "flarestack", "flarestack", "chimney") { Cells = [0, 1, 2, 5, 6, 9, 27] },
-        ["stacks2"] = new(V(1.00f, 1.20f, 1.46f), V(1.75f, 2.05f, 2.40f), V(.42f, .55f, .74f), 1.42f, .30f, .55f, .62f, .42f, V(1, 1.18f, 1.65f), V(.8f, .8f, .8f), V(1.05f, 1.22f, 1.38f), "silo", "silo", "watertower") { Cells = [4, 10, 25, 26, 7, 24] },
+        ["stacks2"] = new(V(1.12f, 1.42f, 1.82f), V(2.3f, 2.8f, 3.4f), V(.40f, .55f, .78f), 1.55f, .30f, .45f, .66f, .36f, V(1, 1.18f, 1.65f), V(.8f, .8f, .8f), V(1.05f, 1.22f, 1.38f), "silo", "silo", "watertower") { Cells = [4, 10, 25, 26, 7, 24] },
         ["stacks3"] = new(V(.46f, .30f, .27f), V(.30f, .36f, .50f), V(.62f, .33f, .24f), .74f, 1.25f, 1.1f, .42f, 1.7f, V(1.05f, .80f, .55f), V(1.7f, 1.6f, 1.5f), V(.80f, .72f, .72f), "crane", "crane", "tower") { Cells = [8, 3, 11, 24, 8] },
         // The Works. Long Acre: the storm by day, wide and green. The Coil: the storm at night, lit by the coils. Spillway: spray and fog off the dam.
         ["works1"] = new(V(1.12f, 1.16f, 1.02f), V(1.1f, 1.1f, 1.1f), V(1.25f, 1.2f, 1), .82f, .9f, 1, 1.1f, .8f, One, One, One, "pylon"),
@@ -24,7 +24,7 @@ public sealed record Mood(Vector3 Low, Vector3 High, Vector3 Glow, float Haze, f
         ["works3"] = new(V(1.80f, 1.74f, 1.92f), V(3.1f, 2.8f, 2.9f), V(.62f, .66f, .90f), 1.75f, 1.5f, .45f, .74f, 1, V(1.15f, 1, .78f), One, V(1.1f, 1.05f, 1), "coolingtower", "controlhouse"),
         // The Sump. Slick Field: the pale sun of the concept. Dead Fleet: fog, the sun a dim coin. Burnoff: dusk, the horizon on fire.
         ["sump1"] = new(One, One, One, 1, .3f, 1, 1, 1, One, One, One),
-        ["sump2"] = new(V(.92f, 1.06f, 1.10f), V(2.5f, 2.6f, 2.5f), V(.36f, .46f, .55f), 2.5f, .9f, .35f, .55f, 1, One, One, One),
+        ["sump2"] = new(V(1.22f, 1.28f, 1.42f), V(4.6f, 4.0f, 4.0f), V(.50f, .60f, .74f), 3.0f, .9f, .22f, .5f, 1, One, One, One),
         ["sump3"] = new(V(.66f, .42f, .33f), V(.62f, .55f, .62f), V(1.10f, .55f, .28f), .95f, .15f, 1.2f, .85f, 1, V(1, .8f, .6f), One, One),
     };
     /// <summary>The last race runs from evening through a night storm to first light over the sea. The number is how far along the road each hour stands.</summary>
@@ -36,7 +36,8 @@ public sealed record Mood(Vector3 Low, Vector3 High, Vector3 Glow, float Haze, f
         (.72f, new(V(.60f, .66f, .74f), V(.60f, .66f, .80f), V(.42f, .44f, .50f), 1, 1, 1.1f, .6f, 1.2f, One, One, One, "pylon")),
         (.82f, new(V(.58f, .62f, .66f), V(.70f, .80f, .92f), V(.50f, .42f, .36f), 1.05f, .5f, 1.1f, .6f, 1, One, One, One)),
         (.90f, new(V(.80f, .74f, .66f), V(.95f, 1, 1.05f), V(1.0f, .78f, .52f), .85f, .1f, 1, .9f, 1, One, One, One)),
-        (1, new(V(1.02f, .92f, .78f), V(1.15f, 1.12f, 1.1f), V(1.30f, 1.0f, .68f), .70f, 0, .9f, 1.1f, 1, One, One, One)),
+        (.965f, new(V(1.10f, .95f, .76f), V(1.3f, 1.2f, 1.12f), V(1.45f, 1.05f, .68f), .62f, 0, .8f, 1.15f, 1, One, One, One)),
+        (1, new(V(1.20f, 1.0f, .78f), V(1.4f, 1.25f, 1.12f), V(1.55f, 1.10f, .68f), .55f, 0, .75f, 1.2f, 1, One, One, One)),
     ];
     static readonly Mood Plain = new(One, One, One, 1, .7f, 1, 1, 1, One, One, One);
 
