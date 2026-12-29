@@ -31,7 +31,7 @@ public partial class CraftVisual : Node3D
     Node3D _model = null!; Node3D? _mast, _skids, _flapL, _flapR, _engine; ShaderMaterial _paint = null!, _flame = null!; ShaderMaterial? _donor;
     readonly List<Node3D> _fans = []; MeshInstance3D _flames = null!; OmniLight3D? _glow;
     Transform3D _prev; Vector3 _flapLRest, _flapRRest;
-    float _roll, _yaw, _pitch, _sink, _sinkV, _throttle, _turbo, _blink, _damage = -1, _charge, _airL, _airR, _fan, _t, _slamPrev; bool _wasAir; float _scarRest;
+    float _roll, _rollV, _yaw, _pitch, _sink, _sinkV, _throttle, _turbo, _blink, _damage = -1, _charge, _airL, _airR, _fan, _t, _slamPrev; bool _wasAir; float _scarRest;
 
     // ---------- making ----------
     public static CraftVisual Create(Craft c)
@@ -190,7 +190,8 @@ public partial class CraftVisual : Node3D
 
         // attitude
         float air = live ? c.Input.AirRight - c.Input.AirLeft : 0, brake = live ? c.Input.Brake : 0, sp = Math.Min(1, c.Speed / 80);
-        _roll = Ease(_roll, -c.Steer * .50f * (.35f + .65f * sp) - air * .24f, 9, dt); _yaw = Ease(_yaw, -c.Steer * .10f - air * .13f, 7, dt);
+        // The lean is a weight on a spring: it takes a moment to start and swings a hair past, so the craft reads as heavy.
+        for (float left = Math.Min(dt, .1f); left > 1e-6f; left -= .0085f) { float h = Math.Min(left, .0085f); _rollV += ((-c.Steer * .46f * (.35f + .65f * sp) - air * .24f - _roll) * 130 - _rollV * 16.5f) * h; _roll += _rollV * h; } _yaw = Ease(_yaw, -c.Steer * .10f - air * .13f, 7, dt);
         float vy = c.Vel.Y - (c.Airborne ? 0 : c.Fwd.Y * c.ForwardSpeed); _pitch = Ease(_pitch, (c.Airborne ? Math.Clamp(vy * .014f, -.30f, .30f) : 0) + _turbo * .035f - brake * .07f, c.Airborne ? 4 : 8, dt);
         // hover spring: landings, slams and kerbs push it down, it rides back up
         if (_wasAir && !c.Airborne) _sinkV -= 3.2f; _wasAir = c.Airborne;

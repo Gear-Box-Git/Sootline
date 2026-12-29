@@ -101,7 +101,9 @@ public partial class FxDirector
     void OnTurbo(in RaceEvent e)
     {
         var c = _sim.Craft[e.A]; Ground(c); var fl = _cs[e.A].Flame; var hot = Mul(fl, 2.2f);
-        AddCard(0, e.A, Hoop(3.4f, .8f), .8f, 3.1f, .42f, A(hot, 1)); AddCard(0, e.A, Hoop(4.6f, .7f), .5f, 2.3f, .42f, A(Mul(fl, 1.5f), .9f), .07f); AddCard(6, e.A, Off(0, .2f, 3.8f), 2.2f, 3.4f, .2f, A(hot, .8f)); Light(e.A, new(0, .5f, 4.5f), fl, 9, 18, .35f);
+        // The driver looks through their own hoops, so those are smaller and thinner than the ones rivals wear.
+        float mine = c.Player >= 0 ? .42f : .85f, wide = c.Player >= 0 ? .72f : 1;
+        AddCard(0, e.A, Hoop(3.4f, .8f), .8f, 3.1f * wide, .34f, A(hot, mine)); AddCard(0, e.A, Hoop(4.6f, .7f), .5f, 2.3f * wide, .34f, A(Mul(fl, 1.5f), .9f * mine), .07f); AddCard(6, e.A, Off(0, .2f, 3.8f), 2.0f, 3.0f * wide, .16f, A(hot, .65f * mine)); Light(e.A, new(0, .5f, 4.5f), fl, 9, 18, .35f);
         AddDecal(1, _gp, _gn, 11, .35f, A(hot, .5f)); for (int i = N(24); i > 0; i--) Spark(c.Pos.G() - c.Fwd.G() * 3.4f, c.Vel.G() * R(.35f, .8f) + Dir() * 9, R(.2f, .5f), .05f, .05f, hot);
     }
 
@@ -140,11 +142,11 @@ public partial class FxDirector
         }
         else if (hull < .5f && c.State is CraftState.Racing or CraftState.Spinning)
         {
-            // Thin grey first, then black with licks of flame. The amount is the damage read-out rivals can see.
-            float k = 1 - hull * 2, side = c.Index % 2 == 0 ? 1.4f : -1.4f; var q = p - f * 2 + r * side + u * .7f;
-            if (R() < .35f + .5f * k) Smoke(q, v * R(.90f, .97f) + Vector3.Up * R(2, 4), R(.8f, 1.4f), R(.35f, .5f) + .25f * k, 2.1f, A(k > .5f ? Soot : Grey * .6f, .6f + .35f * k), k > .5f ? .25f : 0, 0, 4);
-            if (k > .5f && R() < .55f) Fire(q, v * .95f + Vector3.Up * 1.5f, R(.10f, .2f), .34f, .6f, Colors.White);
-            if (R() < .05f * k) for (int i = N(8); i > 0; i--) Spark(q, v * .85f + Dir() * 8, .4f, .04f, .05f, Hot);
+            // The big engine fails first: thin grey, then a black plume with fire licking back over the cowl. The amount is the damage read-out rivals can see.
+            float k = 1 - hull * 2; var nz = _race.Visuals[c.Index].Nozzles[0]; var top = p + r * nz.X + u * (nz.Y + nz.W * .8f) - f * (nz.Z - 1.1f);
+            if (R() < .45f + .55f * k) Smoke(top - f * R(0, 1.2f), v * R(.80f, .88f) + u * R(2, 4.5f) + r * Mathf.Sign(nz.X) * R(.5f, 3), R(.6f, 1.1f), R(.32f, .45f) + .35f * k, 2.5f, A(k > .5f ? Soot * 1.2f : Grey, .55f + .35f * k), k > .5f ? .35f : 0, 0, 3);
+            if (k > .45f) for (int i = N(.5f + 1.1f * k); i > 0; i--) Fire(top - f * R(-.5f, .9f) + r * R(-.35f, .35f), v * R(.86f, .93f) + u * R(.5f, 2.5f), R(.10f, .2f), R(.16f, .30f), 1.3f, Colors.White);
+            if (R() < .07f * k) for (int i = N(9); i > 0; i--) Spark(top, v * R(.78f, .9f) + Dir() * 8 + u * 3, R(.3f, .6f), .045f, .05f, Hot);
         }
         if (c.Finished && _sim.Clock - c.FinishTime < s.Salute) Salute(c, ref s, .016f);
         if (c.HitSlow > 0 && R() < .5f) Smoke(p - f * 1.5f + Dir(), v * .75f + Vector3.Up * 2, R(.6f, 1.1f), .6f, 2, A(Soot * 2, .6f), .5f);

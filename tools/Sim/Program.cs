@@ -11,6 +11,7 @@ sootsim batch [--races N] [--courses all|test|id,id] [--class all|rated,..] [--s
 sootsim line  [course] [class] [--step n]   racing line, corners, jumps and branches
 sootsim solo  [course] [class] [--races N] [--log] [--trace]   lone pace by skill level, with wall hits or a full trace
 sootsim handling [--feel] [--courses all|id,id] [--class ..] [--races N]   stick response, and drivers with and without lifting and air brakes
+sootsim threat [--races N] [--courses ..] [--class ..]   seconds a victim gets between a rocket being fired and it arriving
 sootsim season [--seasons N] [--difficulty ..] [--style all|average|rough|clean|reformed|good]   whole seasons through real races
 Races is per course and class. Courses starting with t- are small test courses.
 """;
@@ -84,6 +85,29 @@ switch (args[0])
             // Stick response on an empty pan, then what lifting and air brakes are worth.
             HandlingBench.Feel(); if (Flag("feel")) return 0; Console.WriteLine();
             var which = Opt("courses") ?? "all"; HandlingBench.Styles_(which == "all" ? CourseLibrary.Ids.Where(i => i != "haul").ToArray() : which.Split(','), Opt("class") is { } k ? [.. k.Split(',').Select(Class)] : Enum.GetValues<SpeedClass>(), int.Parse(Opt("races") ?? "4"));
+            return 0;
+        }
+    case "threat":
+        {
+            // Only rockets that reached someone count. The warning cannot come before the launch, so launch to arrival is all the time there is.
+            var ids = Opt("courses") is null or "all" ? CourseLibrary.Ids.ToArray() : Opt("courses")!.Split(','); int races = int.Parse(Opt("races") ?? "10"); Console.WriteLine("| Class | Rocket | Arrivals | Under .4 s % | Under .6 s % | Under .8 s % | Median s | 10th percentile s | Hit % |\n|---|---|--:|--:|--:|--:|--:|--:|--:|");
+            foreach (var cls in Opt("class") is { } tc && tc != "all" ? [.. tc.Split(',').Select(Class)] : Enum.GetValues<SpeedClass>())
+            {
+                var all = new List<(int kind, float t, bool hit)>();
+                Parallel.ForEach(from c in ids from r in Enumerable.Range(0, races) select (c, r), j =>
+                {
+                    var born = new Dictionary<int, (float t, int kind)>(); var mine = new List<(int, float, bool)>();
+                    RaceRun.Run(j.c, cls, seed + (ulong)j.r, opt, sim =>
+                    {
+                        foreach (var e in sim.Events)
+                            if (e.Kind == Ev.Fired) born[e.C] = (sim.Clock, (int)e.Value);
+                            else if (e.Kind is Ev.RocketHit or Ev.RocketBlocked or Ev.RocketReflected && born.Remove(e.C, out var b)) mine.Add((b.kind, sim.Clock - b.t, e.Kind == Ev.RocketHit));
+                    });
+                    lock (all) all.AddRange(mine);
+                });
+                foreach (int k in new[] { 0, 1 })
+                { var t = all.Where(x => x.kind == k).OrderBy(x => x.t).ToArray(); if (t.Length > 0) Console.WriteLine($"| {cls} | {(PadKind)k} | {t.Length} | {t.Count(x => x.t < .4f) * 100 / t.Length} | {t.Count(x => x.t < .6f) * 100 / t.Length} | {t.Count(x => x.t < .8f) * 100 / t.Length} | {t[t.Length / 2].t:F2} | {t[t.Length / 10].t:F2} | {t.Count(x => x.hit) * 100 / t.Length} |"); }
+            }
             return 0;
         }
     case "season":

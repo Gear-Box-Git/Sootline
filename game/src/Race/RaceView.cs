@@ -75,6 +75,7 @@ public partial class RaceView : Node
     void MakeEffects()
     {
         World.AddChild(_fx = new FxDirector(this)); FxDirector.SkyFlash = WorldEnv.Flash; AddChild(_audio = new AudioDirector(this));
+        _fx.NearMiss = (i, off) => { foreach (var p in Panes) if (p.Craft.Index == i) { p.Camera.Buffet(off.Normalized()); _audio.NearMiss(i, off); } };
     }
 
     /// <summary>

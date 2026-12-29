@@ -11,6 +11,7 @@ namespace Sootline.Game;
 /// --fps pictures a second (30), --hz shown frames a second (60, or 75 and 144 to test the blend between ticks), --secs length (6), --at race clock to start from.
 /// Setting: --race, --class, --players, --seed, --laps, --fxdemo name, --solo (nobody else), --nohud.
 /// Place: --from metres on the main road puts player one there at racing speed. --branch n drives that alternate route, starting --lead metres (260) before its mouth.
+/// --tour photographs every alternate route of the course instead, twelve pictures each.
 /// Hand: --hand auto (a rival's driver), keys (the same wish through on/off keys, late), route (centre line), feel, tap, hold, correct, panic, none.
 /// </summary>
 public partial class ClipStage(LaunchArgs args) : Node
@@ -38,6 +39,7 @@ public partial class ClipStage(LaunchArgs args) : Node
         if (args.Has("nohud")) foreach (var p in V.Panes) p.Hud.Visible = false;
         for (int i = 0; i < 3; i++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
 
+        if (args.Has("tour")) { await Tour(course); return; }
         var sim = V.Sim; float at = args.Num("at", demo != "" ? 2 : 0) + cfg.Countdown; int branch = (int)args.Num("branch", 0);
         if (args.Has("from") || branch > 0) at = MathF.Max(at, cfg.Countdown + .1f);
         V.FastForward(MathF.Max(0, at - 1)); V.Advance(MathF.Min(1, at));
@@ -55,6 +57,23 @@ public partial class ClipStage(LaunchArgs args) : Node
             await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw); GetViewport().GetTexture().GetImage().SavePng($"{dir}/f{n:0000}.png");
         }
         if (trace != "") File.WriteAllText(trace, _csv.ToString()); GD.Print($"STATS clip {frames} frames, clock {sim.Clock:0.00}");
+    }
+
+    /// <summary>--tour: drives every alternate route of the course and takes twelve pictures of each: three before the mouth, the mouth, the middle, the way back.</summary>
+    async System.Threading.Tasks.Task Tour(Course course)
+    {
+        var sim = V.Sim; int n = 0; string dir = args.Get("clip", "."); var me = V.Panes[0].Craft; float t0 = 0; V.Advance(sim.Config.Countdown + .1f);
+        foreach (var b in course.Routes) if (!b.IsMain && b.MinClass <= sim.Config.Class)
+            {
+                float off = course.Main.Closed ? 0 : sim.StartLine; PutAt(sim, b.MainStart - 330); V.Hand = Hand("route", b.Id, t0, me.Index); foreach (var p in V.Panes) p.Camera.On(new RaceEvent(Ev.Reset, me.Index, -1, 0, default)); foreach (var v in V.Visuals) v.BeginTick();
+                float[] at = [-170, -100, -50, 0, b.JoinIn * .6f, b.JoinIn + 25, b.Length * .4f, b.Length * .52f, b.Length * .7f, b.JoinOut - 45, b.JoinOut + 20, b.Length + 40]; int k = 0; string said = "";
+                for (int tick = 0; tick < 60 * 30 && k < at.Length; tick++)
+                {
+                    V.Run(1 / 60.0); float d = me.RouteId == b.Id ? me.S : (float)me.Progress + off - b.MainStart is var r && r > b.MainEnd - b.MainStart - 5 ? b.Length + r - (b.MainEnd - b.MainStart) : r; if (me.RouteId == 0 && d > b.JoinIn + 30 && d < b.Length) { said = " NOT TAKEN"; break; }
+                    if (d < at[k]) continue; k++; for (int i = 0; i < (n == 0 ? 6 : 2); i++) await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw); GetViewport().GetTexture().GetImage().SavePng($"{dir}/f{n++:0000}.png");
+                }
+                GD.Print($"STATS {b.Name}: pictures {n - k} to {n - 1}{said}"); while (n % 12 != 0) { GetViewport().GetTexture().GetImage().SavePng($"{dir}/f{n++:0000}.png"); }
+            }
     }
 
     /// <summary>Sets player one down on the main road at racing speed.</summary>
