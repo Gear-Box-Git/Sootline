@@ -17,7 +17,7 @@ public static class SumpWorld
     public static Node3D Build(RaceSim sim)
     {
         var root = new Node3D { Name = "Sump" }; var course = sim.Course;
-        root.AddChild(Air()); root.AddChild(SunLight());
+        
         var water = new WaterView(sim); var kit = new Dresser(root, course, water, sim.Water!.BaseY);
         foreach (var o in course.Obstacles) kit.Solid(o);
         foreach (var m in course.Landmarks) kit.Mark(m);

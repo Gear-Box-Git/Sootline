@@ -1,0 +1,139 @@
+using Godot;
+using Sootline.Core;
+namespace Sootline.Game;
+
+/// <summary>
+/// Air, sky, lamps, rain and lens for every view. Each camera gets its own Environment, blended by the zone it is in,
+/// so split screen players can be in different places. Call Attach once per camera.
+/// </summary>
+public partial class WorldEnv(WorldContext c) : Node3D
+{
+    public static WorldEnv? Current { get; private set; }
+    readonly WorldContext _c = c; readonly List<View> _views = []; readonly List<OmniLight3D> _lights = []; readonly Texture2D _grunge = GD.Load<Texture2D>("res://assets/textures/world/grunge.png");
+    DirectionalLight3D _sun = null!; ShaderMaterial? _rain; Vector3 _sunDir; float _flash, _peak, _clock, _stat; bool _stats; int _frames;
+    sealed class View
+    {
+        public Camera3D Cam = null!; public SubViewport Port = null!; public SubViewportContainer? Pane; public Craft? Craft; public Godot.Environment Env = null!; public ShaderMaterial Sky = null!, Lens = null!;
+        public Vector3 Zone; public Vector4 Sent = new(9, 9, 9, 9); public Vector3 Last, Vel; public bool First = true; public float Blur;
+    }
+
+    public override void _EnterTree() => Current = this;
+    public override void _ExitTree() { if (Current == this) Current = null; }
+
+    public override void _Ready()
+    {
+        // The glow sits a little right of the first straight, so the opening view looks into the light.
+        var f = _c.Course.Main.At(_c.Sim.StartLine + 20).Fwd.G(); _sunDir = new Vector3(f.X, .13f, f.Z).Normalized().Rotated(Vector3.Up, -.38f);
+        RenderingServer.GlobalShaderParameterSet("soot_sun", new Vector4(_sunDir.X, _sunDir.Y, _sunDir.Z, 0));
+        AddChild(_sun = new DirectionalLight3D { DirectionalShadowMode = DirectionalLight3D.ShadowMode.Parallel2Splits, DirectionalShadowMaxDistance = 130, DirectionalShadowSplit1 = .22f, ShadowBias = .06f, ShadowBlur = 1.6f, LightAngularDistance = 0 });
+        _sun.LookAtFromPosition(Vector3.Zero, -new Vector3(_sunDir.X, .86f, _sunDir.Z)); if (_c.Quality > 0) AddChild(Rain());
+        _stats = new LaunchArgs(OS.GetCmdlineUserArgs()).Has("stats");
+    }
+
+    /// <summary>Sets up one player's camera. Pass the pane too for the lens, and the craft for speed and zone.</summary>
+    public static void Attach(Camera3D cam, SubViewport port, SubViewportContainer? pane = null, Craft? craft = null) => Current?.Add(cam, port, pane, craft);
+    /// <summary>Lights the sky for a moment. 1 is a strike overhead.</summary>
+    public static void Flash(float strength)
+    {
+        if (Current is not { } w) return; float k = Math.Clamp(strength, 0, 1.5f) * (Settings.ReducedFlash ? .18f : 1); w._flash = w._peak = MathF.Max(w._flash, k);
+    }
+
+    void Add(Camera3D cam, SubViewport port, SubViewportContainer? pane, Craft? craft)
+    {
+        var v = new View { Cam = cam, Port = port, Pane = pane, Craft = craft, Sky = new ShaderMaterial { Shader = GD.Load<Shader>("res://shaders/world_sky.gdshader") } }; v.Sky.SetShaderParameter("grunge", _grunge);
+        v.Env = new Godot.Environment
+        {
+            BackgroundMode = Godot.Environment.BGMode.Sky, Sky = new Sky { SkyMaterial = v.Sky, RadianceSize = Sky.RadianceSizeEnum.Size32, ProcessMode = Sky.ProcessModeEnum.Quality },
+            AmbientLightSource = Godot.Environment.AmbientSource.Color, ReflectedLightSource = Godot.Environment.ReflectionSource.Disabled,
+            TonemapMode = Godot.Environment.ToneMapper.Agx, TonemapExposure = 1.75f, FogEnabled = true, FogMode = Godot.Environment.FogModeEnum.Exponential, FogSkyAffect = 0,
+            GlowEnabled = true, GlowBlendMode = Godot.Environment.GlowBlendModeEnum.Additive, GlowHdrThreshold = 1.05f, GlowIntensity = .55f, GlowStrength = 1.05f, GlowBloom = .02f, GlowHdrScale = 1.6f,
+        };
+        cam.Environment = v.Env;
+        if (pane != null) { v.Lens = new ShaderMaterial { Shader = GD.Load<Shader>("res://shaders/world_lens.gdshader") }; pane.Material = v.Lens; }
+        _views.Add(v); Tune();
+    }
+
+    /// <summary>Applies the quality level to every view. Fewer extras per view when the screen is shared.</summary>
+    void Tune()
+    {
+        int q = _c.Quality, n = _views.Count;
+        foreach (var v in _views)
+        {
+            v.Port.Msaa3D = q == 2 && n <= 2 ? Viewport.Msaa.Msaa2X : Viewport.Msaa.Disabled; v.Port.ScreenSpaceAA = q == 0 ? Viewport.ScreenSpaceAAEnum.Disabled : Viewport.ScreenSpaceAAEnum.Fxaa;
+            v.Port.PositionalShadowAtlasSize = 0; v.Port.Scaling3DScale = Settings.RenderScale * (q == 0 ? .85f : 1);
+            v.Env.SsrEnabled = q == 2 && n == 1; v.Env.SsrMaxSteps = 40; v.Env.SsrFadeIn = .1f; v.Env.SsrFadeOut = 1.2f;
+            if (v.Lens is { } l) { l.SetShaderParameter("taps", q == 0 ? 7 : n > 2 ? 9 : 16); l.SetShaderParameter("aspect", n == 2 ? .89f : 1.78f); }
+        }
+        _sun.ShadowEnabled = q > 0; RenderingServer.DirectionalShadowAtlasSetSize(q == 2 ? 2048 : 1024, true);
+        int want = (q, n) switch { (0, _) => 0, (_, > 2) => n, (1, _) => 2 * n, _ => 4 * n };
+        while (_lights.Count < want) { var o = new OmniLight3D { OmniRange = 21, OmniAttenuation = 1.1f, LightCullMask = ~RoadBuilder.RoadLayer, LightSpecular = .8f }; _lights.Add(o); AddChild(o); }
+        for (int i = 0; i < _lights.Count; i++) _lights[i].Visible = i < want;
+    }
+
+    MultiMeshInstance3D Rain()
+    {
+        int n = _c.Quality == 2 ? 2600 : 1300; var p = new Vector3[n * 6]; var nn = new Vector3[n * 6]; var uv = new Vector2[n * 6]; var uv2 = new Vector2[n * 6]; var r = new Rng(9); ReadOnlySpan<Vector2> q = [new(-1, -.5f), new(1, -.5f), new(1, .5f), new(-1, -.5f), new(1, .5f), new(-1, .5f)];
+        for (int i = 0; i < n; i++) { var o = new Vector3(r.Next(), r.Next(), r.Next()); float d = r.Next(); for (int k = 0; k < 6; k++) { p[i * 6 + k] = new(q[k].X, q[k].Y, 0); nn[i * 6 + k] = o; uv[i * 6 + k] = new(q[k].X * .5f + .5f, q[k].Y + .5f); uv2[i * 6 + k] = new(d, 0); } }
+        var a = new Godot.Collections.Array(); a.Resize((int)Mesh.ArrayType.Max); a[(int)Mesh.ArrayType.Vertex] = p; a[(int)Mesh.ArrayType.TexUV] = uv; a[(int)Mesh.ArrayType.TexUV2] = uv2;
+        // Seeds travel in CUSTOM0, because normals are packed too coarsely.
+        var c0 = new float[n * 6 * 4]; for (int i = 0; i < n * 6; i++) { c0[i * 4] = nn[i].X; c0[i * 4 + 1] = nn[i].Y; c0[i * 4 + 2] = nn[i].Z; } a[(int)Mesh.ArrayType.Custom0] = c0;
+        var m = new ArrayMesh(); m.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, a, null, null, (Mesh.ArrayFormat)((long)Mesh.ArrayCustomFormat.RgbaFloat << (int)Mesh.ArrayFormat.FormatCustom0Shift)); _rain = Kit.Mat("rain");
+        var mm = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, Mesh = m, InstanceCount = 1 }; mm.SetInstanceTransform(0, Transform3D.Identity);
+        return new MultiMeshInstance3D { Multimesh = mm, MaterialOverride = _rain, CustomAabb = new(new(-1e5f, -1e4f, -1e5f), new(2e5f, 2e4f, 2e5f)), CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
+    }
+
+    static Vector3 Weights(Place z) => WorldBuilder.ZoneOf(z) switch { Place.Works => new(0, 1, 0), Place.Sump => new(0, 0, 1), _ => new(1, 0, 0) };
+    Vector3 ZoneAt(View v)
+    {
+        if (v.Craft is { } k) { var r = _c.Course.Routes[k.RouteId]; Vector3 w = default; for (int i = 0; i < 8; i++) w += Weights(r.At(r.Closed ? k.S - 60 + i * 40 : Math.Clamp(k.S - 60 + i * 40, 0, r.Length)).Zone); return w / 8; }
+        var p = v.Cam.GlobalPosition; return Weights(_c.Roads.Nearest(p.X, p.Z, out _).Zone);
+    }
+
+    public override void _Process(double delta)
+    {
+        float dt = MathF.Min((float)delta, .1f); _clock += dt; RenderingServer.GlobalShaderParameterSet("soot_time", _clock); _c.Pads.Update(dt);
+        // Strikes stutter: bright, dark, bright again, then a slow fade. Reduced flash only swells and fades.
+        _flash = _flash < .004f ? 0 : _flash * MathF.Exp(-dt * (Settings.ReducedFlash ? 2.2f : 5.5f)); float fl = Settings.ReducedFlash ? _flash : _flash * (.72f + .28f * MathF.Sin(_flash / MathF.Max(_peak, .01f) * 24));
+        Projection pos = default, vel = default, zone = default; Vector3 mean = default;
+        for (int i = 0; i < 4; i++) pos[i] = new(1e7f, 1e7f, 1e7f, 0);
+        for (int i = 0; i < _views.Count && i < 4; i++)
+        {
+            var v = _views[i]; var p = v.Cam.GlobalPosition; var want = ZoneAt(v); v.Zone = v.First ? want : v.Zone.Lerp(want, 1 - MathF.Exp(-1.6f * dt)); var mv = v.Craft is { } k ? k.Vel.G() : v.First || dt < 1e-4f ? default : (p - v.Last) / dt; v.Vel = v.Vel.Lerp(mv, v.First ? 1 : 1 - MathF.Exp(-10 * dt)); v.Last = p; v.First = false; mean += v.Zone / Math.Min(4, _views.Count);
+            var z = new Vector4(v.Zone.X, v.Zone.Y, v.Zone.Z, fl); pos[i] = new(p.X, p.Y, p.Z, 0); vel[i] = new(v.Vel.X, v.Vel.Y, v.Vel.Z, 0); zone[i] = z; if ((z - v.Sent).LengthSquared() > 1e-6f) { v.Sent = z; Air(v, z); }
+            if (v.Lens is { } l)
+            {
+                float sp = v.Vel.Length(), b = Settings.MotionBlur ? MathX.SmoothStep(18, 118, sp) * .21f * (Settings.ReducedShake ? .4f : 1) : 0; if (v.Craft is { TurboOn: true }) b *= 1.2f; v.Blur = Mathf.Lerp(v.Blur, b, 1 - MathF.Exp(-6 * dt)); if (_frames < 3) v.Blur = b;
+                l.SetShaderParameter("blur", v.Blur); l.SetShaderParameter("grain", Settings.FilmGrain ? .050f : 0f); l.SetShaderParameter("zone", z);
+            }
+        }
+        RenderingServer.GlobalShaderParameterSet("soot_view_pos", pos); RenderingServer.GlobalShaderParameterSet("soot_view_vel", vel); RenderingServer.GlobalShaderParameterSet("soot_view_zone", zone);
+        var sc = new Vector3(1, .74f, .47f) * mean.X * 1.15f + new Vector3(.86f, .89f, .70f) * mean.Y * .95f + new Vector3(.95f, .92f, .62f) * mean.Z * 1.1f; float e = MathF.Max(sc.X, MathF.Max(sc.Y, sc.Z)); if (e > 0) { _sun.LightColor = new(sc.X / e, sc.Y / e, sc.Z / e); _sun.LightEnergy = e; }
+        Lamps(); Stats(dt); _frames++;
+    }
+    static void Air(View v, Vector4 z)
+    {
+        v.Sky.SetShaderParameter("zone", z); var a = new Vector3(.44f, .375f, .30f) * z.X + new Vector3(.385f, .425f, .36f) * z.Y + new Vector3(.42f, .47f, .37f) * z.Z + new Vector3(1.3f, 1.4f, 2.0f) * z.W; float m = MathF.Max(a.X, MathF.Max(a.Y, a.Z));
+        v.Env.AmbientLightColor = new(a.X / m, a.Y / m, a.Z / m); v.Env.AmbientLightEnergy = m; var h = new Vector3(.42f, .32f, .21f) * z.X + new Vector3(.22f, .245f, .15f) * z.Y + new Vector3(.2f, .215f, .135f) * z.Z + Vector3.One * z.W * .3f; m = MathF.Max(h.X, MathF.Max(h.Y, h.Z)); v.Env.FogLightColor = new(h.X / m, h.Y / m, h.Z / m); v.Env.FogLightEnergy = m; v.Env.FogDensity = .0021f * z.X + .0015f * z.Y + .0016f * z.Z;
+    }
+
+    /// <summary>A handful of real lights hop between the street lamps nearest each craft. The road paints its own lamp light, so nothing pops there.</summary>
+    void Lamps()
+    {
+        int per = _views.Count == 0 ? 0 : _lights.Count / _views.Count; if (per == 0) return;
+        for (int i = 0; i < _views.Count; i++)
+        {
+            var v = _views[i]; int rid = v.Craft?.RouteId ?? 0; var r = _c.Course.Routes[rid]; var L = _c.Lamps[rid]; int n = L.Count; int at = v.Craft is { } k ? (int)MathF.Round(k.S / r.Length * (r.Closed ? n : n - 1)) : 0; int got = 0;
+            for (int d = 0; d < 7 && got < per; d++) { int j = at + (d % 2 == 0 ? -d / 2 : (d + 1) / 2) + (per > 2 ? 0 : 0); if (r.Closed) j = ((j % n) + n) % n; else if (j < 0 || j >= n) continue; if (L[j].Energy <= 0) continue; var o = _lights[i * per + got++]; o.GlobalPosition = L[j].Pos - Vector3.Up * .8f; bool cold = L[j].Energy < .9f; o.LightColor = cold ? new(.8f, .9f, 1) : new(1, .68f, .34f); o.LightEnergy = cold ? 2.2f : 5.5f; o.Visible = true; }
+            for (; got < per; got++) _lights[i * per + got].Visible = false;
+        }
+    }
+    void Stats(float dt)
+    {
+        if (!_stats) return; _stat += dt; if (_frames != 9 && _stat < 2) return; _stat = 0;
+        for (int i = 0; i < _views.Count; i++)
+        {
+            var id = _views[i].Port.GetViewportRid(); int G(RenderingServer.ViewportRenderInfoType t, RenderingServer.ViewportRenderInfo k) => (int)RenderingServer.ViewportGetRenderInfo(id, t, k); const RenderingServer.ViewportRenderInfoType Vis = RenderingServer.ViewportRenderInfoType.Visible, Sh = RenderingServer.ViewportRenderInfoType.Shadow; const RenderingServer.ViewportRenderInfo D = RenderingServer.ViewportRenderInfo.DrawCallsInFrame, P = RenderingServer.ViewportRenderInfo.PrimitivesInFrame, O = RenderingServer.ViewportRenderInfo.ObjectsInFrame;
+            GD.Print($"STATS view {i}: draws {G(Vis, D)} + {G(Sh, D)} shadow, triangles {G(Vis, P)} + {G(Sh, P)} shadow, objects {G(Vis, O)}, fps {Engine.GetFramesPerSecond():F0}");
+        }
+    }
+}

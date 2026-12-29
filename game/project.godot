@@ -28,3 +28,26 @@ renderer/rendering_method="forward_plus"
 textures/vram_compression/import_s3tc_bptc=true
 rendering_device/driver.windows="d3d12"
 environment/defaults/default_clear_color=Color(0.1, 0.09, 0.08, 1)
+
+[shader_globals]
+
+soot_view_pos={
+"type": "mat4",
+"value": Projection(1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1)
+}
+soot_view_vel={
+"type": "mat4",
+"value": Projection(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)
+}
+soot_view_zone={
+"type": "mat4",
+"value": Projection(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0)
+}
+soot_sun={
+"type": "vec4",
+"value": Vector4(0.2, 0.12, -0.97, 0)
+}
+soot_time={
+"type": "float",
+"value": 0.0
+}
