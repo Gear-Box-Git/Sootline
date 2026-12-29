@@ -196,8 +196,8 @@ public sealed partial class RivalPilot
             if (Friend(j)) return false;
             if (_shaken[j] || !_board.Open(_i, j)) continue;
             float want = (.15f + Profile.Slam * .5f + Profile.Defend * .3f + Profile.Vengeance * MathF.Min(2, Feud(j)) * .25f) * _skill.Water;
-            if (!_rng.Chance(want * .009f) || !_board.Hunt(_i, j, .6f)) continue;
-            _slamNext = _now + _rng.Range(5, 16) * (1.35f - Profile.Slam); return true;
+            if (!_rng.Chance(want * .009f * Profile.Waves) || !_board.Hunt(_i, j, .6f)) continue;
+            _slamNext = _now + _rng.Range(5, 16) * (1.35f - Profile.Slam) / Profile.Waves; return true;
         }
         return false;
     }

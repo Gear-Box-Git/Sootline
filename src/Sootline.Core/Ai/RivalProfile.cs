@@ -51,6 +51,8 @@ public sealed record RivalProfile
     public float Greed { get; init; } = .5f;
     /// <summary>Where this pilot likes to shoot from. .5 takes what comes, 1 waits for the long clean shot.</summary>
     public float Range { get; init; } = .5f;
+    /// <summary>How often this pilot throws up a wall of water, as a multiple of what the others do.</summary>
+    public float Waves { get; init; } = 1;
     /// <summary>How far this pilot trusts the air brakes. 0 lifts instead.</summary>
     public float AirBrake { get; init; } = 1;
     /// <summary>Holds a storm charge late for the boost and the pass.</summary>
@@ -70,8 +72,8 @@ public sealed record RivalProfile
         new() { Id = "latch", Edge = new(.07f, -.1f, -.2f, 0, -.1f, .1f), Aggression = 1, Vengeance = .4f, Slam = 1, Defend = .5f, Loyalty = .15f, Daring = .75f, Showman = .15f, Caution = .05f, Panic = .35f, Sloppy = .9f, Impulse = .9f, Greed = .8f, ChargeNerve = .7f },
         // Ordinary elsewhere. In the storm, a master.
         new() { Id = "quill", Edge = new(0, .05f, .05f, -.08f, .4f, .2f), Home = Place.Works, HomeEdge = .16f, Aggression = .4f, Vengeance = .3f, Slam = .2f, Defend = .3f, Loyalty = .4f, Daring = .4f, Showman = .2f, Caution = .45f, Panic = .1f, Sloppy = .25f, Impulse = .1f, Greed = .4f, ChargeNerve = 1 },
-        // Ordinary on dry land. Reads water like print.
-        new() { Id = "nan", Edge = new(.02f, .05f, .08f, .4f, -.05f, .25f), Home = Place.Sump, HomeEdge = .17f, Aggression = .45f, Vengeance = .35f, Slam = .45f, Defend = .25f, Loyalty = .5f, Daring = .5f, Showman = .15f, Caution = .4f, Panic = .1f, Sloppy = .25f, Impulse = .1f, Greed = .45f, ChargeNerve = .5f },
+        // Ordinary on dry land. Reads water like print, and throws it at whoever follows.
+        new() { Id = "nan", Edge = new(.02f, .05f, .08f, .4f, -.05f, .25f), Home = Place.Sump, HomeEdge = .17f, Waves = 3, Aggression = .45f, Vengeance = .35f, Slam = .45f, Defend = .25f, Loyalty = .5f, Daring = .5f, Showman = .15f, Caution = .4f, Panic = .1f, Sloppy = .25f, Impulse = .1f, Greed = .45f, ChargeNerve = .5f },
         // Stand-ins for a person at the pad. Difficulty does not touch them.
         SevenAverage(), SevenGood(),
     }.ToDictionary(p => p.Id);

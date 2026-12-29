@@ -162,7 +162,7 @@ public sealed partial class RivalPilot : IPilot
     void Wave()
     {
         int backs = _board.Backs[_i]; bool cause = _me.Place < _wavePlace && _now > 8 || backs != _waveBacks; _waveBacks = backs; _wavePlace = _me.Place;
-        if (cause && _wave <= 0 && _me.State == CraftState.Racing && _me.HitSlow <= 0 && _book.Lines[_me.RouteId].Near(_me.S).Bend < .003f) _wave = 1.5f;
+        if (cause && _wave <= 0 && _me.State == CraftState.Racing && _me.HitSlow <= 0 && _book.Lines[_me.RouteId].Near(_me.S).Bend < .003f) _wave = 1.8f;
     }
 
     void SwitchRoute()
@@ -189,7 +189,7 @@ public sealed partial class RivalPilot : IPilot
         const float Lead = .17f; float s2 = me.S + v * Lead;
         line.Path(s2, out float y, out float dy, out float k);
         int i2 = line.Index(s2, out _); ref var p2 = ref line.Points[i2]; float kc = line.Route.Samples[i2].Curvature;
-        if (_wave > 0) { _wave -= dt; } float show = _wave > 0 ? MathF.Sin(_wave * MathX.Tau / .75f) * 2.4f : 0, want = y * _blend + _off + _wander + _slip + show;
+        if (_wave > 0) { _wave -= dt; } float show = _wave > 0 ? MathF.Sin(_wave * MathX.Tau / .9f) * 5 : 0, want = y * _blend + _off + _wander + _slip + show;
         float slope = dy * _blend + _offV / v;
         if (_forkOpen == 0)
         {

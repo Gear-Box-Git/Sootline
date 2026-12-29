@@ -7,7 +7,7 @@ public static class Personality
 {
     static readonly string[] Ids = [.. RaceRun.Pilots.Where(p => p != "seven")];
     /// <summary>What can be seen, per three minutes of racing unless it says otherwise.</summary>
-    static readonly string[] Seen = ["rockets fired", "rocket carried s", "rocket shot from m", "slams that hit", "slams", "shield raised", "shield seconds", "raised before impact s", "thrown back", "covered others", "wall hits", "turn-offs taken", "turbo bursts", "turbo burst s", "in someone's way s", "beside someone s", "charge kept s", "charge passed", "charge grounded", "air s", "hits on whoever hit them", "eased off with someone behind s", "swings of the tail"];
+    static readonly string[] Seen = ["rockets fired", "rocket carried s", "rocket shot from m", "slams that hit", "slams", "shield raised", "shield seconds", "raised before impact s", "thrown back", "covered others", "wall hits", "turn-offs taken", "turbo bursts", "turbo burst s", "in someone's way s", "beside someone s", "charge kept s", "charge passed", "charge grounded", "air s", "hits on whoever hit them", "eased off with someone behind s", "swings of the tail", "walls of water raised"];
 
     public static void Run(string[] courses, SpeedClass cls, int races, ulong seed, RunOptions o, int threads)
     {
@@ -32,6 +32,7 @@ public static class Personality
                         case Ev.RocketReflected: Add(e.A, 8, 1); break;
                         case Ev.RocketCovered: Add(e.A, 9, 1); break;
                         case Ev.WallHit: Add(e.A, 10, 1); break;
+                        case Ev.WaterWall: Add(e.A, 23, 1); break;
                         case Ev.TurboOn: Add(e.A, 12, 1); break;
                         case Ev.ChargePassed: Add(e.A, 17, 1); break;
                         case Ev.ChargeGrounded: Add(e.A, 18, 1); break;
