@@ -11,3 +11,5 @@
 | 2026-12-29 | Fresh wake settles in about 9 s to a lasting residue | The leader meets calm water by physics alone, with no hidden catch-up. |
 | 2026-12-29 | A reflected rocket adds no grudge mark | The shooter was hit by their own shot. |
 | 2026-12-29 | Any raised shield within 13 m covers a neighbour | Makes "shield someone" a deliberate, reachable act. |
+| 2026-12-29 | Roller crests sit at fixed distances along the course, in sets | Wakes from many craft and laps then add up into ramps a driver can learn. Free-form wakes added up into noise. |
+| 2026-12-29 | Craft ride the surface averaged over their skids, with capped landing force and launch speed | Leaps stay between 0.4 and 1.2 s and no landing exceeds about 11 g. |

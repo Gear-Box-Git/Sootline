@@ -44,8 +44,19 @@ public static class Tuning
     public const float ResetTime = 1.7f, OffCourseDrop = 14f;
 
     // Water
-    public const float WaterDrag = .085f, AirBoost = .09f, WakeCap = 2.6f, WaveCap = 5.5f;
-    public const float WallHeight = 5.2f, WallLife = 3.4f, WallHalfWidth = 13f, WallThickness = 5f;
+    public const float WaterDrag = .085f, AirBoost = .09f;
+    /// <summary>Metres each pass adds: deep rollers that last, fresh rollers, and the fresh V behind the skids. Caps bound the sums.</summary>
+    public const float WakeDeep = .32f, WakeFresh = .16f, WakeVee = .3f, DeepCap = 2.8f, FreshCap = 1f, WaveCap = 5.5f;
+    /// <summary>Seconds for fresh wake to settle and for deep rollers to surface.</summary>
+    public const float FreshSettle = 9f, DeepRise = 26f;
+    /// <summary>Metres between roller crests along the course.</summary>
+    public const float RollerLength = 108f;
+    /// <summary>Metres between sets of rollers, and how much of the pattern remains in the calm between them.</summary>
+    public const float RollerSets = 560f, RollerCalm = .22f;
+    public const float SwellBase = .5f, SwellPerLap = .35f;
+    /// <summary>Water hover: contact range, skid half length, steepest slope felt, softest landing limit (m/s2) and fastest launch (m/s).</summary>
+    public const float WaterRange = 2.7f, RideReach = 3.2f, RideSlope = .5f, LandingForce = 95f, MaxLaunch = 16f;
+    public const float WallHeight = 5.2f, WallLife = 3.4f, WallHalfWidth = 13f, WallThickness = 5f, WallStop = .5f, RampHeight = 2.7f, RampThickness = 13f;
     public const float MissedGateSlow = 1.6f, MissedGateCap = .72f;
 }
 

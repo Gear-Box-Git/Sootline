@@ -239,12 +239,13 @@ public sealed partial class RaceSim
             if (w.Owner == c.Index || w.Spent || w.Age < .1f || WaterField.WallAmp(w) < 2.2f) continue;
             float dx = c.Pos.X - w.Pos.X, dz = c.Pos.Z - w.Pos.Y;
             float along = dx * w.Dir.X + dz * w.Dir.Y, across = dx * -w.Dir.Y + dz * w.Dir.X;
-            if (MathF.Abs(along) > 4 || MathF.Abs(across) > Tuning.WallHalfWidth || c.Height > 3f || c.Airborne) continue;
+            // Contact starts at the foot of the wall, before the slope can throw the craft over it.
+            if (along is < -6.5f or > 4 || MathF.Abs(across) > Tuning.WallHalfWidth || c.Height > 3f || c.Airborne) continue;
             // The first rival is stopped; the wall then sags into a ramp for the next.
             w.Spent = true; Water.Walls[i] = w;
             if (c.ShieldUp) { c.ShieldTank = MathF.Max(0, c.ShieldTank - .8f); Emit(Ev.RocketBlocked, c.Index, w.Owner, 2, c.Pos); return; }
             Emit(Ev.WaterWallHit, w.Owner, c.Index, pos: c.Pos);
-            c.Vel *= .6f; Hit(c, w.Owner, Tuning.SlamDamage);
+            c.Vel *= Tuning.WallStop; Hit(c, w.Owner, Tuning.SlamDamage);
             return;
         }
     }

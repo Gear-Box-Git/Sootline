@@ -122,10 +122,10 @@ public sealed partial class RaceSim
 
         // Surface under the craft
         Vector3 n; float h;
-        if (water) { n = Water!.Normal(c.Pos.X, c.Pos.Z, Time); h = c.Pos.Y - Water.Height(c.Pos.X, c.Pos.Z, Time); }
+        if (water) { (h, n) = Water!.Ride(c.Pos, c.Fwd, Time); h = c.Pos.Y - h; }
         else { n = f.Up; h = Vector3.Dot(c.Pos - f.Pos, f.Up); }
         if (f.Kind == SurfaceKind.Gap) h = 99;
-        bool grounded = h < Tuning.HoverRange && h > -4f;
+        bool grounded = h < (water ? Tuning.WaterRange : Tuning.HoverRange) && h > -4f;
 
         float vn = Vector3.Dot(c.Vel, n);
         if (grounded)
@@ -135,10 +135,14 @@ public sealed partial class RaceSim
             {
                 // Water pushes up but never pulls down, so crests throw the craft.
                 a = h < Tuning.HoverHeight ? Tuning.HoverSpring * .8f * (Tuning.HoverHeight - h) - (vn < 0 ? Tuning.HoverDamp * .8f * vn : 5f * vn) : -Tuning.Gravity * .8f;
+                // A fast drop starts braking at first touch and never brakes harder than this, so landings are long and soft.
+                if (vn < 0 && h >= Tuning.HoverHeight) a = MathF.Max(a, vn * vn / (2 * MathF.Max(.5f, h - .5f)) - Tuning.Gravity);
+                a = MathF.Min(a, Tuning.LandingForce);
             }
             else a = MathF.Max(Tuning.HoverSpring * (Tuning.HoverHeight - h) - Tuning.HoverDamp * vn, -Tuning.HoverPull - Tuning.Gravity);
             c.Vel += n * (a * dt);
-            if (h < .3f) { c.Pos += n * (.3f - h); vn = Vector3.Dot(c.Vel, n); if (vn < 0) c.Vel -= n * vn; }
+            if (water && c.Vel.Y > Tuning.MaxLaunch) c.Vel.Y = MathX.Damp(c.Vel.Y, Tuning.MaxLaunch, 14f, dt);
+            if (h < .3f) { c.Pos += n * (.3f - h); vn = Vector3.Dot(c.Vel, n); if (vn < 0 && !water) c.Vel -= n * vn; }
             c.Vel += MathX.Flatten(-Vector3.UnitY, n) * (Tuning.Gravity * .3f * dt);
             if (c.Airborne)
             {
@@ -191,8 +195,18 @@ public sealed partial class RaceSim
         c.ForwardSpeed = vf; c.Speed = c.Vel.Length();
 
         Locate(c, dt);
-        if (water && !c.Airborne && h < 2.4f && c.State != CraftState.Eliminated) Water!.StampWake(c.Pos, c.Vel, dt);
+        if (water && !c.Airborne && h < 2.4f && c.State != CraftState.Eliminated) { var (phase, set) = Rollers(c); Water!.StampWake(c.Pos, c.Vel, phase, dt, set); }
         if (water) HitWaterWalls(c);
+    }
+
+    /// <summary>Place in the roller pattern. A whole number of crests fits a lap, so every lap builds on the last.
+    /// Crests lean and bow across the course, and come in sets with calmer water between, so there is time to line up.</summary>
+    (float phase, float set) Rollers(Craft c)
+    {
+        float L = Course.LapLength, u = MathX.Tau * Course.Routes[c.RouteId].ToMain(c.S) / L;
+        float phase = u * MathF.Max(1, MathF.Round(L / Tuning.RollerLength)) + 1.1f * MathF.Sin(u * 5) + c.Lat * .03f * MathF.Sin(u * 3 + 1);
+        float sets = MathF.Max(1, MathF.Round(L / Tuning.RollerSets));
+        return (phase, MathX.Lerp(Tuning.RollerCalm, 1, MathX.SmoothStep(.25f, .75f, .5f + .5f * MathF.Sin(u * sets))));
     }
 
     float DraftFor(Craft c)
