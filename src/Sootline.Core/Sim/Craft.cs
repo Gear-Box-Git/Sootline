@@ -1,0 +1,86 @@
+using System.Numerics;
+namespace Sootline.Core;
+
+/// <summary>One tick of pilot intent. Players and rivals both drive only through this.</summary>
+public struct CraftInput
+{
+    /// <summary>-1 left .. 1 right.</summary>
+    public float Steer;
+    public float Accel, Brake, AirLeft, AirRight;
+    public bool Turbo, Fire, Shield, Slam, LookBack;
+}
+
+public enum CraftState : byte { Racing, Spinning, Wrecked, Resetting, Finished, Eliminated }
+
+/// <summary>Full simulation state of one craft. Presentation reads it and never writes it.</summary>
+public sealed class Craft
+{
+    public required int Index { get; init; }
+    /// <summary>Pilot id such as "seven" or "vex".</summary>
+    public required string PilotId { get; init; }
+    public required CraftStats Stats { get; init; }
+    /// <summary>Local player number 0-3, or -1 for a computer pilot.</summary>
+    public int Player { get; init; } = -1;
+    public int Team { get; init; } = -1;
+    public bool HasMast { get; init; }
+
+    public Vector3 Pos, Vel, Fwd = -Vector3.UnitZ, Up = Vector3.UnitY;
+    public Vector3 Right => Vector3.Cross(Fwd, Up);
+    public CraftInput Input;
+    /// <summary>Smoothed steer, also used for visual roll.</summary>
+    public float Steer;
+    public float Speed;
+    public float ForwardSpeed;
+    public CraftState State;
+    public float StateTime;
+
+    // Course position
+    public int RouteId; public float S, Lat, Height;
+    /// <summary>Unwrapped main-route distance since the start line. Negative on the grid.</summary>
+    public double Progress;
+    /// <summary>1-based lap. 0 before first crossing the line.</summary>
+    public int Lap; public float LapStart; public float LastLap, BestLap = float.PositiveInfinity;
+    public int Place = 1; public float FinishTime = float.PositiveInfinity; public int NextGate; public int GatesMissed;
+    public bool Airborne; public float AirTime;
+
+    // Systems
+    public float TurboTank = Tuning.TurboTank, ShieldTank = Tuning.ShieldTank, Hull = Tuning.Hull;
+    public bool TurboOn, ShieldUp; public float ShieldAge = 99;
+    /// <summary>True after the shield runs dry, until the button is released.</summary>
+    public bool ShieldLocked;
+    readonly PadKind[] _shots = new PadKind[Tuning.MaxShots];
+    public int ShotCount { get; private set; }
+    public PadKind Shot(int i) => _shots[i];
+    public float FireCd, SlamCd, SlamAnim, HitSlow, Protect, WaterSlow, Draft;
+    public float StuckTime; public int Wrecks, HitsTaken, HitsLanded;
+    /// <summary>Drives reduced control after a hit. 0..1.</summary>
+    public float Wobble;
+    public float SpinAngle;
+    /// <summary>Counts down after a slam lands. Hitting a wall while shoved hurts more.</summary>
+    public float ShoveTime; public int ShoveBy = -1;
+    public bool Finished; public float OutTime; public int Quarter;
+    internal bool TurboWas;
+    bool _firePrev, _slamPrev;
+
+    // Storm charge
+    public bool Charged; public float ChargeLeft, ChargeImmune; public int ChargeFrom = -1; public bool FinishedCharged;
+
+    public bool Active => State is CraftState.Racing or CraftState.Spinning;
+    public bool CanBeHit => State == CraftState.Racing && Protect <= 0;
+    public float TurboCapacity => Tuning.TurboTank * Stats.Turbo;
+    public float ShieldCapacity => Tuning.ShieldTank * Stats.Shield;
+    public float HullCapacity => Tuning.Hull * Stats.Hull;
+    public bool TryLoad(PadKind k) { if (ShotCount >= Tuning.MaxShots) return false; _shots[ShotCount++] = k; return true; }
+    public PadKind TakeShot() { var k = _shots[0]; for (int i = 1; i < ShotCount; i++) _shots[i - 1] = _shots[i]; ShotCount--; return k; }
+    public void DropShots() => ShotCount = 0;
+    internal bool FireEdge() { bool e = Input.Fire && !_firePrev; _firePrev = Input.Fire; return e; }
+    internal bool SlamEdge() { bool e = Input.Slam && !_slamPrev; _slamPrev = Input.Slam; return e; }
+}
+
+public sealed class Rocket
+{
+    public int Id; public PadKind Kind; public int Owner; public int Target = -1; public bool Reflected;
+    public Vector3 Pos, Vel; public int RouteId; public float S, Lat, Age; public bool Dead;
+    /// <summary>Seconds until it reaches its target at current closing speed. Large when not closing.</summary>
+    public float TimeToTarget = 99;
+}

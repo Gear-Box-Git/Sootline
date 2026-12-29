@@ -1,0 +1,492 @@
+using System.Numerics;
+namespace Sootline.Core;
+
+/// <summary>
+/// The whole race, stepped at a fixed 60 Hz. No engine types, no wall clock, no System.Random: the same seed and
+/// inputs always give the same race. Presentation reads Craft/Rockets/Water and drains Events after each Tick.
+/// </summary>
+public sealed partial class RaceSim
+{
+    public RaceConfig Config { get; }
+    public Course Course { get; }
+    public Craft[] Craft { get; }
+    public List<Rocket> Rockets { get; } = [];
+    public WaterField? Water { get; }
+    public float[] PadTimers { get; }
+    /// <summary>Events from the most recent Tick only.</summary>
+    public List<RaceEvent> Events { get; } = new(64);
+    public float Time { get; private set; }
+    /// <summary>Race clock. Negative during the countdown.</summary>
+    public float Clock => Time - Config.Countdown;
+    public bool Started => Clock >= 0;
+    public bool Over { get; private set; }
+    public int Laps { get; }
+    public float TopSpeed { get; }
+    public int LeaderLap { get; private set; } = 1;
+    public Rng Rng { get; }
+    /// <summary>Craft indices, first place first.</summary>
+    public int[] Order { get; }
+    int _finished, _nextRocket; float _overTimer = -1;
+    readonly float _raceLength;
+
+    public RaceSim(RaceConfig cfg)
+    {
+        Config = cfg; Course = cfg.Course; Rng = new Rng(cfg.Seed);
+        Laps = Course.Main.Closed ? (cfg.Laps > 0 ? cfg.Laps : Course.Laps) : 1;
+        TopSpeed = Tuning.ClassSpeed[(int)cfg.Class];
+        _raceLength = Course.Main.Closed ? Course.LapLength * Laps : Course.LapLength - StartLine - 60;
+        if (Course.Water != null) Water = new WaterField(Course.Water);
+        PadTimers = new float[Course.Pads.Length];
+        Craft = new Craft[cfg.Entrants.Length]; Order = new int[Craft.Length];
+        for (int i = 0; i < Craft.Length; i++)
+        {
+            var e = cfg.Entrants[i]; var g = Course.GridSlot(i);
+            Craft[i] = new Craft
+            {
+                Index = i, PilotId = e.PilotId, Stats = e.Stats, Player = e.Player, Team = e.Team, HasMast = e.HasMast && Course.HasStorm,
+                Pos = g.pos, Fwd = g.fwd, Up = Course.Main.At(g.s).Up, S = g.s, Lat = g.lat,
+                Progress = Course.Main.Closed ? g.s - Course.LapLength : g.s - StartLine
+            };
+            Craft[i].TurboTank = Craft[i].TurboCapacity * (e.FullTurboStart ? 1f : .5f);
+            Craft[i].Hull = Craft[i].HullCapacity; Craft[i].ShieldTank = Craft[i].ShieldCapacity;
+            Order[i] = i; Craft[i].Place = i + 1;
+        }
+    }
+    /// <summary>Open courses start this far in, so the grid has road under it.</summary>
+    public float StartLine => Course.Main.Closed ? 0 : 90f;
+    /// <summary>Race distance in metres of main route, line to line.</summary>
+    public float RaceLength => _raceLength;
+
+    void Emit(Ev k, int a, int b = -1, float v = 0, Vector3 pos = default, int c = -1) => Events.Add(new(k, a, b, v, pos, c));
+
+    /// <summary>Advances 1/60 s. inputs is indexed by craft.</summary>
+    public void Tick(ReadOnlySpan<CraftInput> inputs)
+    {
+        const float dt = Tuning.Dt;
+        Events.Clear();
+        float before = Clock; Time += dt;
+        for (int b = 3; b >= 1; b--) if (before < -b && Clock >= -b) Emit(Ev.CountdownBeep, -1, v: b);
+        if (before < 0 && Clock >= 0) Emit(Ev.Go, -1);
+        Water?.Step(dt);
+        for (int i = 0; i < Craft.Length; i++) { Craft[i].Input = Started ? inputs[i] : default; }
+        if (Started)
+        {
+            foreach (var c in Craft) StepCraft(c, dt);
+            Collide();
+            for (int i = 0; i < PadTimers.Length; i++) PadTimers[i] = MathF.Max(0, PadTimers[i] - dt);
+            if (Config.Weapons) { foreach (var c in Craft) Combat(c, dt); StepRockets(dt); }
+            if (Course.HasStorm && Config.Weapons) StepStorm(dt);
+        }
+        Rank();
+        if (Mode == RaceMode.Elimination) StepElimination();
+        CheckOver(dt);
+    }
+    RaceMode Mode => Config.Mode;
+
+    // ---------------------------------------------------------------- movement
+    void StepCraft(Craft c, float dt)
+    {
+        if (c.State == CraftState.Eliminated) return;
+        c.StateTime += dt;
+        var inp = c.Input;
+        if (c.State == CraftState.Wrecked)
+        {
+            inp = default;
+            if (c.StateTime >= Tuning.WreckTime) Rejoin(c, Ev.Rejoined);
+        }
+        else if (c.State == CraftState.Spinning)
+        {
+            inp = new CraftInput { Accel = .25f };
+            c.SpinAngle += dt * 11f * (1 - c.StateTime / Tuning.ChargeBurstSpin);
+            if (c.StateTime >= Tuning.ChargeBurstSpin) { c.State = CraftState.Racing; c.SpinAngle = 0; c.Protect = Tuning.ProtectTime; }
+        }
+        c.HitSlow = MathF.Max(0, c.HitSlow - dt); c.Protect = MathF.Max(0, c.Protect - dt); c.WaterSlow = MathF.Max(0, c.WaterSlow - dt);
+        c.Wobble = MathX.Damp(c.Wobble, 0, 2.6f, dt); c.ShoveTime = MathF.Max(0, c.ShoveTime - dt);
+
+        var route = Course.Routes[c.RouteId];
+        var f = route.At(c.S);
+        bool water = f.Kind == SurfaceKind.Water && Water != null;
+        float top = TopSpeed * c.Stats.Speed;
+
+        // Steering
+        float steerIn = Math.Clamp(inp.Steer, -1, 1);
+        c.Steer = MathX.Damp(c.Steer, steerIn, MathF.Abs(steerIn) > MathF.Abs(c.Steer) ? Tuning.SteerRate : Tuning.SteerReturn, dt);
+        float spd01 = MathX.Clamp01(c.Speed / Tuning.ClassSpeed[3]);
+        float ab = MathX.Clamp01(inp.AirRight) - MathX.Clamp01(inp.AirLeft);
+        float both = MathF.Min(MathX.Clamp01(inp.AirRight), MathX.Clamp01(inp.AirLeft));
+        float yaw = c.Steer * MathX.Lerp(Tuning.YawLow, Tuning.YawHigh, spd01) * MathF.Sqrt(c.Stats.Grip) + ab * Tuning.AirBrakeYaw * MathX.Clamp01(c.Speed / 25f);
+        if (c.Airborne) yaw *= .55f;
+        if (c.Speed < 6) yaw *= c.Speed / 6;
+        yaw += c.Wobble * .5f * MathF.Sin(Time * 17f + c.Index * 2);
+        c.Fwd = MathX.Rotate(c.Fwd, c.Up, -yaw * dt);
+
+        // Surface under the craft
+        Vector3 n; float h;
+        if (water) { n = Water!.Normal(c.Pos.X, c.Pos.Z, Time); h = c.Pos.Y - Water.Height(c.Pos.X, c.Pos.Z, Time); }
+        else { n = f.Up; h = Vector3.Dot(c.Pos - f.Pos, f.Up); }
+        if (f.Kind == SurfaceKind.Gap) h = 99;
+        bool grounded = h < Tuning.HoverRange && h > -4f;
+
+        float vn = Vector3.Dot(c.Vel, n);
+        if (grounded)
+        {
+            float a;
+            if (water)
+            {
+                // Water pushes up but never pulls down, so crests throw the craft.
+                a = h < Tuning.HoverHeight ? Tuning.HoverSpring * .8f * (Tuning.HoverHeight - h) - (vn < 0 ? Tuning.HoverDamp * .8f * vn : 5f * vn) : -Tuning.Gravity * .8f;
+            }
+            else a = MathF.Max(Tuning.HoverSpring * (Tuning.HoverHeight - h) - Tuning.HoverDamp * vn, -Tuning.HoverPull - Tuning.Gravity);
+            c.Vel += n * (a * dt);
+            if (h < .3f) { c.Pos += n * (.3f - h); vn = Vector3.Dot(c.Vel, n); if (vn < 0) c.Vel -= n * vn; }
+            c.Vel += MathX.Flatten(-Vector3.UnitY, n) * (Tuning.Gravity * .3f * dt);
+            if (c.Airborne)
+            {
+                if (c.AirTime > .25f) Emit(Ev.Landed, c.Index, v: c.AirTime, pos: c.Pos);
+                c.Airborne = false; c.AirTime = 0;
+            }
+        }
+        else
+        {
+            c.Vel -= Vector3.UnitY * (Tuning.Gravity * dt);
+            c.AirTime += dt;
+            if (!c.Airborne && c.AirTime > .1f) { c.Airborne = true; Emit(Ev.Launched, c.Index, pos: c.Pos); }
+        }
+        c.Height = h;
+        c.Up = MathX.SafeNormalize(MathX.Damp(c.Up, grounded ? n : Vector3.UnitY, grounded ? (water ? 7f : 14f) : 1.4f, dt), Vector3.UnitY);
+        c.Fwd = MathX.SafeNormalize(MathX.Flatten(c.Fwd, c.Up), f.Fwd);
+
+        // Drive
+        var right = Vector3.Cross(c.Fwd, c.Up);
+        float vf = Vector3.Dot(c.Vel, c.Fwd), vs = Vector3.Dot(c.Vel, right), vu = Vector3.Dot(c.Vel, c.Up);
+        c.TurboOn = false;
+        if (inp.Turbo && c.TurboTank > 0 && c.State == CraftState.Racing && c.HitSlow <= 0)
+        {
+            if (!c.TurboWas) Emit(Ev.TurboOn, c.Index, pos: c.Pos);
+            c.TurboOn = true; c.TurboTank -= dt;
+            if (c.TurboTank <= 0) { c.TurboTank = 0; Emit(Ev.TurboEmpty, c.Index); }
+        }
+        c.TurboWas = c.TurboOn;
+        c.Draft = MathX.Damp(c.Draft, DraftFor(c), 2.5f, dt);
+        float mult = 1 + (c.TurboOn ? Tuning.TurboBoost : 0) + (c.Charged ? Tuning.ChargeBoost : 0) + c.Draft * Tuning.DraftBoost + (c.Airborne && water ? Tuning.AirBoost : 0);
+        float cap = top * mult;
+        if (c.HitSlow > 0) cap *= Tuning.HitSpeedCap;
+        if (c.WaterSlow > 0) cap *= Tuning.MissedGateCap;
+        if (c.State == CraftState.Spinning) cap *= .35f;
+        float acc = Tuning.Accel * c.Stats.Accel + (c.TurboOn ? Tuning.TurboAccel : 0);
+        if (c.Finished) { cap *= .8f; }
+        if (vf < cap) vf = MathF.Min(cap, vf + acc * MathX.Clamp01(inp.Accel) * Math.Clamp((1 - vf / cap) * 5f, .06f, 1f) * dt);
+        else vf = MathX.Damp(vf, cap, c.HitSlow > 0 || c.WaterSlow > 0 ? 3.2f : .9f, dt);
+        if (inp.Accel < .1f) vf = MathX.Damp(vf, 0, c.State == CraftState.Wrecked ? .55f : Tuning.CoastDrag, dt);
+        if (inp.Brake > .05f) vf = vf > 0 ? MathF.Max(0, vf - Tuning.BrakeDecel * inp.Brake * dt) : MathF.Max(-12, vf - 18 * inp.Brake * dt);
+        if (c.Speed > 30) vf -= (MathF.Abs(ab) * Tuning.AirBrakeDrag + both * Tuning.BothAirBrakeDrag) * dt;
+        if (water && grounded && vf > 0) vf -= vf * Tuning.WaterDrag * dt * 1.0f;
+        float grip = (c.Airborne ? Tuning.GripAir : MathX.Lerp(Tuning.Grip, Tuning.GripAirBrake, MathF.Abs(ab))) * c.Stats.Grip * (water ? .8f : 1f);
+        if (c.ShoveTime > 0) grip *= .35f;
+        float vs2 = MathX.Damp(vs, 0, grip, dt);
+        if (vf > 10 && inp.Accel > .1f) vf += (MathF.Sqrt(vf * vf + (vs * vs - vs2 * vs2)) - vf) * Tuning.GripKeep;
+        c.Vel = c.Fwd * vf + right * vs2 + c.Up * vu;
+        if (c.Vel.LengthSquared() > 240 * 240) c.Vel = Vector3.Normalize(c.Vel) * 240;
+        c.Pos += c.Vel * dt;
+        c.ForwardSpeed = vf; c.Speed = c.Vel.Length();
+
+        Locate(c, dt);
+        if (water && !c.Airborne && h < 2.4f && c.State != CraftState.Eliminated) Water!.StampWake(c.Pos, c.Vel, dt);
+        if (water) HitWaterWalls(c);
+    }
+
+    float DraftFor(Craft c)
+    {
+        float best = 0;
+        if (c.Speed < 40) return 0;
+        foreach (var o in Craft)
+        {
+            if (o == c || !o.Active || o.Speed < 40) continue;
+            var d = o.Pos - c.Pos; float a = Vector3.Dot(d, c.Fwd);
+            if (a < 5 || a > Tuning.DraftLength) continue;
+            float side = (d - c.Fwd * a).Length();
+            if (side < 3.5f) best = MathF.Max(best, 1 - a / Tuning.DraftLength * .5f);
+        }
+        return best;
+    }
+
+    /// <summary>Works out where the craft is, applies walls, switches routes and counts laps.</summary>
+    void Locate(Craft c, float dt)
+    {
+        var main = Course.Main; float L = Course.LapLength;
+        var r = Course.Routes[c.RouteId];
+        c.S = r.Project(c.Pos, c.S);
+        var f = r.At(c.S);
+        c.Lat = Vector3.Dot(c.Pos - f.Pos, f.Right);
+        float limit = f.Half - Tuning.CraftRadius;
+
+        if (!r.IsMain && (c.S >= r.Length - 1 || c.S <= 0))
+        {
+            float s = main.Project(c.Pos, r.ToMain(c.S)); c.RouteId = 0; c.S = s; r = main; f = main.At(s);
+            c.Lat = Vector3.Dot(c.Pos - f.Pos, f.Right); limit = f.Half - Tuning.CraftRadius;
+        }
+        if (MathF.Abs(c.Lat) > limit && TrySwitchRoute(c)) { r = Course.Routes[c.RouteId]; f = r.At(c.S); c.Lat = Vector3.Dot(c.Pos - f.Pos, f.Right); limit = f.Half - Tuning.CraftRadius; }
+        if (MathF.Abs(c.Lat) > limit)
+        {
+            float side = MathF.Sign(c.Lat);
+            if (f.Kind == SurfaceKind.Water)
+            {
+                // Open water has no wall: weed and wreckage drag you until you turn back.
+                float over = MathF.Abs(c.Lat) - limit;
+                c.Vel -= f.Right * (side * MathF.Min(60, 12 + over * 3f) * dt);
+                c.WaterSlow = MathF.Max(c.WaterSlow, .15f);
+                if (over > 40) { c.Pos -= f.Right * (side * (over - 40)); }
+            }
+            else
+            {
+                c.Pos -= f.Right * (c.Lat - side * limit); c.Lat = side * limit;
+                float into = Vector3.Dot(c.Vel, f.Right) * side;
+                if (into > 0)
+                {
+                    c.Vel -= f.Right * (side * into * (1 + Tuning.WallBounce));
+                    float scrub = MathX.Clamp01(into / 45f);
+                    var fw = f.Fwd * Vector3.Dot(c.Vel, f.Fwd);
+                    c.Vel -= fw * (scrub * Tuning.WallScrub + .0035f);
+                    // Glance off: nose swings back along the wall so contact is never sticky.
+                    float want = Vector3.Dot(c.Fwd, f.Right) * side;
+                    if (want > 0) c.Fwd = MathX.SafeNormalize(c.Fwd - f.Right * (side * want * .5f), f.Fwd);
+                    if (into > 1.5f) Emit(Ev.WallHit, c.Index, v: MathX.Clamp01(into / 30f), pos: c.Pos + f.Right * (side * Tuning.CraftRadius));
+                    if (c.ShoveTime > 0 && into > 8 && c.ShoveBy >= 0) { c.ShoveTime = 0; Damage(c, 13f, c.ShoveBy); }
+                }
+            }
+        }
+        foreach (var o in Course.Obstacles)
+        {
+            float dx = c.Pos.X - o.Pos.X, dz = c.Pos.Z - o.Pos.Z, rr = o.Radius + Tuning.CraftRadius;
+            float d2 = dx * dx + dz * dz;
+            if (d2 > rr * rr || d2 < 1e-4f || c.Pos.Y > o.Pos.Y + o.Height || c.Pos.Y < o.Pos.Y - 12) continue;
+            float d = MathF.Sqrt(d2); var nn = new Vector3(dx / d, 0, dz / d);
+            c.Pos += nn * (rr - d); float into = -Vector3.Dot(c.Vel, nn);
+            if (into > 0)
+            {
+                c.Vel += nn * (into * 1.3f); c.Vel *= 1 - .5f * MathX.Clamp01(into / 60f);
+                Emit(Ev.WallHit, c.Index, v: MathX.Clamp01(into / 40f), pos: c.Pos - nn * Tuning.CraftRadius);
+            }
+        }
+
+        // Progress
+        float now = r.ToMain(c.S);
+        float delta;
+        if (main.Closed) delta = MathX.LoopDelta(MathX.Wrap((float)c.Progress, L), now, L);
+        else delta = now - StartLine - (float)c.Progress;
+        double prev = c.Progress;
+        c.Progress += delta;
+        if (!c.Finished && c.State != CraftState.Eliminated)
+        {
+            if (main.Closed)
+            {
+                int lap = c.Progress < 0 ? 0 : (int)(c.Progress / L) + 1;
+                while (lap > c.Lap)
+                {
+                    // Sub-tick crossing time keeps close finishes honest.
+                    double line = c.Lap * (double)L;
+                    float at = Clock - (delta > 1e-4f ? (float)((c.Progress - line) / delta) * Tuning.Dt : 0);
+                    c.Lap++;
+                    if (c.Lap > 1)
+                    {
+                        c.LastLap = at - c.LapStart; c.BestLap = MathF.Min(c.BestLap, c.LastLap);
+                        Emit(Ev.LapDone, c.Index, v: c.LastLap, pos: c.Pos);
+                    }
+                    c.LapStart = at;
+                    if (c.Lap > Laps) { c.Lap = Laps; Finish(c, at); break; }
+                    if (c.Lap > 1) c.TurboTank = c.TurboCapacity;
+                    if (c.Lap == Laps && Laps > 1) Emit(Ev.FinalLap, c.Index);
+                }
+            }
+            else
+            {
+                if (c.Lap == 0 && c.Progress >= 0) { c.Lap = 1; c.LapStart = Clock; }
+                // Long courses refill turbo at every quarter, standing in for laps.
+                if (c.Lap >= 1)
+                {
+                    int q = (int)(c.Progress / (_raceLength / 4)), pq = (int)(Math.Max(0, prev) / (_raceLength / 4));
+                    if (q > pq && q is > 0 and < 4 && q > c.Quarter) { c.Quarter = q; c.TurboTank = c.TurboCapacity; Emit(Ev.LapDone, c.Index, v: Clock, pos: c.Pos); }
+                }
+                if (c.Progress >= _raceLength) Finish(c, Clock - (delta > 1e-4f ? (float)((c.Progress - _raceLength) / delta) * Tuning.Dt : 0));
+            }
+        }
+
+        // Buoy gates
+        if (Course.Gates.Length > 0 && c.RouteId == 0 && delta > 0 && delta < 20)
+            for (int i = 0; i < Course.Gates.Length; i++)
+            {
+                var g = Course.Gates[i];
+                float d = main.Closed ? MathX.LoopDelta(g.S, now, L) : now - g.S;
+                if (d < 0 || d >= delta) continue;
+                c.NextGate = (i + 1) % Course.Gates.Length;
+                if (MathF.Abs(c.Lat - g.Lat) <= g.HalfGap) Emit(Ev.GatePassed, c.Index, v: i, pos: c.Pos);
+                else if (!c.Finished) { c.GatesMissed++; c.WaterSlow = Tuning.MissedGateSlow; Emit(Ev.GateMissed, c.Index, v: i, pos: c.Pos); }
+            }
+
+        // Rescue
+        bool lost = c.Pos.Y < f.Pos.Y - Tuning.OffCourseDrop || !float.IsFinite(c.Pos.X + c.Pos.Y + c.Pos.Z) || (f.Kind == SurfaceKind.Road && c.Height < -4f);
+        bool wrongWay = Vector3.Dot(c.Fwd, f.Fwd) < -.3f;
+        bool trying = c.State == CraftState.Racing && (c.Input.Accel > .3f) && (c.Speed < 7 || (wrongWay && c.Speed < 30));
+        c.StuckTime = trying ? c.StuckTime + dt : MathF.Max(0, c.StuckTime - dt * 2);
+        if (lost || c.StuckTime > Tuning.ResetTime) { if (c.State != CraftState.Wrecked || lost) Rejoin(c, Ev.Reset); }
+    }
+
+    bool TrySwitchRoute(Craft c)
+    {
+        var cur = Course.Routes[c.RouteId]; float mainS = cur.ToMain(c.S);
+        foreach (var r in Course.Routes)
+        {
+            if (r == cur || Config.Class < r.MinClass) continue;
+            float hint;
+            if (r.IsMain) hint = mainS;
+            else
+            {
+                float rel = Course.Main.Closed ? MathX.LoopDelta(r.MainStart, mainS, Course.LapLength) : mainS - r.MainStart;
+                if (rel < -5 || rel > r.MainEnd - r.MainStart + 5) continue;
+                hint = rel / (r.MainEnd - r.MainStart) * r.Length;
+                // Branch ends run alongside the main road, where metres match one to one.
+                if (rel < 120) hint = rel; else if (r.MainEnd - r.MainStart - rel < 120) hint = r.Length - (r.MainEnd - r.MainStart - rel);
+            }
+            float s = r.Project(c.Pos, hint);
+            if (!r.IsMain && (s <= 0 || s >= r.Length - 2)) continue;
+            var f = r.At(s); var d = c.Pos - f.Pos;
+            float h = Vector3.Dot(d, f.Up);
+            if (MathF.Abs(Vector3.Dot(d, f.Right)) > f.Half - Tuning.CraftRadius * .5f || h < -3.5f || h > (r.IsMain ? 40 : 14)) continue;
+            c.RouteId = r.Id; c.S = s; return true;
+        }
+        return false;
+    }
+
+    void Rejoin(Craft c, Ev why)
+    {
+        float L = Course.LapLength;
+        float s = Course.Main.Closed ? MathX.Wrap((float)c.Progress, L) : MathF.Max(5, (float)c.Progress + StartLine);
+        // Never put someone back over a jump.
+        for (int k = 0; k < 60 && Course.Main.At(s).Kind == SurfaceKind.Gap; k++) s -= 6;
+        var f = Course.Main.At(s);
+        c.RouteId = 0; c.S = s; c.Lat = 0; c.Pos = f.Pos + f.Up * Tuning.HoverHeight; c.Fwd = f.Fwd; c.Up = f.Up;
+        if (f.Kind == SurfaceKind.Water && Water != null)
+        {
+            // Rejoin inside the nearest gate line rather than on top of an obstacle.
+            c.Pos.Y = Water.Height(c.Pos.X, c.Pos.Z, Time) + Tuning.HoverHeight;
+        }
+        foreach (var o in Course.Obstacles)
+            if (Vector2.Distance(new(o.Pos.X, o.Pos.Z), new(c.Pos.X, c.Pos.Z)) < o.Radius + 6) c.Pos += f.Right * (o.Radius + 8);
+        c.Vel = f.Fwd * TopSpeed * .55f; c.State = c.Finished ? CraftState.Finished : CraftState.Racing; c.StateTime = 0; c.StuckTime = 0; c.SpinAngle = 0;
+        c.Protect = Tuning.ProtectTime; c.HitSlow = 0; c.Airborne = false; c.AirTime = 0; c.ShoveTime = 0; c.WaterSlow = 0;
+        if (c.Hull <= 0) c.Hull = c.HullCapacity;
+        Emit(why, c.Index, pos: c.Pos);
+    }
+
+    void Collide()
+    {
+        for (int i = 0; i < Craft.Length; i++) for (int j = i + 1; j < Craft.Length; j++)
+            {
+                Craft a = Craft[i], b = Craft[j];
+                if (a.Finished || b.Finished || a.State is CraftState.Eliminated or CraftState.Wrecked || b.State is CraftState.Eliminated or CraftState.Wrecked) continue;
+                var d = b.Pos - a.Pos; float rr = Tuning.CraftRadius * 2, l2 = d.LengthSquared();
+                if (l2 > rr * rr || l2 < 1e-6f) continue;
+                float l = MathF.Sqrt(l2); var n = d / l; float pen = rr - l;
+                a.Pos -= n * pen * .5f; b.Pos += n * pen * .5f;
+                float rel = Vector3.Dot(b.Vel - a.Vel, n);
+                if (rel < 0)
+                {
+                    var imp = n * (rel * Tuning.CraftMassPush * 1.15f); a.Vel += imp; b.Vel -= imp;
+                    if (rel < -2) Emit(Ev.Bump, i, j, MathX.Clamp01(-rel / 25f), (a.Pos + b.Pos) * .5f);
+                }
+            }
+    }
+
+    // ---------------------------------------------------------------- order and results
+    void Finish(Craft c, float at)
+    {
+        c.Finished = true; c.State = CraftState.Finished; c.FinishTime = at; c.FinishedCharged = c.Charged; c.Charged = false; c.TurboOn = false; c.ShieldUp = false;
+        _finished++; Emit(Ev.Finished, c.Index, v: at, pos: c.Pos);
+    }
+
+    void Rank()
+    {
+        for (int i = 1; i < Order.Length; i++)
+            for (int j = i; j > 0 && Ahead(Craft[Order[j]], Craft[Order[j - 1]]); j--) (Order[j], Order[j - 1]) = (Order[j - 1], Order[j]);
+        for (int i = 0; i < Order.Length; i++)
+        {
+            var c = Craft[Order[i]];
+            if (c.Place > i + 1 && Started && Clock > 2 && c.Player >= 0) Emit(Ev.Overtake, c.Index, i + 1 < Order.Length ? Order[i + 1] : -1);
+            c.Place = i + 1;
+        }
+        int lap = Math.Max(1, Craft[Order[0]].Lap);
+        if (!Course.Main.Closed) lap = 1 + Craft[Order[0]].Quarter * 2 / 3;
+        if (lap != LeaderLap || Time < .1f) { LeaderLap = lap; Water?.SetLeaderLap(lap); }
+    }
+    static bool Ahead(Craft a, Craft b)
+    {
+        if (a.Finished != b.Finished) return a.Finished;
+        if (a.Finished) return a.FinishTime < b.FinishTime;
+        bool ae = a.State == CraftState.Eliminated, be = b.State == CraftState.Eliminated;
+        if (ae != be) return be;
+        if (ae) return a.OutTime > b.OutTime;
+        return a.Progress > b.Progress;
+    }
+
+    int _elimLap = 1;
+    /// <summary>Each time the leader starts a new lap, whoever is last goes out.</summary>
+    void StepElimination()
+    {
+        if (LeaderLap <= _elimLap) return;
+        _elimLap = LeaderLap;
+        for (int i = Order.Length - 1; i > 0; i--)
+        {
+            var c = Craft[Order[i]];
+            if (c.State == CraftState.Eliminated || c.Finished) continue;
+            c.State = CraftState.Eliminated; c.OutTime = Clock; c.Charged = false; c.Vel = default; Emit(Ev.Eliminated, c.Index, pos: c.Pos);
+            break;
+        }
+    }
+
+    void CheckOver(float dt)
+    {
+        if (Over) return;
+        if (_overTimer >= 0) { _overTimer -= dt; if (_overTimer < 0) { Over = true; Emit(Ev.RaceOver, -1); } return; }
+        int humans = 0, humansDone = 0, running = 0;
+        foreach (var c in Craft)
+        {
+            bool done = c.Finished || c.State == CraftState.Eliminated;
+            if (c.Player >= 0) { humans++; if (done) humansDone++; }
+            if (!done) running++;
+        }
+        if (Mode == RaceMode.Practice) return;
+        // One player home starts a 30 s clock for the other players, so nobody waits long.
+        if (humans > 0 && humansDone > 0) _grace += dt;
+        if (_finished > 0) _sinceWinner += dt;
+        bool enough = humans > 0 ? humansDone == humans || _grace > 30f : running == 0;
+        if (Mode == RaceMode.Duel && _finished > 0) enough = true;
+        if (Mode == RaceMode.Elimination && running <= 1) enough = true;
+        if (enough || _sinceWinner > 75f || Clock > 900) _overTimer = humans > 0 ? 1.6f : 0f;
+    }
+    float _grace, _sinceWinner;
+
+    public static readonly int[] PlacePoints = [15, 12, 10, 8, 6, 4, 2, 1];
+    /// <summary>Final table. Unfinished craft get an estimated time from their pace. Dead heats share place and points.</summary>
+    public ResultRow[] Results()
+    {
+        var rows = new List<ResultRow>();
+        var list = Order.Select(i => Craft[i]).Select(c => (c, t: c.Finished ? c.FinishTime : Estimate(c))).ToList();
+        int place = 1;
+        for (int i = 0; i < list.Count; i++)
+        {
+            var (c, t) = list[i];
+            bool tie = i > 0 && c.Finished && list[i - 1].c.Finished && MathF.Abs(t - list[i - 1].t) < .001f;
+            if (!tie) place = i + 1;
+            int pts = place <= PlacePoints.Length ? PlacePoints[place - 1] : 0;
+            if (c.FinishedCharged) pts *= 2;
+            rows.Add(new(c.Index, c.PilotId, c.Player, place, t, c.BestLap, pts, c.FinishedCharged, c.Finished, c.HitsLanded, c.Wrecks));
+        }
+        return [.. rows];
+        float Estimate(Craft c)
+        {
+            if (c.State == CraftState.Eliminated) return float.PositiveInfinity;
+            float pace = Math.Clamp((float)(c.Progress / Math.Max(1, Clock)), TopSpeed * .4f, TopSpeed * 1.1f);
+            return Clock + (float)Math.Max(0, _raceLength - c.Progress) / pace;
+        }
+    }
+}

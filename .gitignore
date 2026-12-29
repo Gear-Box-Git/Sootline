@@ -1,0 +1,12 @@
+bin/
+obj/
+.godot/
+*.user
+.vs/
+.vscode/
+.idea/
+/build/
+/out/
+/captures/
+__pycache__/
+*.blend1
