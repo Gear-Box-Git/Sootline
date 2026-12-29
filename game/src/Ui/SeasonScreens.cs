@@ -10,7 +10,7 @@ public static class EventInfo
     public static PanelContainer Card(Campaign c, SeasonEvent e, float mapHeight = 210, bool lessons = true, bool named = true)
     {
         var course = CourseLibrary.Get(e.CourseId); var rec = c.Record(e.Number); var v = new VBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore }; v.AddThemeConstantOverride("separation", 10);
-        v.AddChild(L($"Night {e.Number}, {SeasonPlan.ActNames[e.Act - 1]}", Ui.Small, Ui.Ash)); var name = Big.Head(e.Name, 54, Ui.Amber); name.AutowrapMode = TextServer.AutowrapMode.WordSmart; if (named) v.AddChild(name); if (mapHeight > 0) v.AddChild(new CourseMap(e.CourseId, mapHeight));
+        v.AddChild(L($"Night {e.Number}, {SeasonPlan.ActNames[e.Act - 1]}", Ui.Small, Ui.Ash)); if (named) { var name = Big.Head(e.Name, 54, Ui.Amber); name.AutowrapMode = TextServer.AutowrapMode.WordSmart; v.AddChild(name); } if (mapHeight > 0) v.AddChild(new CourseMap(e.CourseId, mapHeight));
         v.AddChild(L($"{course.Name}. {Front.Describe(e.Mode, e.Class, course, e.Laps)}", Ui.Small + 2)); v.AddChild(Line("Goal", c.TargetText(e, course))); v.AddChild(Line("Bonus", e.Bonus.Text + (rec?.Bonus == true ? ". Done" : $", {e.Bonus.Scrap} scrap"), rec?.Bonus == true ? Ui.Ally : null));
         if (lessons && e.Lessons.Length > 0) v.AddChild(Line("New tonight", string.Join(". ", e.Lessons.Select(l => Words.Buttons(l.Prompt))) + "."));
         if (rec is { BestPlace: > 0 }) v.AddChild(Line("Your best", e.Solo ? Ui.Clock(rec.BestTime) : rec.BestTime > 0 ? $"{Ui.Ordinal(rec.BestPlace)}, {Ui.Clock(rec.BestTime)}" : Ui.Ordinal(rec.BestPlace)));

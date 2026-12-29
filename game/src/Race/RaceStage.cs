@@ -140,10 +140,7 @@ public partial class RaceStage(LaunchArgs args) : Node
     bool _was; System.Threading.Tasks.TaskCompletionSource? _ended;
     async System.Threading.Tasks.Task Frames(int n) { for (int i = 0; i < n; i++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); }
     /// <summary>The sound server lets go of a playing stream a few frames after it is told to stop. Quitting sooner reports it as leaked.</summary>
-    async System.Threading.Tasks.Task Leave()
-    {
-        foreach (var c in GetChildren()) c.QueueFree(); GetTree().Root.GetNodeOrNull("Sound")?.QueueFree(); await ToSignal(GetTree().CreateTimer(.4), SceneTreeTimer.SignalName.Timeout); GetTree().Quit();
-    }
+    System.Threading.Tasks.Task Leave() { Leaving.Go(GetTree()); return System.Threading.Tasks.Task.CompletedTask; }
     /// <summary>Shaders compiled because something was about to be drawn: mesh, surface, draw, specialization. Draw is the one that shows as a hitch.</summary>
     static double[] Pipes() => [Mon(Performance.Monitor.PipelineCompilationsMesh), Mon(Performance.Monitor.PipelineCompilationsSurface), Mon(Performance.Monitor.PipelineCompilationsDraw), Mon(Performance.Monitor.PipelineCompilationsSpecialization)];
     static double Mon(Performance.Monitor m) => Performance.GetMonitor(m);

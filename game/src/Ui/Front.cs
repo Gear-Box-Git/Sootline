@@ -83,7 +83,8 @@ public partial class Front : Node
     }
     /// <summary>Tests skip the short minimum time on the loading page.</summary>
     public bool Quick;
-    async Task Frame(int n = 1) { for (int i = 0; i < n; i++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); }
+    /// <summary>Once the game is closing there is no next frame, so whoever waits here simply stops.</summary>
+    async Task Frame(int n = 1) { for (int i = 0; i < n; i++) if (!IsInsideTree()) await new TaskCompletionSource().Task; else await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); }
     static string Laps(RaceConfig c) { int n = c.Laps > 0 ? c.Laps : c.Course.Laps; return !c.Course.Main.Closed ? "One run" : n == 1 ? "1 lap" : $"{n} laps"; }
     public static string Describe(RaceMode m, SpeedClass c, Course k, int laps) => $"{Words.Mode(m)}, {Words.Class(c)} class, {(k.Main.Closed ? laps > 0 ? laps : k.Laps : 1) switch { 1 => k.Main.Closed ? "1 lap" : "one run", var n => $"{n} laps" }}";
 

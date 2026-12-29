@@ -8,6 +8,8 @@ namespace Sootline.Game;
 public sealed class LessonDesk
 {
     sealed class Item { public required Lesson L; public int Count; public float Shown; public bool Done; }
+    /// <summary>For tests: every prompt put up, with the race clock.</summary>
+    public static Action<string, float>? Told;
     readonly Hud _hud; readonly Core.Craft _me; readonly Campaign? _c; readonly List<Item> _items; Item? _now; float _rest = 1, _seen;
     public LessonDesk(Hud hud, Core.Craft me, IEnumerable<Lesson> lessons, Campaign? campaign)
     { _hud = hud; _me = me; _c = campaign; _items = [.. lessons.Where(l => campaign?.Knows(l.Skill) != true).Select(l => new Item { L = l })]; }
@@ -34,7 +36,7 @@ public sealed class LessonDesk
             return;
         }
         if (_rest > 0 || !sim.Started) return;
-        foreach (var i in _items) if (!i.Done && Arises(i.L.Skill, sim, false)) { _now = i; _seen = 0; _hud.ShowPrompt(i.L.Prompt, 90); return; }
+        foreach (var i in _items) if (!i.Done && Arises(i.L.Skill, sim, false)) { _now = i; _seen = 0; _hud.ShowPrompt(i.L.Prompt, 90); Told?.Invoke(i.L.Prompt, sim.Clock); return; }
     }
     void Clear() { _now = null; _rest = 1.2f; _hud.ShowPrompt(""); }
     void Finish(Item i) { i.Done = true; _c?.Learn(i.L.Skill); }

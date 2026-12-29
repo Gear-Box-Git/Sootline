@@ -15,6 +15,7 @@ public partial class Stage : CanvasLayer
     Node3D? _scene, _next; float _dip;
     /// <summary>What is on stage, or about to be: a swap waits for the dip to black, and pages must not plan around the old scene meanwhile.</summary>
     public Node3D? Scene => _next ?? _scene;
+    internal bool Swapping => _next != null;
     /// <summary>The scene that is only taken off, never freed, so it can come back at once.</summary>
     public Node3D? Home { get; set; }
     public override void _Ready()

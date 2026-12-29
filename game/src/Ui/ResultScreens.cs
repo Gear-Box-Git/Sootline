@@ -9,6 +9,8 @@ public partial class ResultsScreen(Front f, RaceReport r, RaceOutcome o, int act
 {
     readonly List<(float at, Action act)> _show = []; float _t; bool _all; Label? _scrap; int _sum, _shown; bool _built;
     public override string? BackText => null; public override Shade Shade => Shade.Full;
+    /// <summary>The next press of Accept races the same night again.</summary>
+    internal bool Again => _all && Focus is { Key: "again" };
     bool CanRetry => f.Career!.CanEnter(r.Event.Number) && r.Ending == Ending.None;
     protected override void Build()
     {
