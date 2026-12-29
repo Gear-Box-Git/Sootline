@@ -39,12 +39,13 @@ public partial class ScreenHost : CanvasLayer
     }
     void Enter(Screen s, int from)
     {
-        s.Visible = true; if (s.GetParent() == null) _pages.AddChild(s); if (s.GetChildCount() == 0) s.Make(); else s.Rebuild(); s.Modulate = new(1, 1, 1, 0); s.Position = Vector2.Zero;
-        float slide = Settings.ReducedShake || s.Overlay ? 0 : 34 * from; s.OffsetLeft = s.OffsetRight = slide; var t = s.CreateTween().SetParallel().SetEase(Tween.EaseType.Out).SetTrans(Tween.TransitionType.Cubic); t.TweenProperty(s, "modulate:a", 1f, .16); t.TweenProperty(s, "offset_left", 0f, .24); t.TweenProperty(s, "offset_right", 0f, .24);
+        // A page that comes back while it still fades out must not be hidden by that fade.
+        s.Fade?.Kill(); s.Visible = true; if (s.GetParent() == null) _pages.AddChild(s); if (s.GetChildCount() == 0) s.Make(); else s.Rebuild(); s.Modulate = new(1, 1, 1, 0); s.Position = Vector2.Zero;
+        float slide = Settings.ReducedShake || s.Overlay ? 0 : 34 * from; s.OffsetLeft = s.OffsetRight = slide; var t = s.Fade = s.CreateTween().SetParallel().SetEase(Tween.EaseType.Out).SetTrans(Tween.TransitionType.Cubic); t.TweenProperty(s, "modulate:a", 1f, .16); t.TweenProperty(s, "offset_left", 0f, .24); t.TweenProperty(s, "offset_right", 0f, .24);
     }
     static void Leave(Screen s, bool gone)
     {
-        if (gone) s.Closed(); if (s.GetParent() == null) return; var t = s.CreateTween(); t.TweenProperty(s, "modulate:a", 0f, .09); t.TweenCallback(Callable.From(() => { if (gone) s.QueueFree(); else if (s.Modulate.A < .01f) s.Visible = false; }));
+        if (gone) s.Closed(); if (s.GetParent() == null) return; s.Fade?.Kill(); var t = s.Fade = s.CreateTween(); t.TweenProperty(s, "modulate:a", 0f, .09); t.TweenCallback(Callable.From(() => { if (gone) s.QueueFree(); else if (s.Modulate.A < .01f) s.Visible = false; }));
     }
     internal void Refresh() { _shade.Want = Top?.Shade ?? Shade.None; _hints.QueueRedraw(); Changed?.Invoke(); }
     /// <summary>Hides the pages and hints, for a race or a clean picture.</summary>

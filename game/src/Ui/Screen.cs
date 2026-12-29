@@ -39,7 +39,7 @@ public abstract partial class Screen : Control
     public virtual void FocusMoved() { }
     public virtual void Closed() { }
 
-    string? _want;
+    internal Tween? Fade; string? _want;
     internal void Make() { SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect); MouseFilter = MouseFilterEnum.Ignore; Theme = Ui.Theme; Build(); PickFirst(); }
     /// <summary>Makes the controls again and puts the focus back where it was.</summary>
     public void Rebuild()
