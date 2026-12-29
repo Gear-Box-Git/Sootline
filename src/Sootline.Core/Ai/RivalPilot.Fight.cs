@@ -75,9 +75,10 @@ public sealed partial class RivalPilot
         var me = _me; var kind = me.Shot(0); int q = kind == PadKind.Hound ? _sim.HoundTarget(me) : InSights();
         if (q < 0 || Friend(q) || !_board.Open(_i, q)) return false;
         float d = _ds[q];
-        // Nobody respects a shot that cannot be answered, except the reckless.
-        float fair = (kind == PadKind.Hound ? 30 : 38) * (1.25f - Profile.Slam * .6f);
-        if (_shaken[q] || _down[q] || d < fair || AboutToJump(q)) return false;
+        // Nobody respects a shot that cannot be answered, except the reckless. Judge the seconds it leaves, not the metres: a shooter on turbo closes much faster.
+        float gain = MathF.Max(me.ForwardSpeed, _sim.TopSpeed * .5f) - _spd[q], full = (kind == PadKind.Hound ? Tuning.HoundSpeed : Tuning.SlugSpeed) * me.Stats.Rockets;
+        float answer = Sootline.Core.Flight.Time(d - 7, MathF.Max(4, gain + Tuning.RocketDrop), MathF.Max(40, gain + full), kind == PadKind.Hound ? Tuning.HoundBurn : Tuning.SlugBurn);
+        if (_shaken[q] || _down[q] || d < 12 || answer < MathX.Lerp(.95f, .72f, Profile.Slam) || AboutToJump(q)) return false;
         float left = (float)(_sim.RaceLength - me.Progress) / MathF.Max(30, me.Speed); bool last = left < 14;
         // A feud is worth waiting for: hold the shot while its target is still in reach ahead.
         float patience = MathX.Lerp(1, 26, Profile.Vengeance);

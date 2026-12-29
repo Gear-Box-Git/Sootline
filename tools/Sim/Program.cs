@@ -13,6 +13,7 @@ sootsim line  [course] [class] [--step n]   racing line, corners, jumps and bran
 sootsim solo  [course] [class] [--races N] [--log] [--trace]   lone pace by skill level, with wall hits or a full trace
 sootsim handling [--feel] [--courses all|id,id] [--class ..] [--races N]   stick response, and drivers with and without lifting and air brakes
 sootsim threat [--races N] [--courses ..] [--class ..]   seconds a victim gets between a rocket being fired and it arriving
+sootsim spots  [course] [class] [--races N] [--where metres]   where craft hit things, stand still or need rescue, in 50 m steps. --where prints each case near there
 sootsim season [--seasons N] [--difficulty ..] [--style all|average|rough|clean|reformed|good]   whole seasons through real races
 sootsim nights [--races N] [--cases N] [--class ..] [--threads N]   whole party evenings for 2, 3 and 4 players: how often a race leads to a duel
 sootsim fuzz  [--cases N] [--from K] [--seed S] [--courses all|test|id,id] [--threads N]   bad driving, broken input and bad luck; every tick is checked. --cases 1 --from K repeats one case
@@ -25,7 +26,7 @@ var plain = new List<string>(); for (int i = 1; i < args.Length; i++) { if (!arg
 T[] Many<T>(string? s, T one) where T : struct, Enum => s == null ? [one] : s == "all" ? Enum.GetValues<T>() : [.. s.Split(',').Select(x => Enum.Parse<T>(x, true))];
 var levels = Many(Opt("difficulty"), Difficulty.Normal); var kinds = Many(Opt("mode"), Kind.Race);
 var opt = new RunOptions(levels[0], Opt("seven") ?? "average", Flag("grudges"), !Flag("no-weapons"), int.Parse(Opt("laps") ?? "0"), kinds[0]);
-ulong seed = ulong.Parse(Opt("seed") ?? "1");
+ulong seed = ulong.Parse(Opt("seed") ?? "1"); int threads = int.Parse(Opt("threads") ?? "3");
 SpeedClass Class(string s) => Enum.Parse<SpeedClass>(s, true);
 
 switch (args[0])
@@ -49,7 +50,7 @@ switch (args[0])
             var cs = Opt("class") ?? "rated"; var classes = cs == "all" ? Enum.GetValues<SpeedClass>() : [.. cs.Split(',').Select(Class)]; int races = int.Parse(Opt("races") ?? "40");
             var jobs = (from c in ids from k in classes from d in levels from m in kinds from r in Enumerable.Range(0, races) select (c, k, o: opt with { Difficulty = d, Kind = m }, s: seed + (ulong)(r + races * (Array.IndexOf(ids, c) * classes.Length + Array.IndexOf(classes, k))))).ToArray(); // Every course and class draws its own grids. Difficulties and modes share them, so they compare.
             var logs = new RaceLog[jobs.Length]; var sw = Stopwatch.StartNew();
-            Parallel.For(0, jobs.Length, new ParallelOptions { MaxDegreeOfParallelism = int.Parse(Opt("threads") ?? Environment.ProcessorCount.ToString()) }, i => logs[i] = RaceRun.Run(jobs[i].c, jobs[i].k, jobs[i].s, jobs[i].o));
+            Parallel.For(0, jobs.Length, new ParallelOptions { MaxDegreeOfParallelism = threads }, i => logs[i] = RaceRun.Run(jobs[i].c, jobs[i].k, jobs[i].s, jobs[i].o));
             var md = Report.Markdown(logs, opt, sw.Elapsed.TotalSeconds); Console.WriteLine(md);
             if (Opt("out") is { } dir) { Directory.CreateDirectory(dir); File.WriteAllText(Path.Combine(dir, "report.md"), md); File.WriteAllText(Path.Combine(dir, "report.json"), Report.Json(logs, opt)); }
             return logs.Any(l => l.Failure != null) ? 1 : 0;
@@ -57,14 +58,14 @@ switch (args[0])
     case "nights":
         {
             int races = int.Parse(Opt("races") ?? "8"), cases = int.Parse(Opt("cases") ?? "6"); var ids = CourseLibrary.Ids.Where(c => c != "haul").ToArray(); var cls = Class(Opt("class") ?? "rated"); var all = new RaceLog[cases * 3][];
-            Parallel.For(0, all.Length, new ParallelOptions { MaxDegreeOfParallelism = int.Parse(Opt("threads") ?? "3") }, i => all[i] = RaceRun.Night([.. Enumerable.Range(0, races).Select(k => ids[(i * 3 + k) % ids.Length])], cls, seed + (ulong)i, opt, 2 + i % 3));
+            Parallel.For(0, all.Length, new ParallelOptions { MaxDegreeOfParallelism = threads }, i => all[i] = RaceRun.Night([.. Enumerable.Range(0, races).Select(k => ids[(i * 3 + k) % ids.Length])], cls, seed + (ulong)i, opt, 2 + i % 3));
             for (int n = 2; n <= 4; n++) { var l = all.Where((_, i) => 2 + i % 3 == n).ToArray(); int r = l.Sum(x => x.Length), d = l.Sum(x => x.Count(y => y.DuelTime >= 0)); Console.WriteLine($"{n} players: {d} duels after {r} races, {100.0 * d / r:F0}%. By race: {string.Join(" ", Enumerable.Range(0, races).Select(k => l.Count(x => x[k].DuelTime >= 0)))} of {l.Length}"); }
             foreach (var f in all.SelectMany(x => x).Where(x => x.Failure != null)) Console.WriteLine($"{f.Course} {f.Seed}: {f.Failure}"); return 0;
         }
     case "fuzz":
         {
             var which = Opt("courses") ?? "all"; string[] ids = which switch { "all" => [.. CourseLibrary.Ids, .. TestCourses.Ids], "test" => TestCourses.Ids, _ => which.Split(',') }; int from = int.Parse(Opt("from") ?? "0"), cases = int.Parse(Opt("cases") ?? "840"), done = 0; var sw = Stopwatch.StartNew(); var bad = new System.Collections.Concurrent.ConcurrentBag<string>();
-            Parallel.For(from, from + cases, new ParallelOptions { MaxDegreeOfParallelism = int.Parse(Opt("threads") ?? "3") }, i => { if (Fuzz.Run(FuzzCase.Make(i, seed, ids), true) is { } b) { bad.Add(b); Console.WriteLine("FAIL " + b); } if (Interlocked.Increment(ref done) % 100 == 0) Console.WriteLine($"{done} done, {bad.Count} failed, {sw.Elapsed.TotalSeconds:F0} s"); });
+            Parallel.For(from, from + cases, new ParallelOptions { MaxDegreeOfParallelism = threads }, i => { if (Fuzz.Run(FuzzCase.Make(i, seed, ids), true) is { } b) { bad.Add(b); Console.WriteLine("FAIL " + b); } if (Interlocked.Increment(ref done) % 100 == 0) Console.WriteLine($"{done} done, {bad.Count} failed, {sw.Elapsed.TotalSeconds:F0} s"); });
             Console.WriteLine($"{cases} cases, each run twice, {ids.Length} courses, seed {seed}: {bad.Count} failed. {sw.Elapsed.TotalSeconds:F0} s."); return bad.IsEmpty ? 0 : 1;
         }
     case "line":
@@ -108,25 +109,50 @@ switch (args[0])
     case "threat":
         {
             // Only rockets that reached someone count. The warning cannot come before the launch, so launch to arrival is all the time there is.
-            var ids = Opt("courses") is null or "all" ? CourseLibrary.Ids.ToArray() : Opt("courses")!.Split(','); int races = int.Parse(Opt("races") ?? "10"); Console.WriteLine("| Class | Rocket | Arrivals | Under .4 s % | Under .6 s % | Under .8 s % | Median s | 10th percentile s | Hit % |\n|---|---|--:|--:|--:|--:|--:|--:|--:|");
+            var ids = Opt("courses") is null or "all" ? CourseLibrary.Ids.ToArray() : Opt("courses")!.Split(','); int races = int.Parse(Opt("races") ?? "10"); Console.WriteLine("| Class | Rocket | Fired | Arrivals | Under .4 s % | Under .6 s % | Under .8 s % | Median s | 10th percentile s | Hit % of arrivals | Hit % of fired | Not the target % | Shot from m (p10, median) |\n|---|---|--:|--:|--:|--:|--:|--:|--:|--:|--:|--:|--:|");
             foreach (var cls in Opt("class") is { } tc && tc != "all" ? [.. tc.Split(',').Select(Class)] : Enum.GetValues<SpeedClass>())
             {
-                var all = new List<(int kind, float t, bool hit)>();
-                Parallel.ForEach(from c in ids from r in Enumerable.Range(0, races) select (c, r), j =>
+                var all = new List<(int kind, float t, bool hit, float from, bool meant)>(); var fired = new int[2];
+                Parallel.ForEach(from c in ids from r in Enumerable.Range(0, races) select (c, r), new ParallelOptions { MaxDegreeOfParallelism = threads }, j =>
                 {
-                    var born = new Dictionary<int, (float t, int kind)>(); var mine = new List<(int, float, bool)>();
+                    var born = new Dictionary<int, (float t, int kind, float from, int at)>(); var mine = new List<(int, float, bool, float, bool)>(); var shots = new int[2];
                     RaceRun.Run(j.c, cls, seed + (ulong)j.r, opt, sim =>
                     {
                         foreach (var e in sim.Events)
-                            if (e.Kind == Ev.Fired) born[e.C] = (sim.Clock, (int)e.Value);
-                            else if (e.Kind is Ev.RocketHit or Ev.RocketBlocked or Ev.RocketReflected && born.Remove(e.C, out var b)) mine.Add((b.kind, sim.Clock - b.t, e.Kind == Ev.RocketHit));
+                            if (e.Kind == Ev.Fired) { born[e.C] = (sim.Clock, (int)e.Value, e.B < 0 ? -1 : System.Numerics.Vector3.Distance(sim.Craft[e.A].Pos, sim.Craft[e.B].Pos), e.B); shots[(int)e.Value]++; }
+                            else if (e.Kind is Ev.RocketHit or Ev.RocketBlocked or Ev.RocketReflected && born.Remove(e.C, out var b)) mine.Add((b.kind, sim.Clock - b.t, e.Kind == Ev.RocketHit, b.from, b.at == (e.Kind == Ev.RocketHit ? e.B : e.A)));
                     });
-                    lock (all) all.AddRange(mine);
+                    lock (all) { all.AddRange(mine); fired[0] += shots[0]; fired[1] += shots[1]; }
                 });
                 foreach (int k in new[] { 0, 1 })
-                { var t = all.Where(x => x.kind == k).OrderBy(x => x.t).ToArray(); if (t.Length > 0) Console.WriteLine($"| {cls} | {(PadKind)k} | {t.Length} | {t.Count(x => x.t < .4f) * 100 / t.Length} | {t.Count(x => x.t < .6f) * 100 / t.Length} | {t.Count(x => x.t < .8f) * 100 / t.Length} | {t[t.Length / 2].t:F2} | {t[t.Length / 10].t:F2} | {t.Count(x => x.hit) * 100 / t.Length} |"); }
+                {
+                    var t = all.Where(x => x.kind == k).OrderBy(x => x.t).ToArray(); if (t.Length == 0) continue; var m = t.Where(x => x.from >= 0).Select(x => x.from).Order().ToArray();
+                    Console.WriteLine($"| {cls} | {(PadKind)k} | {fired[k]} | {t.Length} | {t.Count(x => x.t < .4f) * 100 / t.Length} | {t.Count(x => x.t < .6f) * 100 / t.Length} | {t.Count(x => x.t < .8f) * 100 / t.Length} | {t[t.Length / 2].t:F2} | {t[t.Length / 10].t:F2} | {t.Count(x => x.hit) * 100 / t.Length} | {t.Count(x => x.hit) * 100 / fired[k]} | {t.Count(x => !x.meant) * 100 / t.Length} | {m[m.Length / 10]:F0}, {m[m.Length / 2]:F0} |");
+                    if (Flag("log")) foreach (var x in t.Where(x => x.t < .8f)) Console.WriteLine($"  {x.t:F2} from {x.from:F0} m {(x.hit ? "hit" : "stopped")} {(x.meant ? "" : "someone else")}");
+                }
             }
             return 0;
+        }
+    case "spots":
+        {
+            var id = plain.ElementAtOrDefault(0) ?? "stacks2"; var cls = Class(plain.ElementAtOrDefault(1) ?? "unlicensed"); int races = int.Parse(Opt("races") ?? "12"); float where = float.Parse(Opt("where") ?? "-1");
+            var at = new SortedDictionary<(int route, int s), (int walls, double hard, int slow, int resets, double lat, double speed, double shoved, double after)>(); var said = new List<string>();
+            Parallel.For(0, races, new ParallelOptions { MaxDegreeOfParallelism = threads }, r => RaceRun.Run(id, cls, seed + (ulong)r, opt, sim =>
+            {
+                void Add(Craft c, int w, float hard, int slow, int reset, string what)
+                {
+                    lock (at)
+                    {
+                        var k = (c.RouteId, (int)(c.S / 50) * 50); at.TryGetValue(k, out var v); at[k] = (v.walls + w, v.hard + hard, v.slow + slow, v.resets + reset, v.lat + w * c.Lat, v.speed + w * c.Speed, v.shoved + (w > 0 && c.ShoveTime > 0 ? 1 : 0), v.after + (w > 0 && c.HitSlow > 0 ? 1 : 0));
+                        if (where >= 0 && c.RouteId == 0 && MathF.Abs(c.S - where) < 60 && said.Count < 60) said.Add($"seed {seed + (ulong)r} {sim.Clock:F1} {c.PilotId} {what} {hard:F2} s {c.S:F0} lat {c.Lat:F1} v {c.Speed:F0} shove {c.ShoveTime:F1} slow {c.HitSlow:F1}");
+                    }
+                }
+                foreach (var e in sim.Events) if (e.Kind == Ev.WallHit) Add(sim.Craft[e.A], 1, e.Value, 0, 0, "wall"); else if (e.Kind == Ev.Reset) Add(sim.Craft[e.A], 0, 0, 0, 1, "rescue");
+                if (sim.Clock > 4) foreach (var c in sim.Craft) if (c.State == CraftState.Racing && c.Speed < 12) Add(c, 0, 0, 1, 0, "slow");
+            }));
+            Console.WriteLine("| Road | From m | Hits a race | Mean force | Mean lat | Mean speed | After a shove % | After a rocket % | Standing s a race | Rescues |\n|--:|--:|--:|--:|--:|--:|--:|--:|--:|--:|");
+            foreach (var (k, v) in at.Where(x => x.Value.walls > races / 6 || x.Value.resets > 0 || x.Value.slow > 30)) Console.WriteLine($"| {k.route} | {k.s} | {(double)v.walls / races:F1} | {v.hard / Math.Max(1, v.walls):F2} | {v.lat / Math.Max(1, v.walls):F1} | {v.speed / Math.Max(1, v.walls):F0} | {100 * v.shoved / Math.Max(1, v.walls):F0} | {100 * v.after / Math.Max(1, v.walls):F0} | {v.slow / 60.0 / races:F2} | {v.resets} |");
+            Console.WriteLine($"{at.Values.Sum(v => v.walls) / (double)races:F1} hits a race"); foreach (var l in said) Console.WriteLine(l); return 0;
         }
     case "season":
         {
@@ -135,7 +161,7 @@ switch (args[0])
             var all = new List<(SeasonStyle s, SeasonLog[] l)>();
             foreach (var s in styles)
             {
-                var l = new SeasonLog[n]; Parallel.For(0, n, i => l[i] = SeasonRunner.Play(s, opt.Difficulty, seed + (ulong)i)); all.Add((s, l)); ok &= l.All(x => x.Finished);
+                var l = new SeasonLog[n]; Parallel.For(0, n, new ParallelOptions { MaxDegreeOfParallelism = threads }, i => l[i] = SeasonRunner.Play(s, opt.Difficulty, seed + (ulong)i)); all.Add((s, l)); ok &= l.All(x => x.Finished);
                 int End(Ending e) => l.Count(x => x.Ending == e) * 100 / n;
                 Console.WriteLine($"| {s.Name} | {End(Ending.Feuds)} | {End(Ending.Allies)} | {End(Ending.Balanced)} | {l.Average(x => x.Races):F1} | {l.Average(x => x.Misses):F1} | {l.Average(x => x.Vouched):F1} | {l.Average(x => x.Duels):F1} ({l.Min(x => x.Duels)}-{l.Max(x => x.Duels)}) | {l.Sum(x => x.DuelsWon) * 100 / Math.Max(1, l.Sum(x => x.Duels))} | {l.Average(x => (float)x.HitsBySeven / x.Races):F1} | {l.Average(x => (float)x.HitsOnSeven / x.Races):F1} | {l.Average(x => x.Covers):F1} | {l.Average(x => x.Spent):F0} + {l.Average(x => x.ScrapLeft):F0} | {l.Average(x => x.Scores.Values.Average()):F1} | {l.Average(x => x.PeakFeuds):F1}, {l.Average(x => x.PeakAllies):F1} |");
             }

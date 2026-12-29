@@ -26,6 +26,7 @@ public sealed partial class RivalPilot : IPilot
     float _off, _offV, _goal;             // lane offset from the ideal line, eased
     float _wander, _wanderTo, _slip, _slipTime; // hand error, and the big mistakes
     float _lift, _brakeSlip, _freeze, _freezeYaw;
+    bool _forkWas; float _forkAt, _forkV;
     float _pressure; int _corner, _route; int _hits; readonly int[] _landed;
     readonly float _blend; float _nerveNow = 1; readonly float _habit, _tow, _bite;
 
@@ -65,6 +66,23 @@ public sealed partial class RivalPilot : IPilot
         Steer(ref inp);
         inp.Turbo = WantTurbo(choose);
         return inp;
+    }
+
+    /// <summary>True when a wreck or a rig leg stands between this craft and its line, too near to cross in front. lat is then the way past on the near side.</summary>
+    bool Pass(RouteLine line, float vx, out float lat)
+    {
+        lat = 0; var me = _me; float see = MathF.Max(30, vx * 1.3f);
+        foreach (var b in line.Blocks)
+        {
+            float d = line.Route.Closed ? MathX.LoopDelta(me.S, b.S, line.Route.Length) : b.S - me.S;
+            if (d < -4 || d > see) continue;
+            ref readonly var p = ref line.Near(b.S); float side = p.Y * _blend < b.Lat ? -1 : 1, over = (b.Lat - me.Lat) * side + b.Need;
+            if (over <= 0 || over < (d - b.Need) * .3f) continue; // clear of it already, or time enough
+            // Which way is shorter, if the course is wide enough there?
+            float edge = line.Route.Samples[line.Index(b.S, out _)].Half - Tuning.CraftRadius, back = b.Lat - side * b.Need;
+            bool near = over > b.Need && MathF.Abs(back) < edge; lat = near ? back : b.Lat + side * b.Need; return true;
+        }
+        return false;
     }
 
     /// <summary>One line of inner state for tools.</summary>
@@ -139,7 +157,7 @@ public sealed partial class RivalPilot : IPilot
     {
         _route = _me.RouteId; var line = _book.Lines[_route]; line.Path(_me.S, out float y, out float dy, out _);
         _off = _me.Lat - y * _blend; _offV = 0; _goal = 0; _corner = 0;
-        _fork = -1; _forkOpen = 0;
+        _fork = -1; _forkOpen = 0; _forkLine = false;
     }
 
     /// <summary>Tracks the line plus the chosen lane: position error sets a course, course sets a heading, heading sets the stick.</summary>
@@ -153,8 +171,8 @@ public sealed partial class RivalPilot : IPilot
         float psi = ff > .5f ? fr / ff : MathF.Atan2(fr, ff);
 
         float w = 2.1f + _drive * .9f;
-        _offV += (w * w * (_goal - _off) - 2 * w * _offV) * dt; 
-        float cap = MathF.Min(9, v * .12f); _offV = Math.Clamp(_offV, -cap, cap); _off += _offV * dt;
+        _offV += (w * w * (_goal - _off) - 2 * w * _offV) * dt;
+        float cap = MathF.Min(9, v * .12f); _offV = Math.Clamp(_offV, -cap, cap); if (!_forkLine) _off += _offV * dt;
 
         const float Lead = .17f; float s2 = me.S + v * Lead;
         line.Path(s2, out float y, out float dy, out float k);
@@ -172,6 +190,14 @@ public sealed partial class RivalPilot : IPilot
             if (want > p2.Hi) { want = p2.Hi; slope = MathF.Min(slope, (p3.Hi - p2.Hi) / step); } else if (want < p2.Lo) { want = p2.Lo; slope = MathF.Max(slope, (p3.Lo - p2.Lo) / step); }
         }
         k = MathX.Lerp(kc, k, _blend);
+        if (_forkLine && _forkOpen == 0)
+        {
+            // Across to the mouth of a branch in one move of our own. The racing line under it goes elsewhere and is ignored.
+            if (!_forkWas) { _forkAt = me.Lat; _forkV = vy; }
+            _forkV += (w * w * (_forkLane - _forkAt) - 2 * w * _forkV) * dt; _forkV = Math.Clamp(_forkV, -cap, cap); _forkAt += _forkV * dt;
+            want = Math.Clamp(_forkAt + _wander * .5f, p2.Lo, p2.Hi); slope = _forkV / v; k = kc; _off = _forkAt - y * _blend; _offV = 0; _goal = _off;
+        }
+        _forkWas = _forkLine;
         if (_forkOpen != 0)
         {
             var br = _sim.Course.Routes[_fork]; float d = me.S - br.MainStart; if (line.Route.Closed) d = MathX.LoopDelta(br.MainStart, me.S, line.Route.Length);
@@ -182,10 +208,15 @@ public sealed partial class RivalPilot : IPilot
         float grip = Tuning.Grip * me.Stats.Grip * (line.Route.Samples[i].Kind == SurfaceKind.Water ? .8f : 1);
         float err = want - (me.Lat + vy * Lead);
         float course = slope + Math.Clamp(err / (v * .8f), -.3f, .3f);
+        if (line.Blocks.Length > 0 && Pass(line, vx, out float round))
+        {
+            // The line runs on the far side of something solid and there is no room left to cross in front of it. Go round on this side.
+            err = round - (me.Lat + vy * Lead); course = Math.Clamp(err / (v * .5f), -.8f, .8f); k = kc;
+        }
         if (_forkOpen == 0)
         {
-            // Will this sideways speed still fit when we get there? If not, start checking it now.
-            const float See = .4f; ref readonly var w4 = ref line.Near(me.S + v * See); float then = me.Lat + vy * See;
+            // Will this sideways speed still fit when we get there? If not, start checking it now. The fastest craft takes half a second to answer the stick.
+            const float See = .65f; ref readonly var w4 = ref line.Near(me.S + v * See); float then = me.Lat + vy * See;
             if (then > w4.Hi) course -= MathF.Min(.35f, (then - w4.Hi) / (v * See) * 1.6f); else if (then < w4.Lo) course += MathF.Min(.35f, (w4.Lo - then) / (v * See) * 1.6f);
         }
         float nose = me.Airborne ? course : course + k * v / grip;
@@ -210,6 +241,12 @@ public sealed partial class RivalPilot : IPilot
         if (bend > .0018f && limit > 40)
             limit = MathF.Min(limit, _top * (1.2f - (.2f + 1.03f * (1 - _drive) * (2 - _nerveNow)) * bend / (bend + .008f)));
         if (_lineCap > 0) limit = MathF.Min(limit, _lineCap);
+        if (_fork >= 0 && (_forkLine || _forkOpen != 0))
+        {
+            // The branch may bend before the main road does. Be down to its speed by the mouth.
+            var bl = _book.Lines[_fork]; float to = _sim.Course.Routes[_fork].MainStart - me.S; if (line.Route.Closed) to = MathX.LoopDelta(me.S, _sim.Course.Routes[_fork].MainStart, line.Route.Length);
+            float slow = bl.Points[bl.Index(MathF.Max(0, v * Lead - to), out _)].V * _bite; limit = MathF.Min(limit, MathF.Sqrt(slow * slow + 2 * 35 * MathF.Max(0, to)));
+        }
         inp.Accel = 1;
         if (_lift > 0) { _lift -= dt; inp.Accel = 0; }
         if (_brakeSlip > 0) { _brakeSlip -= dt; inp.Accel = 0; inp.Brake = .6f; }

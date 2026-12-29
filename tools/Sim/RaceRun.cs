@@ -8,7 +8,7 @@ public sealed class CraftLog
 {
     public string Pilot = ""; public int Place, Grid; public float Time, BestLap; public bool Finished;
     public int Hits, HitsTaken, HitsOnSeven, HitsOnFeuds, HitsOnAllies, Fired, Slams, SlamHits, Shields, Blocks, Perfects, Covers, WallHits, Wrecks, Resets, Bumps, Launches, Branches, Pads, GatesMissed, WaterWalls, WaterWallHits;
-    public int Strikes, Passed, Grounded, Burst; public bool ChargedFinish;
+    public int ByRocket, BySlam, ByWater, ByCharge; public int Strikes, Passed, Grounded, Burst; public bool ChargedFinish;
     public float Stuck, LongStuck, Air, Lead; public bool Out;
 }
 
@@ -128,12 +128,12 @@ public static class RaceRun
         {
             case Ev.PadTaken: if (e.Value < 2) c[e.A].Pads++; break;
             case Ev.Fired: c[e.A].Fired++; break;
-            case Ev.RocketHit: if (grid[e.B] == "seven") c[e.A].HitsOnSeven++; break;
+            case Ev.RocketHit: c[e.B].ByRocket++; if (grid[e.B] == "seven") c[e.A].HitsOnSeven++; break;
             case Ev.RocketBlocked: c[e.A].Blocks++; break;
             case Ev.RocketReflected: c[e.A].Perfects++; break;
             case Ev.RocketCovered: c[e.A].Covers++; break;
             case Ev.Slammed: c[e.A].Slams++; break;
-            case Ev.SlamHit: c[e.A].SlamHits++; if (grid[e.B] == "seven") c[e.A].HitsOnSeven++; break;
+            case Ev.SlamHit: c[e.A].SlamHits++; c[e.B].BySlam++; if (grid[e.B] == "seven") c[e.A].HitsOnSeven++; break;
             case Ev.ShieldUp: c[e.A].Shields++; break;
             case Ev.WallHit: c[e.A].WallHits++; break;
             case Ev.Wrecked: c[e.B].Wrecks++; break;
@@ -142,11 +142,11 @@ public static class RaceRun
             case Ev.Launched: c[e.A].Launches++; break;
             case Ev.GateMissed: c[e.A].GatesMissed++; break;
             case Ev.WaterWall: c[e.A].WaterWalls++; break;
-            case Ev.WaterWallHit: c[e.A].WaterWallHits++; break;
+            case Ev.WaterWallHit: c[e.A].WaterWallHits++; c[e.B].ByWater++; break;
             case Ev.Strike: c[e.B].Strikes++; break;
             case Ev.ChargePassed: c[e.A].Passed++; break;
             case Ev.ChargeGrounded: c[e.A].Grounded++; break;
-            case Ev.ChargeBurst: c[e.B].Burst++; break;
+            case Ev.ChargeBurst: c[e.B].Burst++; c[e.B].ByCharge++; break;
         }
     }
 }

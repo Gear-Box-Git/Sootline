@@ -36,7 +36,7 @@ public sealed partial class RivalPilot
 
     void Forks()
     {
-        _forkOpen = 0; if (_me.RouteId != 0) { _fork = -1; return; }
+        _forkOpen = 0; _forkLine = false; if (_me.RouteId != 0) { _fork = -1; return; }
         var rs = _sim.Course.Routes; if (rs.Length == 1) return;
         bool closed = rs[0].Closed; float L = rs[0].Length;
         if (_fork < 0)
@@ -49,13 +49,19 @@ public sealed partial class RivalPilot
                 if (worth > 0) { _fork = i; break; }
             }
         if (_fork < 0) return;
-        var b = rs[_fork]; float to = closed ? MathX.LoopDelta(_me.S, b.MainStart, L) : b.MainStart - _me.S;
-        // Line up beside the mouth early. Once level with it, Steer follows the branch itself out through the gap in the wall.
-        float past = MathF.Max(0, -to), lat = ForkLat(b, past + 12, out _), edge = rs[0].Samples[_book.Main.Index(_me.S, out _)].Half - Tuning.CraftRadius;
-        if (to < -30 && (MathF.Abs(lat) > edge + b.Samples[0].Half + 3 || past > b.Length * .4f)) { _fork = -1; return; } // missed it
-        if (to < 10) _forkOpen = (int)MathF.Sign(lat);
-        _goal = Math.Clamp(lat, -edge + 1.2f, edge - 1.2f) - _book.Main.Near(_me.S + _me.Speed * .3f).Y * _blend;
+        var b = rs[_fork]; float to = closed ? MathX.LoopDelta(_me.S, b.MainStart, L) : b.MainStart - _me.S, v = MathF.Max(25, _me.Speed);
+        float past = MathF.Max(0, -to), side = MathF.Sign(ForkLat(b, b.JoinIn, out _)), edge = rs[0].Samples[_book.Main.Index(_me.S, out _)].Half - Tuning.CraftRadius, lat = ForkLat(b, past + 12, out _);
+        // Crossing the road in the middle of a bend costs more than the branch gives: finish the bend first, then take the mouth's side of the road.
+        _forkLine = to < v * .8f || to < v * 2.2f && MathF.Abs(_book.Main.Route.At(_me.S + v * .25f).Curvature) < .004f;
+        _forkLane = Math.Clamp(lat + side * 2.5f, -edge + 1, edge - 1);
+        if (to > 8) return;
+        // From here the wall is open. Too far over to get through what is left of the gap? Then stay on the road instead of meeting the point of the wall.
+        float room = b.JoinIn * .8f - past, across = edge - _me.Lat * side;
+        if (_me.RouteId == 0 && across > 1 && (room < 5 || across / room > .24f) || past > b.Length * .4f) { _fork = -1; _forkLine = false; _goal = _off = _me.Lat - _book.Main.Near(_me.S).Y * _blend; _offV = 0; return; }
+        _forkOpen = (int)side;
     }
+    /// <summary>Lining up for a branch: true once the bend before it is done. _forkLane is where to be, in metres right of the road's middle.</summary>
+    bool _forkLine; float _forkLane;
 
     /// <summary>Where a branch lies, in metres right of the main road, d metres past its mouth, and how fast it is leaving.</summary>
     float ForkLat(Route b, float d, out float slope)
@@ -75,7 +81,7 @@ public sealed partial class RivalPilot
     {
         Forks();
         _lineCap = 0;
-        if (_fork >= 0) return;
+        if (_forkLine || _forkOpen != 0) return;
         var me = _me; var line = _book.Lines[me.RouteId]; float v = MathF.Max(25, me.Speed), H = v * 1.7f;
         ref readonly var here = ref line.Near(me.S); ref readonly var mid = ref line.Near(me.S + H * .5f); ref readonly var far = ref line.Near(me.S + H);
         float turn = line.TurnAhead(me.S, H);

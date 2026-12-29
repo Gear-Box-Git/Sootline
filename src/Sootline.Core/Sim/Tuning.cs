@@ -34,7 +34,7 @@ public static class Tuning
     public const int MaxShots = 3;
     public const float FireCooldown = .45f, SlugSpeed = 105f, HoundSpeed = 62f, RocketLife = 4.2f, WarnTime = 1.6f, HoundRange = 320f;
     /// <summary>A rocket drops off the rail this much faster than its launcher, then burns up to full speed. At point-blank range that is the time a victim has to answer.</summary>
-    public const float RocketDrop = 14f, SlugBurn = 105f, HoundBurn = 75f, ReflectBurn = 160f;
+    public const float RocketDrop = 9f, SlugBurn = 85f, HoundBurn = 62f, ReflectBurn = 160f;
     public const float RocketHitRadius = 3.6f, HoundTurn = 2.6f, PadRadius = 3.6f, PadRespawn = 5f;
 
     public const float SlamCooldown = 4f, SlamRadius = 11f, SlamShove = 26f, SlamDamage = 12f, WallSlamDamage = 13f, WallSlamSpeed = 8f, SlamSelfSlow = .985f;

@@ -22,12 +22,17 @@ public struct LinePoint
 /// <summary>A jump: no road between S0 and S1. MinV is the slowest take-off that lands.</summary>
 public readonly record struct GapInfo(float S0, float S1, float MinV);
 
+/// <summary>A solid thing on the course: where, and the clearance its middle asks for.</summary>
+public readonly record struct Blockage(float S, float Lat, float Need);
+
 /// <summary>Racing line and speed profile of one route in one speed class.</summary>
 public sealed class RouteLine
 {
     public required Route Route { get; init; }
     public required LinePoint[] Points { get; init; }
     public required GapInfo[] Gaps { get; init; }
+    /// <summary>Solid things standing in the course, in order. Need is how far off its middle a craft must stay.</summary>
+    public required Blockage[] Blocks { get; init; }
     /// <summary>Seconds to drive it at class speed.</summary>
     public float Time { get; internal set; }
     /// <summary>Fastest take-off any jump on it demands.</summary>
@@ -176,7 +181,7 @@ public sealed class LineBook
             if (bend) { if (quiet > 6) id++; quiet = 0; } else quiet++;
             p[i].Corner = bend ? id : (short)0;
         }
-        var line = new RouteLine { Route = r, Points = p, Gaps = gaps };
+        var line = new RouteLine { Route = r, Points = p, Gaps = gaps, Blocks = Blocked(course, r) };
         line.Seal();
         for (int i = 0; i < n; i++) line.Time += PointTime(line, i, top);
         foreach (var g in gaps) line.MinSpeed = MathF.Max(line.MinSpeed, g.MinV);
@@ -263,6 +268,13 @@ public sealed class LineBook
             for (int i = n - 1; i >= 0; i--) { int a = W(r, i + 1); hi[i] = MathF.Min(hi[i], hi[a] + slope); lo[i] = MathF.Max(lo[i], lo[a] - slope); }
         }
         for (int i = 0; i < n; i++) if (hi[i] - lo[i] < .2f) { float m = (hi[i] + lo[i]) * .5f; lo[i] = m - .1f; hi[i] = m + .1f; }
+    }
+
+    static Blockage[] Blocked(Course course, Route r)
+    {
+        var l = new List<Blockage>();
+        foreach (var o in course.Obstacles) if (OnRoute(r, o, out float s, out float lat) && MathF.Abs(lat) < r.At(s).Half + o.Radius) l.Add(new(s, lat, o.Radius + Tuning.CraftRadius + 1));
+        l.Sort((a, b) => a.S.CompareTo(b.S)); return [.. l];
     }
 
     static bool OnRoute(Route r, in Obstacle o, out float s, out float lat)

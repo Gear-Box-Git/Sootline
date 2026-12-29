@@ -55,7 +55,7 @@ public static class HandlingBench
             foreach (var id in courses)
             {
                 var row = new double[Styles.Length, 7];
-                Parallel.For(0, Styles.Length * races, job =>
+                Parallel.For(0, Styles.Length * races, new ParallelOptions { MaxDegreeOfParallelism = 3 }, job =>
                 {
                     int k = job / races; var st = Styles[k]; var sim = new RaceSim(new RaceConfig { Course = TestCourses.Get(id), Class = cls, Seed = (ulong)(job % races) + 3, Weapons = false, Entrants = [new Entrant { PilotId = "seven" }] });
                     var p = Rivals.Field(sim, Difficulty.Normal, null, _ => new RivalProfile { Id = "solo", Fixed = PilotSkill.Flat(st.Skill), AirBrake = st.AirBrake })[0]; var inp = new CraftInput[1]; var me = sim.Craft[0]; var r = new double[7]; int ticks = 0;
