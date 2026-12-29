@@ -37,8 +37,7 @@ public sealed record RaceOutcome(RaceExit Exit, RaceSim Sim, ResultRow[]? Rows, 
 /// </summary>
 public partial class RaceHost(RaceRequest request) : Node
 {
-    // SWITCH HERE once game/src/Ui/PauseMenu.cs is merged: replace PauseFallback.Open with PauseMenu.Open and delete PauseFallback.cs.
-    static readonly Action<Node, Action<RaceExit?>> OpenPause = PauseFallback.Open;
+    static readonly Action<Node, Action<RaceExit?>> OpenPause = PauseMenu.Open;
 
     enum Phase : byte { Curtain, Warm, Intro, Race, Over, Done }
     const float StripShare = .172f, FinishHold = 3.2f;

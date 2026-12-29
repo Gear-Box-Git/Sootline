@@ -7,5 +7,10 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
   </PropertyGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="../CREDITS.md" LogicalName="CREDITS.md" />
+    <EmbeddedResource Include="assets/fonts/OFL-BigShouldersStencil.txt" LogicalName="OFL-BigShouldersStencil.txt" />
+    <EmbeddedResource Include="assets/fonts/OFL-BarlowCondensed.txt" LogicalName="OFL-BarlowCondensed.txt" />
+  </ItemGroup>
   <ItemGroup><ProjectReference Include="../src/Sootline.Core/Sootline.Core.csproj" /></ItemGroup>
 </Project>

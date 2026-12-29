@@ -54,3 +54,10 @@
 | 2026-12-29 | At most three mood tags, and only at +3 and up or -2 and below | Eight tags would hide the road. |
 | 2026-12-29 | After a pause the race counts back in for 1.2 s | Hands get back to the controls first. |
 | 2026-12-29 | At 60 s a party duel freezes where it stands | The order cannot change while the flag is out. |
+| 2026-12-29 | The menus have their own focus and widgets, not the engine's | One look, one set of sounds, and four people can steer one page. |
+| 2026-12-29 | The yard is lit once in Blender and stored as light maps | It looks lit by real lamps and costs almost nothing to draw. |
+| 2026-12-29 | Headings take 40% of the text size setting. At the two largest sizes pages drop what is shown elsewhere | At full scaling, titles pushed the buttons off the page. |
+| 2026-12-29 | Earned paints can be worn in party play, with any pilot | Paint is the only colour choice there, so it rewards the season. |
+| 2026-12-29 | Practice opens every course and class, with rockets and optional rivals | You cannot learn the shield without someone shooting. |
+| 2026-12-29 | Party pages count down: vote 10 s, backing 10 s, choosing a part 20 s | Nobody waits for one person. |
+| 2026-12-29 | Walking away from a season duel counts as losing it | It is a choice with a price, not a way out. |

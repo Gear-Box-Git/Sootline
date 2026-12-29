@@ -1,0 +1,64 @@
+using Godot;
+using Sootline.Core;
+namespace Sootline.Game;
+
+/// <summary>
+/// Opens any page with believable contents for --screen. Nothing is made up: a season is played by the computer through the real race code once and kept in user://canned.
+/// </summary>
+public static class ScreenDemo
+{
+    public static readonly string[] Names = ["boot", "firstrun", "title", "saves", "credits", "settings", "sound", "controls", "comfort", "driving", "hub", "event", "map", "table", "board", "parts", "shop", "paint", "part", "partdone", "results", "duel", "duelresult", "act1", "act2", "act3", "act4", "feuds", "allies", "balanced", "card", "quick", "duelsetup", "freeresults", "trial", "trialresult", "practice", "party", "join", "names", "typing", "night", "vote", "partyresults", "backing", "spoils", "spoilsdone", "nightend", "pause", "ask", "cover"];
+    static readonly SaveStore Canned = new(new DiskFiles(ProjectSettings.GlobalizePath("user://canned")));
+
+    static RaceSim Run(RaceConfig cfg, Action<RaceSim> each, float skill = -1)
+    {
+        var sim = new RaceSim(cfg); var field = skill >= 0 ? Rivals.Field(sim, skill, Difficulty.Normal, null, null) : Rivals.Field(sim, Difficulty.Normal); var inp = new CraftInput[field.Length];
+        while (!sim.Over && sim.Clock < 900) { for (int i = 0; i < inp.Length; i++) inp[i] = field[i].Think(sim, sim.Craft[i]); sim.Tick(inp); each(sim); } return sim;
+    }
+    static RaceOutcome Out(RaceSim s, Ghost? g = null) => new(RaceExit.Finished, s, s.Results(), g, new Dictionary<int, CraftLook>());
+    static (RaceReport rep, RaceOutcome o) Next(Campaign c) { var e = c.Event(c.Current); var cfg = c.Build(e, CourseLibrary.Get(e.CourseId), c.NextSeed()); var w = c.Watch(cfg); var s = Run(cfg, w.Consume, e.RivalSkill); return (c.Complete(e, s.Results(), w, cfg), Out(s)); }
+    /// <summary>A career that has reached this night.</summary>
+    static Campaign Career(int night)
+    {
+        int slot = night <= 4 ? 1 : night <= 7 ? 2 : 3; if (Canned.LoadProfile(slot).Value is { } p) return new(p); var c = slot == 1 ? new Campaign(new ProfileSave()) : Career(slot == 2 ? 4 : 7); int turn = 0;
+        while (c.Current < night) { if (c.Data.Duel is { } d) { var cfg = c.BuildDuel(CourseLibrary.Get(Modes.DuelCourse(d.CourseId)), c.NextSeed()); var w = c.Watch(cfg); var s = Run(cfg, w.Consume); c.CompleteDuel(s.Results(), w); if (c.Data.Part != null) c.Decide((PartChoice)(turn++ % 3)); } else Next(c); foreach (var x in c.Garage.Shop(c.Act).Where(x => x.Price * 2 < c.Garage.Scrap).Take(1).ToList()) { c.Garage.TryBuy(x.Id, c.Act); c.Garage.TryFit(x.Id); } }
+        c.CollectPaints(); Canned.SaveProfile(slot, c.Data); return c;
+    }
+    internal static void WantDuel(Campaign c) { if (c.Data.Duel != null) return; var r = c.Data.Grudges.Rows()[0]; var g = c.Data.Grudges.Get(r.Rival); g.Score = Math.Max(4, g.Score); c.Data.Duel = new() { Rival = r.Rival, CourseId = "stacks2", Event = c.Current, RivalStake = c.Garage.RivalStake(r.Rival, c.Act), SevenStake = c.Garage.SevenStake(r.Rival), Reason = g.Reason }; }
+    internal static void WantPart(Campaign c) { c.Data.Duel = null; if (c.Data.Part == null) { var who = Pilots.All.Skip(1).First(p => !c.HoldsPartOf(p.Id) && PartList.Signature(p.Id)!.Slot == PartSlot.Main || p.Id == "nan").Id; c.Data.Part = new() { Rival = who, PartId = PartList.Signature(who)!.Id }; } }
+
+    static readonly JoinSeat[] Four = [new("vex", "yard", false, "", "Player 1"), new("hob", "yard", false, "", "Player 2"), new("seven", "yard", false, "", "Player 3"), new("nan", "yard", false, "", "Player 4")];
+    static (RaceOutcome o, PartyGrudges live) Night(Front f, int people, bool duel)
+    {
+        var seats = Four.Take(people).ToArray(); var s = PartySession.Guests([.. seats.Select(x => x.Pilot)], 5); f.Night = new PartyNight(s, null, seats) { Course = "stacks2" }; PlayerInput.AssignDefaults(people); RaceOutcome o = null!; PartyGrudges g = null!;
+        for (int i = 0; i < (duel ? 9 : 2); i++) { if (s.Duel != null) s.SkipDuel(); var cfg = s.BuildRace(CourseLibrary.Get("stacks2"), SpeedClass.Overdue, RaceMode.Race, 1); g = s.Live!; o = Out(Run(cfg, g.Consume)); s.FinishRace(o.Rows!); f.Night.Races++; if (duel && s.Duel is { } d && f.Night.Seat(d.Owed) >= 0 && f.Night.Seat(d.Debtor) >= 0) break; } Party.DuelRoad = "stacks2"; return (o, g);
+    }
+
+    public static void Open(Front f, string name, LaunchArgs a)
+    {
+        var h = f.Host; int night = (int)a.Num("night", name is "part" or "partdone" or "results" or "card" ? 7 : 4); if (name is not ("title0" or "firstrun")) f.Use(Career(name is "feuds" or "allies" or "balanced" ? 7 : night)); var c = f.Career; void Page(Screen s) { f.Mood("yard"); h.Reset(new TitleScreen(f), s); }
+        switch (name)
+        {
+            case "firstrun": f.ShowYard(YardShot.Title); h.Reset(new FirstRunScreen(f.Title)); break; case "title": f.Title(); break; case "saves": Page(new SavesScreen(f)); break; case "credits": Page(new CreditsScreen()); break;
+            case "settings": Page(new SettingsScreen(0)); break; case "sound": Page(new SettingsScreen(1)); break; case "controls": Page(new SettingsScreen(2)); break; case "comfort": Page(new SettingsScreen(3)); break; case "driving": Page(new SettingsScreen(4)); break;
+            case "hub": c!.Data.Duel = null; c.Data.Part = null; f.Hub(); break; case "event": c!.Data.Duel = null; c.Data.Part = null; Page(new EventScreen(f, c.Event(c.Current))); break;
+            case "map": Page(new SeasonScreen(f)); break; case "table": Page(new SeasonScreen(f)); h.Top!.Pressed(Act.PageRight); break; case "board": Page(new BoardScreen(f)); break; case "parts": Page(new PartsScreen(f)); break; case "shop": f.ShowYard(YardShot.Shop); Page(new PartsScreen(f)); h.Top!.Pressed(Act.PageRight); break; case "paint": Page(new PaintScreen(f)); break;
+            case "part": case "partdone": WantPart(c!); Page(new PartScreen(f)); if (name == "partdone") h.Top!.Items()[0].Click(); break;
+            case "results": { int act = c!.Act; c.Data.Duel = null; c.Data.Part = null; var (r, o) = Next(c); f.ShowYard(YardShot.Door, true); Page(new ResultsScreen(f, r, o, act)); break; }
+            case "duel": WantDuel(c!); Page(new DuelScreen(f)); break;
+            case "duelresult": { WantDuel(c!); var cfg = c!.BuildDuel(CourseLibrary.Get("stacks2"), 3); var w = c.Watch(cfg); var s = Run(cfg, w.Consume); f.ShowYard(YardShot.Door, true); Page(new DuelResultScreen(f, c.CompleteDuel(s.Results(), w))); break; }
+            case "act1": case "act2": case "act3": case "act4": Page(new ActScreen(f, name[3] - '0')); break; case "feuds": h.Reset(new EndingScreen(f, Ending.Feuds)); break; case "allies": h.Reset(new EndingScreen(f, Ending.Allies)); break; case "balanced": h.Reset(new EndingScreen(f, Ending.Balanced)); break;
+            case "card": { var s = new EndingScreen(f, Ending.Allies); h.Reset(s); s.Last(); break; }
+            case "quick": Page(new QuickScreen(f, false)); break; case "duelsetup": Page(new QuickScreen(f, true)); break; case "trial": Page(new TrialScreen(f)); break; case "practice": Page(new PracticeScreen(f)); break;
+            case "freeresults": { var cfg = Modes.Quick(CourseLibrary.Get("stacks1"), SpeedClass.Rated, RaceMode.Race, ["seven"], 4); Page(new FreeResultsScreen(f, "Quick race", Out(Run(cfg, _ => { })), () => { })); break; }
+            case "trialresult": { var course = CourseLibrary.Get("stacks1"); var rec = new GhostRecorder(0); var s = Run(Modes.TimeTrial(course, SpeedClass.Rated), rec.Tick); var o = Out(s, rec.Finish(s)); Page(new TrialResultScreen(f, o, o.Rows![0].Time + 1.274f, true, () => { })); break; }
+            case "party": { var cr = f.Crews.Add("The kettle club", Four.Select(x => (x.Name, x.Pilot))); var (o, _) = Night(f, 4, false); foreach (var d in f.Night!.S.Book.Debts) cr.Book.Set(Id(d.From), Id(d.To), d.Marks, d.Reason); cr.Nights = 2; string Id(string s) => s.StartsWith('p') && s.Length == 2 ? $"{cr.Id}.{s[1]}" : s; _ = o; Page(new PartyScreen(f)); break; }
+            case "join": { Page(new JoinScreen(f, 2, 4, null, _ => { })); PlayerInput.OnFreePress(InputDevice.KeyLeft); PlayerInput.OnFreePress(InputDevice.KeyRight); break; } case "names": Page(new CrewNamesScreen(f, Four)); f.ShowYard(YardShot.Crew); break; case "typing": Page(new CrewNamesScreen(f, Four)); f.ShowYard(YardShot.Crew); h.Go(new NameScreen("Name the crew", "Second shift", 18, _ => { })); break;
+            case "night": Night(f, 4, false); if (f.Night!.S.Duel != null) f.Night.S.SkipDuel(); Page(new NightScreen(f)); break; case "vote": Night(f, 4, false); Page(new VoteScreen(f)); break; case "partyresults": { var (o, g) = Night(f, (int)a.Num("people", 4), true); f.ShowYard(YardShot.Crew); Page(new PartyResultsScreen(f, o, g.AllBonusPoints(), [.. g.Changes])); break; }
+            case "backing": Night(f, 4, true); if (f.Night!.S.Duel != null) Page(new BackingScreen(f)); break; case "spoils": case "spoilsdone": { Night(f, 4, true); if (f.Night!.S.Duel is not { } d) break; foreach (var s in f.Night.S.Seats) f.Night.S.Bet(s.Id, d.Owed); f.ShowYard(YardShot.Crew); Page(new SpoilsScreen(f, d.Owed, d)); if (name == "spoilsdone") h.Top!.Items()[0].Click(); break; }
+            case "nightend": Night(f, 4, false); f.ShowYard(YardShot.Crew); Page(new NightEndScreen(f)); break;
+            case "pause": f.ShowPlace("stacks1", PlaceShot.Street, [], .1f); h.Hide(true); PauseMenu.Open(f, _ => { }); break; case "ask": f.Title(); ((TitleScreen)h.Top!).Back(); break; case "cover": { var e = c!.Event(c.Current); var k = CourseLibrary.Get(e.CourseId); f.Cover.Show(k, e.Name, k.Name + ". " + Front.Describe(e.Mode, e.Class, k, e.Laps), $"“{Lines.For(Speech.Marl, Moment.Before, e.Number)[0].Text}”  Marl"); break; }
+            default: GD.PrintErr($"ERROR no screen called {name}. Known: {string.Join(", ", Names)}"); break;
+        }
+    }
+}
