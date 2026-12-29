@@ -53,9 +53,9 @@ void fragment() {
 		float h = clamp(heat + (m.r - .5) * .22, 0., 1.);
 		base = mix(cold, straw, smoothstep(.12, .35, h)); base = mix(base, copper, smoothstep(.36, .58, h)); base = mix(base, blue, smoothstep(.62, .76, h)); base = mix(base, black, smoothstep(.86, .99, h));
 		base *= .7 + .6 * f.a + .2 * m.b; rough = mix(.34, .62, h); metal = .75; coated = 0.;
-		emit = flame * pow(heat, 3.) * (.12 + .9 * throttle) * (1. - .5 * float(heat < .97));
+		emit = flame * flame * pow(heat, 7.) * (.10 + 1.1 * throttle) * (1. - .5 * float(heat < .97));
 	}
-	else if (slot == 6) { base = vec3(.030, .024, .020) * (.8 + .7 * m.b); rough = .36; cover *= 1.35; }
+	else if (slot == 6) { base = vec3(.030, .024, .020) * (.8 + .7 * m.b); rough = .36; cover *= 1.05; }
 	else if (slot == 7) { float s = step(.5, fract((cpos.z * .8 + cpos.y + cpos.x * .8) * 4.2)); base = mix(vec3(.022, .021, .020), vec3(.64, .38, .040), s); }
 	else if (slot == 8) base = vec3(.62, .55, .43);
 	else if (slot == 9) base = PRIMER * 1.25;
@@ -63,7 +63,7 @@ void fragment() {
 	else if (slot == 11) base = vec3(.46, .075, .032);
 	else {                                        // lights
 		base = vec3(.02); rough = .25; coated = 0.; depth = 0.;
-		if (slot == 12) emit = visor * 3.2;
+		if (slot == 12) emit = visor * visor * 2.4;
 		else if (slot == 13) emit = vec3(1., .95, .84) * 5.;
 		else if (slot == 14) emit = mix(flame, vec3(1.), .25 + .3 * throttle) * (.25 + 4.5 * throttle);
 		else if (slot == 15) emit = flame * (.5 + 1.3 * throttle);
@@ -109,9 +109,9 @@ void fragment() {
 		float zone = smoothstep(.30, .75, abs(cnorm.x)) * smoothstep(.35, .7, abs(cpos.x)) * smoothstep(-.75, -.35, cpos.y) * smoothstep(1.35, .8, cpos.y);
 		vec4 s1 = texture(masks, vec2(cpos.z * .10 + .17, cpos.y * .46 + sign(cnorm.x) * .23)); vec4 s2 = texture(masks, vec2(cpos.z * .24, cpos.y * 1.35 + .4));
 		float patchy = texture(masks, vec2(cpos.z * .13 + .6, cpos.y * .2 + .1)).r;
-		float drag = s1.a * .8 + s2.a * .5 + patchy * .45;
-		float k = zone * smoothstep(1.02 - sc.a * .62, 1.14 - sc.a * .62, drag);
-		float gouge = zone * smoothstep(1.32 - sc.a * .42, 1.42 - sc.a * .42, drag + f.a * .1);
+		float drag = s1.a * .7 + s2.a * .4 + patchy * .75;
+		float k = zone * smoothstep(1.03 - sc.a * .62, 1.15 - sc.a * .62, drag);
+		float gouge = zone * smoothstep(1.44 - sc.a * .42, 1.54 - sc.a * .42, drag + f.a * .1);
 		base = mix(base, sc.rgb * (.75 + .5 * f.r), k * .92); base = mix(base, vec3(.40, .36, .31), gouge * .8);
 		rough = mix(rough, .55, k); metal = mix(metal * (1. - k), .8, gouge);
 	}

@@ -19,7 +19,7 @@ def num_left(x, y, z, w): return (A(x, y, z), A(0, 0, 1), A(0, 1, 0), A(-1, 0, 0
 def num_rear(x, y, z, w): return (A(x, y, z), A(1, 0, 0), A(0, 1, 0), A(0, 0, 1), w, w*.5)
 def num_nose(x, y, z, w): return (A(x, y, z), A(-1, 0, 0), A(0, 0, 1), unit(A(0, 1, -.15)), w, w*.5)
 
-def fan(m, c, R, blades=11, hub=.2, twist=58, slot=STEEL, cap=BRIGHT):
+def fan(m, c, R, blades=11, hub=.2, twist=58, slot=BRIGHT, cap=BONE):
     """Intake fan facing -Z, spun about its own axis."""
     c = A(*c); h = R*hub
     lathe(m, [(0, -h*1.7), (h*.45, -h*1.35), (h*.85, -h*.6), (h, 0), (h, .07), (0, .07)], c, [cap, cap, slot, slot, slot, slot], n=14, wear=[.4]*6, smooth=50)
@@ -36,13 +36,17 @@ def turbine(b, stat, fanname, c, R, L, nozzle="cone", rn=None, slots=(PAINT, STE
     """A full engine can: fat rubber lip, drum with panel breaks, fan with depth, burnt nozzle with vanes and a plug inside."""
     m = b[stat]; c = A(*c); cx = A(c[0], c[1], 0); zf, zr = c[2]-L/2, c[2]+L/2; rn = rn or R*.74; body, dark = slots; rng = np.random.default_rng(seed+5)
     zn = zr - L*heatlen; t = R*.09
+    if low():
+        lathe(m, [(0, zf+.30), (R*.88, zf+.28), (R*.98, zf), (R*1.02, zf+.15), (R*.97, zn), (rn*1.05, zr), (rn*.86, zr), (rn*.72, zr-R*.7), (0, zr-R*.7)], cx, [BLACK, BLACK, lip, body, HEAT, HEAT, HEAT, G_NOZZLE, G_NOZZLE], n=40, heat=[0, 0, 0, 0, .2, .9, 1, 1, 1])
+        fan(b[fanname], c + A(0, 0, -L/2+.20), R*.94, blades); b.pivots[fanname] = c
+        if mark: b.markers[mark] = (c + A(0, 0, L/2-.02), rn*.9)
+        return cyl_surf(c, lambda z: R)
     outer = [(R*.98, zf+.05), (R*1.0, zf+.12), (R*1.02, zf+.13), (R*1.02, zf+.20), (R*.985, zf+.21), (R*1.0, zf+L*.30)]
     for g in (.36, .58):
         z = zf+L*g; outer += [(R*1.005, z-.014), (R*.985, z-.008), (R*.985, z+.008), (R*1.005, z+.014)]
     outer += [(R*.985, zn-.05), (R*.95, zn-.04), (R*.95, zn)]
     sl = [dark, dark, dark, dark, body, body] + [body, body, BLACK, body] * 2 + [body, dark, dark]; we = [.7, .7, .3, .7, .4, 0] + [.7, 0, 0, .7]*2 + [.6, .4, .3]
     if stripe: sl[6+4] = stripe
-    if low(): outer = [(R, zf+.05), (R, zn)]; sl = [body, dark]; we = [0, 0]
     # exhaust: outside, lip, deep inside with a hot throat
     d = R*.75
     noz = [(R*.93, zn), (R*.97, zn+.03), (R*.96, zn+.10), (rn*1.10, zr-.09), (rn*1.06, zr-.03), (rn*1.03, zr), (rn*.93, zr), (rn*.88, zr-.05), (rn*.80, zr-d*.5), (rn*.72, zr-d), (0, zr-d)]
@@ -51,18 +55,18 @@ def turbine(b, stat, fanname, c, R, L, nozzle="cone", rn=None, slots=(PAINT, STE
     if nozzle == "ring": noz[3:6] = [(rn*1.04, zr-.17), (rn*1.2, zr-.15), (rn*1.2, zr-.03)]
     bump = None
     if nozzle == "petal" and not low(): bump = lambda i, j: (.018*R*(1 if j % 2 else -1) if 2 < i < 7 else 0)
-    n = 36 if R > .5 else 28
+    n = 30 if R > .5 else 24
     lathe(m, noz, cx, nsl, n=n, wear=[.3, .5, .1, .2, .6, .9, .8, .1, 0, 0, 0], heat=nh, bump=bump, smooth=30)
     # drum: outside to nozzle, back through the inside to the intake
     lathe(m, outer + [(R*.6, zn+.01), (R*.6, zf+.42), (R*.93, zf+.40), (R*.93, zf+.05)], cx, sl + [BLACK, BLACK, BLACK, BLACK], n=n, wear=we + [0]*4, smooth=30, num=num)
-    torus(m, cx+A(0, 0, zf+.05), R*.985, t, lip, axis=(0, 0, 1), n=n, k=8)
-    lathe(m, [(0, zf+.36), (R*.93, zf+.36), (R*.93, zf+.41), (0, zf+.41)], cx, BLACK, n=n)
+    torus(m, cx+A(0, 0, zf+.05), R*.985, t, lip, axis=(0, 0, 1), n=n, k=6)
+    lathe(m, [(0, zf+.36), (R*.95, zf+.36), (0, zf+.44)], cx, BLACK, n=12)
     if not low():
         for i in range(9):  # guide vanes seen past the blades
-            Q = RZ(40*i+7); box(m, cx + A(0, 0, zf+.33) + Q @ A(0, R*.55, 0), (.02, R*.74, .08), STEEL, b=.004, R=Q)
+            Q = RZ(40*i+7); box(m, cx + A(0, 0, zf+.33) + Q @ A(0, R*.55, 0), (.02, R*.74, .08), STEEL, b=0, R=Q)
         # turbine vanes and plug in the exhaust
         for i in range(10):
-            Q = RZ(36*i); box(m, cx + A(0, 0, zr-d*.72) + Q @ A(0, rn*.53, 0), (.018, rn*.52, d*.28), HEAT, b=.004, R=Q @ RY(18), heat=1)
+            Q = RZ(36*i); box(m, cx + A(0, 0, zr-d*.72) + Q @ A(0, rn*.53, 0), (.018, rn*.52, d*.28), HEAT, b=0, R=Q @ RY(18), heat=1)
         lathe(m, [(0, zr-d*.1), (rn*.10, zr-d*.2), (rn*.24, zr-d*.55), (rn*.3, zr-d*.95), (0, zr-d*.95)], cx, HEAT, n=14, heat=[1]*5, smooth=50)
         lathe(m, [(rn*.55, zr-d*.45), (rn*.6, zr-d*.45), (rn*.6, zr-d*.55), (rn*.55, zr-d*.55)], cx, HEAT, n=20, heat=[1]*4)
     if stators and not low():
@@ -74,13 +78,13 @@ def turbine(b, stat, fanname, c, R, L, nozzle="cone", rn=None, slots=(PAINT, STE
     zs = np.linspace(zf+.32, zn-.16, straps) + (rng.random(straps)-.5)*.08
     for i, z in enumerate(zs):
         r = rz(z)+.012; w = .05 if i % 2 else .065
-        lathe(m, [(r-.03, z-w/2), (r+.006, z-w/2), (r+.010, z-w/2+.008), (r+.010, z+w/2-.008), (r+.006, z+w/2), (r-.03, z+w/2)], cx, strap_slot, n=n, wear=[0, .8, .1, .8, 0, 0])
+        lathe(m, [(r-.02, z-w/2), (r+.010, z-w/2+.004), (r+.010, z+w/2-.004), (r-.02, z+w/2)], cx, strap_slot, n=n, wear=[.6, .2, .6, 0])
         a = 20+i*37+seed*15; p, nn = S(z, a, .02); box(m, p, (.12, .05, w*1.5), BRIGHT if i % 2 else STEEL, b=.01, R=RZ(-a)); bolt(m, p+nn*.02, nn, .02)
     for i in range(rails if not low() else 0):
         a = 360*i/rails + 14; q = [S(z, a, .02)[0] for z in (zf+.22, zn-.06)]; mid = (q[0]+q[1])/2
         box(m, mid, (.03, .028, q[1][2]-q[0][2]), STEEL, b=.007, R=RZ(-a))
     if not low():
-        k = 14
+        k = 10
         for i in range(k): a = 360*(i+.5)/k; p, nn = S(zf+.165, a); bolt(m, p, nn, .017); p, nn = S(zn-.02, a); bolt(m, p, nn, .015)
     for (z0, z1, a0, a1, sl_) in patches: patch(m, S, zf+L*z0, zf+L*z1, a0, a1, sl_, th=.014, nb=5, na=2)
     if scoop:
@@ -97,13 +101,13 @@ def hoses(m, a, c, n=3, sag=.18, r=.03, spread=.1, slots=(RUBBER, STEEL, ACCENT)
     a, c = A(*a), A(*c); rng = np.random.default_rng(seed); d = c-a; s = unit(np.cross(d, (0, 1, 0)))
     for i in range(n):
         o = s*spread*(i-(n-1)/2); q = [a+o, a+o+d*.12+A(0, .10, 0), (a+c)/2+o*1.4+A(0, sag*(.8+rng.random()*.5), 0), c+o*.8-d*.12+A(0, .06, 0), c+o*.8]
-        tube(m, q, r*(.75+.4*rng.random()), slots[i % len(slots)], n=7, curve=5)
+        tube(m, q, r*(.75+.4*rng.random()), slots[i % len(slots)], n=6, curve=4)
         if not low():
             for p, t in ((q[0], q[1]-q[0]), (q[-1], q[-2]-q[-1])): t = unit(t); tube(m, [p-t*.02, p+t*.06], r*1.5, BRIGHT, n=6, curve=0)
 
 def bent_pipe(m, pts, r=.075, slot=STEEL, collars=(0, .5, 1)):
     """The thick bent pipe that carries an outboard pod."""
-    P = catmull(pts, 3 if low() else 7); tube(m, P, r, slot, n=6 if low() else 12, curve=0)
+    P = catmull(pts, 3 if low() else 5); tube(m, P, r, slot, n=8, curve=0)
     if low(): return
     for t in collars:
         i = min(int(t*(len(P)-1)), len(P)-2); d = unit(P[i+1]-P[i]); tube(m, [P[i]-d*.045, P[i]+d*.045], r*1.42, STEEL, n=12, curve=0)
@@ -116,7 +120,7 @@ def pod(b, stat, c, L=1.9, w=.24, h=.2, slot=PAINT, style=0, rn=.15, tip=.35, st
     if style == 0: st = [(z0, cx, w*tip, w*tip*.9, cy-h*.42, cy+h*.32, .05, .05, 0), (z0+.10, cx, w*.62, w*.55, cy-h*.75, cy+h*.55, .08, .08, .01), (z0+L*.38, cx, w, w*.88, cy-h, cy+h, .09, .09, .02), (z1-.25, cx, w*.96, w*.86, cy-h, cy+h, .09, .09, .01), (z1, cx, w*.72, w*.68, cy-h*.75, cy+h*.78, .08, .08, 0)]
     elif style == 1: st = [(z0, cx, w*.8, w*.8, cy-h*.8, cy+h*.8, .04, .04, 0), (z0+.1, cx, w, w, cy-h, cy+h, .05, .05, 0), (z1-.2, cx, w, w, cy-h, cy+h, .05, .05, 0), (z1, cx, w*.8, w*.8, cy-h*.8, cy+h*.8, .05, .05, 0)]
     else: st = [(z0, cx, w*.16, w*.16, cy-h*.2, cy+h*.05, .02, .02, 0), (z0+L*.3, cx, w*.6, w*.5, cy-h*.75, cy+h*.55, .08, .08, 0), (z0+L*.62, cx, w*1.05, w*.9, cy-h, cy+h, .1, .1, .02), (z1, cx, w*.72, w*.68, cy-h*.75, cy+h*.78, .08, .08, 0)]
-    H = Hull(st).build(m, slot, rings=9, grooves=(z0+L*.33, z1-.16), side=.5, bands=((z0+L*.40, z0+L*.52, HAZARD),) if stripe else ())
+    H = Hull(st).build(m, slot, rings=7, grooves=(z0+L*.33, z1-.16), side=.5, bands=((z0+L*.40, z0+L*.52, HAZARD),) if stripe else ())
     zr = c[2]+L/2; cc = A(cx, cy, 0)
     lathe(m, [(rn*1.15, z1-.03), (rn*1.3, z1+.02), (rn*1.28, z1+.12), (rn*1.12, zr), (rn*.95, zr), (rn*.86, zr-.08), (rn*.7, zr-.2), (0, zr-.2)], cc, [STEEL, HEAT, HEAT, HEAT, HEAT, HEAT, G_NOZZLE, G_NOZZLE], n=20, wear=[.6, .4, .1, .8, .8, 0, 0, 0], heat=[0, .3, .5, 1, 1, 1, 1, 1])
     if not low():
@@ -163,9 +167,13 @@ def front_wing(m, z, y, x0, x1, chord=.5, sweep=.15, ends=(.42, .30), slot=TRIM,
 
 def pads(m, pts, r=.27, y=-.9, stem=.3, slot=RUBBER):
     """Hover pads: rubber skirt, steel cap, glowing slot ring underneath."""
+    if low():
+        for x, z, *o in pts: rr = o[0] if o else r; lathe(m, [(rr*.5, -.25), (rr, -.02), (rr*.7, 0), (0, 0), (0, -.25)], (x, y, z), [slot, slot, G_PAD, slot, slot], n=28, R=RX(90))
+        return
     for x, z, *o in pts:
-        rr = o[0] if o else r; Q = RX(90)  # lathe Z -> -Y
-        lathe(m, [(rr*.35, -stem), (rr*.42, -stem), (rr*.5, -.17), (rr*.86, -.13), (rr*1.0, -.02), (rr*1.0, 0), (rr*.92, .012), (rr*.72, .0), (rr*.6, -.05), (0, -.05), (0, -stem)], (x, y, z), [STEEL, STEEL, STEEL, slot, slot, slot, G_PAD, G_PAD, BLACK, BLACK, STEEL], n=20, R=Q, wear=[0, .3, .6, .2, .7, .5, 0, 0, 0, 0, 0], smooth=40)
+        rr = o[0] if o else r; Q = RX(90); inb = abs(x) < 1.2 and rr > .2; stem = .46 if inb else .3  # lathe Z -> -Y
+        if inb and not low(): s = 1 if x > 0 else -1; q = [(x, y+.40, z), (x*.75, y+.62, z)]; tube(m, [q[0], (x*.95, y+.52, z), q[1], (x*.45, y+.66, z)], .062, STEEL, n=8, curve=3); tube(m, [(x, y+.16, z+.05), (x*.6, y+.60, z+.34)], .026, BRIGHT, n=6, curve=0)
+        lathe(m, [(rr*.35, -stem), (rr*.42, -stem), (rr*.5, -.17), (rr*.86, -.13), (rr*1.0, -.02), (rr*1.0, 0), (rr*.92, .012), (rr*.72, .0), (rr*.6, -.05), (0, -.05), (0, -stem)], (x, y, z), [STEEL, STEEL, STEEL, slot, slot, slot, G_PAD, G_PAD, BLACK, BLACK, STEEL], n=16, R=Q, wear=[0, .3, .6, .2, .7, .5, 0, 0, 0, 0, 0], smooth=40)
         if low(): continue
         for k in range(6): a = k*TAU/6; bolt(m, A(x+rr*.68*math.cos(a), y+.15, z+rr*.68*math.sin(a)), A(math.cos(a)*.3, 1, math.sin(a)*.3), .015)
 
@@ -235,7 +243,7 @@ def mast(b, base, h=1.5, discs=5, r=.17, ring=.27, slot=ACCENT):
     for a in (35, 145): d = A(math.cos(math.radians(a)), math.sin(math.radians(a)), 0); tube(m, [A(x, y1, z), A(x, y1+ring*.72, z)+d*ring], .012, STEEL, n=5, curve=0)
     hoses(m, (x+.12, y+.06, z+.16), (x+.30, y-.12, z+.55), n=2, sag=.10, r=.022, spread=.07, slots=(G_MAST, RUBBER)); b.markers["Mast_Tip"] = (A(x, y1+ring*.72, z), .3)
 
-def skids(b, x, z0, z1, y=-1.18, cx=0., top=-.45, w=.13, legs=(-.9, 1.1)):
+def skids(b, x, z0, z1, y=-1.18, cx=0., top=-.30, w=.13, legs=(-.9, 1.1)):
     """Long planks with turned-up tips and sprung legs."""
     m = b["Skids"]
     for s in (-1, 1):

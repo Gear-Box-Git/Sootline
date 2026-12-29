@@ -14,7 +14,7 @@ PAINT, TRIM, STEEL, RUBBER, BRIGHT, HEAT, CANOPY, HAZARD, BONE, PRIMER, BLACK, A
 TAU = math.tau
 class Detail: lod = 0          # 0 full, 1 distant
 def low(): return Detail.lod > 0
-def seg(n): return max(6, n // 3) if low() else n
+def seg(n): return max(6, n // 4) if low() else n
 def A(*v): return np.array(v, float)
 def unit(v): v = np.asarray(v, float); return v / (np.linalg.norm(v) + 1e-12)
 def rot(axis, deg):
@@ -102,7 +102,7 @@ def _place(V, at, R): V = V if R is None else V @ np.asarray(R).T; return V + A(
 
 def box(m, at, size, slot, b=.012, R=None, shape=None, num=False, heat=None):
     h = np.array(size, float)/2; b = min(b, h.min()*.6)
-    if low():
+    if low() or b <= 0:
         V = np.array([(x, y, z) for x in (-1, 1) for y in (-1, 1) for z in (-1, 1)], float)*h
         F = [(0, 1, 3, 2), (4, 6, 7, 5), (0, 4, 5, 1), (2, 3, 7, 6), (0, 2, 6, 4), (1, 5, 7, 3)]; W = [0]*6
     else:
@@ -169,7 +169,7 @@ def catmull(pts, n=6):
     return np.array(out + [P[-2]])
 
 def tube(m, pts, r, slot, n=8, curve=5, caps=True, heat=None):
-    P = catmull(pts, (2 if low() else curve)) if curve and len(pts) > 2 else np.array(pts, float); n = (4 if low() else n); k = len(P)
+    P = catmull(pts, (2 if low() else curve)) if curve and len(pts) > 2 else np.array(pts, float); n = (3 if low() else n); k = len(P)
     T = np.gradient(P, axis=0); T /= np.linalg.norm(T, axis=1, keepdims=True); u = np.cross(T[0], (0, 1, 0) if abs(T[0][1]) < .9 else (1, 0, 0)); V, UVs = [], []
     rr = np.array([r(i/(k-1)) for i in range(k)]) if callable(r) else np.full(k, float(r)); L = np.r_[0, np.cumsum(np.linalg.norm(np.diff(P, axis=0), axis=1))]
     for i in range(k):
@@ -183,7 +183,7 @@ def tube(m, pts, r, slot, n=8, curve=5, caps=True, heat=None):
 
 def torus(m, at, R0, r, slot, axis=(0, 1, 0), n=24, k=8, arc=(0, TAU)):
     axis = unit(axis); u = unit(np.cross((0, 0, 1) if abs(axis[2]) < .9 else (0, 1, 0), axis)); v = np.cross(axis, u); full = arc[1]-arc[0] > TAU-.01
-    n = seg(n); k = 4 if low() else k; c = n if full else n+1; V = []
+    n = seg(n); k = 3 if low() else k; c = n if full else n+1; V = []
     for i in range(c):
         a = arc[0] + (arc[1]-arc[0])*i/n; d = math.cos(a)*u + math.sin(a)*v
         for j in range(k): b = j/k*TAU + TAU/k/2; V.append(A(*at) + d*(R0 + r*math.cos(b)) + axis*r*math.sin(b))
@@ -193,9 +193,9 @@ def torus(m, at, R0, r, slot, axis=(0, 1, 0), n=24, k=8, arc=(0, TAU)):
 
 def bolt(m, p, n, r=.022, h=.014, slot=BRIGHT):
     if low(): return
-    n = unit(n); u = unit(np.cross(n, (0, 0, 1) if abs(n[2]) < .9 else (1, 0, 0))); v = np.cross(n, u); p = np.asarray(p, float)
-    V = [p + r*(math.cos(j*TAU/6)*u + math.sin(j*TAU/6)*v) - n*.006 for j in range(6)] + [p + r*.86*(math.cos(j*TAU/6)*u + math.sin(j*TAU/6)*v) + n*h for j in range(6)]
-    m.add(V, [(j, (j+1) % 6, 6+(j+1) % 6, 6+j) for j in range(6)] + [tuple(range(6, 12))], slot, .5, smooth=20, orient=n)
+    n = unit(n); u = unit(np.cross(n, (0, 0, 1) if abs(n[2]) < .9 else (1, 0, 0))); v = np.cross(n, u); p = np.asarray(p, float); k = 5
+    V = [p + r*(math.cos(j*TAU/k)*u + math.sin(j*TAU/k)*v) - n*.006 for j in range(k)] + [p + r*.86*(math.cos(j*TAU/k)*u + math.sin(j*TAU/k)*v) + n*h for j in range(k)]
+    m.add(V, [(j, (j+1) % k, k+(j+1) % k, k+j) for j in range(k)] + [tuple(range(k, 2*k))], slot, .5, smooth=20, orient=n)
 
 
 # ---------- lofted hulls ----------
@@ -233,12 +233,12 @@ class Hull:
         return np.array([(cx+p[0], p[1], z) for p, _ in q]), [t for _, t in q]
     def build(self, m, slot=PAINT, rings=14, grooves=(), side=.55, z0=None, z1=None, cap0=True, cap1=True, num=True, bands=(), gd=.014, wear=.55, inset=.02):
         z0 = self.z0 if z0 is None else z0; z1 = self.z1 if z1 is None else z1
-        zs = sorted(set([round(z, 4) for z in np.linspace(z0, z1, (5 if low() else rings))] + [round(z, 4) for z in self.st[:, 0] if z0 < z < z1 and (not low() or z % .5 < .26)]))
+        zs = sorted(set([round(z, 4) for z in np.linspace(z0, z1, (4 if low() else rings))] + [round(z, 4) for z in self.st[:, 0] if z0 < z < z1 and not low()]))
         zs = [z for z in zs if low() or all(abs(z-g) > .03 for g in grooves)]
         L = [(z, 0., .0) for z in zs]
         if not low():
             for g in grooves: L += [(g-.013, 0., .7), (g-.007, gd, 0), (g+.007, gd, .7), (g+.013, 0., 0)]
-        L.sort(); arc = 2 if low() else 4; rs = [self.ring(z, s, side, arc=arc) for z, s, _ in L]; tag = rs[0][1]; n = len(tag); V = [r for r, _ in rs]; k = len(V)
+        L.sort(); arc = 2 if low() else 3; rs = [self.ring(z, s, side, arc=arc) for z, s, _ in L]; tag = rs[0][1]; n = len(tag); V = [r for r, _ in rs]; k = len(V)
         def bandslot(z): return next((s for a, b, s in bands if a <= z <= b), slot)
         F, S, W = [], [], []
         for i in range(k-1):
@@ -260,9 +260,11 @@ class Hull:
         m.add(V, G, S, W, smooth=42, orient=None, num=num); return self
 
 
-def patch(m, surf, a0, a1, b0, b1, slot, th=.018, bolts=(2, 2), na=3, nb=3, e=.012, num=False, r=.018, wear=.8, heat=None):
+def patch(m, surf, a0, a1, b0, b1, slot, th=.018, bolts=(2, 2), na=2, nb=2, e=.012, num=False, r=.018, wear=.8, heat=None):
     """Conforming riveted plate. surf(a, b, d) -> (point, normal)."""
-    if low(): na = nb = 1
+    if low():
+        if slot in (STEEL, BLACK): return
+        q = [surf(a, b, th)[0] for a, b in ((a0, b0), (a1, b0), (a1, b1), (a0, b1))]; m.add(q, [(0, 1, 2, 3)], slot, 0, orient=surf((a0+a1)/2, (b0+b1)/2)[1]); return
     span = np.linalg.norm(surf(a1, (b0+b1)/2)[0]-surf(a0, (b0+b1)/2)[0]), np.linalg.norm(surf((a0+a1)/2, b1)[0]-surf((a0+a1)/2, b0)[0]); ea, eb = (a1-a0)*e/max(span[0], .01), (b1-b0)*e/max(span[1], .01)
     As = [(a0, -.012), (a0, th*.6), (a0+ea, th)] + [(x, th) for x in np.linspace(a0, a1, na+1)[1:-1]] + [(a1-ea, th), (a1, th*.6), (a1, -.012)]
     Bs = [(b0, -.012), (b0, th*.6), (b0+eb, th)] + [(x, th) for x in np.linspace(b0, b1, nb+1)[1:-1]] + [(b1-eb, th), (b1, th*.6), (b1, -.012)]

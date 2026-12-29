@@ -27,7 +27,7 @@ public partial class RaceView : Node
         AddChild(World);
         World.AddChild(WorldBuilder.Build(Sim));
         Visuals = [.. Sim.Craft.Select(CraftVisual.Create)];
-        foreach (var v in Visuals) World.AddChild(v);
+        foreach (var v in Visuals) { v.Dress(Sim.Course); World.AddChild(v); }
         World.AddChild(_fx = new FxDirector(this));
         AddChild(_audio = new AudioDirector(this));
         var players = Sim.Craft.Where(c => c.Player >= 0).OrderBy(c => c.Player).ToArray();
@@ -42,7 +42,7 @@ public partial class RaceView : Node
         Sim.Tick(_inputs);
         foreach (var e in Sim.Events)
         {
-            _fx.On(e); _audio.On(e);
+            _fx.On(e); _audio.On(e); foreach (var v in Visuals) v.On(e, Visuals);
             foreach (var p in Panes) p.On(e);
             if (e.Kind == Ev.RaceOver) RaceOver?.Invoke();
         }

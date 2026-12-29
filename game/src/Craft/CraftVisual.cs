@@ -27,7 +27,7 @@ public partial class CraftVisual : Node3D
     Node3D _model = null!; Node3D? _mast, _skids, _flapL, _flapR, _engine; ShaderMaterial _paint = null!, _flame = null!; ShaderMaterial? _donor;
     readonly List<Node3D> _fans = []; MeshInstance3D _flames = null!; OmniLight3D? _glow;
     Transform3D _prev; Vector3 _flapLRest, _flapRRest;
-    float _roll, _yaw, _pitch, _sink, _sinkV, _throttle, _turbo, _blink, _damage = -1, _charge, _airL, _airR, _fan, _t, _slamPrev; bool _wasAir;
+    float _roll, _yaw, _pitch, _sink, _sinkV, _throttle, _turbo, _blink, _damage = -1, _charge, _airL, _airR, _fan, _t, _slamPrev; bool _wasAir; float _scarRest;
 
     // ---------- making ----------
     public static CraftVisual Create(Craft c)
@@ -127,7 +127,8 @@ public partial class CraftVisual : Node3D
     /// <summary>Reads contact events and leaves paint on whoever was touched.</summary>
     public void On(in RaceEvent e, CraftVisual[] all)
     {
-        if (e.Kind is not (Ev.SlamHit or Ev.Bump) || e.A < 0 || e.B < 0 || (e.A != Craft.Index && e.B != Craft.Index) || e.A == e.B) return;
+        if (e.Kind is not (Ev.SlamHit or Ev.Bump) || e.A < 0 || e.B < 0 || (e.A != Craft.Index && e.B != Craft.Index) || e.A == e.B || (e.Kind == Ev.Bump && _t < _scarRest)) return;
+        _scarRest = _t + .4f; // long scrapes raise a bump every tick
         var other = all[e.A == Craft.Index ? e.B : e.A]; float side = (other.Craft.Pos - Craft.Pos).G().Dot(Craft.Right.G());
         AddScar(side < 0, other.Look.Paint, e.Kind == Ev.Bump ? .12f : e.B == Craft.Index ? .45f : .2f);
     }
