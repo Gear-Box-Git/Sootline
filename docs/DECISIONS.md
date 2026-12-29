@@ -69,7 +69,7 @@
 | 2026-12-29 | After a knockout the others get 55 s, not 30 | The race ended before the next knockout. It is still under a minute. |
 | 2026-12-29 | With three players the fourth quarter shows map, order and biggest debt | An empty quarter looked broken, and the map helps everybody. |
 | 2026-12-29 | The stakes of a party duel stand in the bottom strip, not over the road | The banner hid one player's place and the other's clock. |
-| 2026-12-29 | Big flashes are at least 0.62 s apart. Bolts, fire and scorch marks dim with them | Three large flashes a second is the limit in web and broadcast rules. The staged worst case had five. |
+| 2026-12-29 | Big flashes near a camera are at least 1 s apart. Between them bolts, fire, sparks and scorch marks dim too. Blasts beyond 90 m do not count | Three large flashes a second is the limit in web and broadcast rules. The staged worst case had five, now two. |
 | 2026-12-29 | A click on a party page chooses for whoever has not chosen | A mouse has no owner, and nobody should be stuck. |
 | 2026-12-29 | Later laps shorten the wait between strikes | With a fixed wait the third lap never held three charges at once. |
 | 2026-12-29 | The last craft left in an elimination wins at once | It has outlasted everyone. Driving the other laps alone proves nothing. |
@@ -94,3 +94,6 @@
 | 2026-12-29 | Red boards mean a bend and yellow means a turn-off, in every zone. On water a lit gantry marks the mouth | In the Works both were yellow, and on water a turn-off was one small mark. |
 | 2026-12-29 | The player's own charge is drawn smaller than a rival's | At full size the ball sat on the road ahead for nine seconds. |
 | 2026-12-29 | Craft and buoys within a few metres of the eye dissolve | A rival close behind filled the bottom of the view. |
+| 2026-12-29 | After a party duel one race passes without one. Then the largest debt of two or more duels, as before | A duel after nearly every race wore thin. Letting debts of three skip the rest gave 69 to 98%, because most debts reach three. |
+| 2026-12-29 | On the grid and beside the goal card the radio card keeps left. The finish card stands at the top right, or at the top of a split pane without the best lap | Both hid what the player should look at. |
+| 2026-12-29 | With subtitles off the radio card shrinks to face and name | It was a large empty box. |

@@ -17,6 +17,7 @@ public partial class RaceOverlay : Control
     public void Title(string title, string sub, string[] lines, string hint, float life) { _title = title; _sub = sub; _lines = lines; _hint = hint; _titleAge = 0; _titleLife = life; }
     public void EndTitle() { if (_titleAge >= 0) _titleLife = Mathf.Min(_titleLife, _titleAge + .3f); }
     public void Banner(string big, string small, float life) { _bannerBig = big; _bannerSmall = small; _bannerAge = 0; _bannerLife = life; }
+    public void EndBanner() { if (_bannerAge >= 0) _bannerLife = Mathf.Min(_bannerLife, _bannerAge + .3f); }
     /// <summary>Large figure in the middle of the screen, for the last seconds of a duel and for carrying on after a pause.</summary>
     public void Count(string s) => _count = s;
     /// <summary>A chequered band runs across top and bottom.</summary>
@@ -94,15 +95,15 @@ public partial class DuelStrip : Control
     int Seat(string id) { for (int i = 0; i < _night.Seats.Count; i++) if (_night.Seats[i].Id == id) return i; return -1; }
     public override void _Draw()
     {
-        DrawRect(new(Vector2.Zero, Size), new("16130f")); if (_who.Length == 0) return; int n = Math.Max(2, _who.Length); float gap = 6, w = (Size.X - gap * (n - 1)) / n, h = Size.Y; int name = Ui.Px(h * .30f), tag = Ui.Px(h * .22f); float used = 0;
+        DrawRect(new(Vector2.Zero, Size), new("16130f")); if (_who.Length == 0) return; int n = Math.Max(2, _who.Length); float gap = 6, w = (Size.X - gap * (n - 1)) / n, h = Size.Y; int name = Math.Min(Ui.Px(h * .30f), (int)(h * .36f)), tag = Math.Min(Ui.Px(h * .22f), (int)(h * .27f)); float used = 0;
         for (int i = 0; i < n; i++)
         {
             var r = new Rect2(i * (w + gap), 0, w, h); DrawRect(r, new("2a2621")); if (i >= _who.Length) continue; var s = _who[i];
             // The last card looks inward, as in a mirror.
             bool right = i == n - 1 && n > 1; float fx = right ? r.End.X - h : r.Position.X; var fr = new Rect2(fx, 0, h, h); DrawRect(fr, Ui.Ash.Darkened(.5f)); if (_face[i] is { } t) DrawTextureRect(t, fr, false);
             string bet = _night.BetOf(s.Id) is { } b ? "Backing " + _night.NameOf(b) : "Backing nobody"; var ts = Ui.TagSize(bet, tag); float pad = h * .17f, nw = Ui.Width(Ui.Stencil, s.Name, name), x = right ? fr.Position.X - pad : fr.End.X + pad;
-            Ui.Write(this, Ui.Stencil, s.Name, new(right ? x - nw : x, h * .44f), name, Ui.Bone, 0); int seat = _night.BetOf(s.Id) is { } c ? Seat(c) : -1; var fill = seat >= 0 ? Ui.PlayerColour(seat) : _night.BetOf(s.Id) != null ? Ui.Amber : Ui.PanelColor;
-            Ui.Tag(this, bet, new(right ? x - ts.X * .5f : x + ts.X * .5f, h * .73f), tag, fill, Ui.On(fill)); used = Math.Max(used, h + pad + Math.Max(nw, ts.X));
+            Ui.Write(this, Ui.Stencil, s.Name, new(right ? x - nw : x, h * .40f), name, Ui.Bone, 0); int seat = _night.BetOf(s.Id) is { } c ? Seat(c) : -1; var fill = seat >= 0 ? Ui.PlayerColour(seat) : _night.BetOf(s.Id) != null ? Ui.Amber : Ui.PanelColor;
+            Ui.Tag(this, bet, new(right ? x - ts.X * .5f : x + ts.X * .5f, h * .74f), tag, fill, Ui.On(fill)); used = Math.Max(used, h + pad + Math.Max(nw, ts.X));
         }
         // What is at stake, here where it hides nobody's place or clock.
         if (n > 2) return; const string Head = "Settle it", Stake = "Winner borrows a part"; int small = Ui.Px(h * .18f); float need = Math.Max(Ui.Width(Ui.Stencil, Head, name), Ui.Width(Ui.Text, Stake, small)) + 40, mid = _who.Length == 1 ? Size.X * .75f : Size.X * .5f, room = _who.Length == 1 ? w : Size.X - 2 * used - 30;

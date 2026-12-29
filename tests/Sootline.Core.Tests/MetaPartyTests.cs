@@ -89,7 +89,9 @@ public class MetaPartyTests
     }
     [Fact] public void LosingTheBorrowedPartGivesItBack()
     {
-        var (s, _, _) = Night(); s.FinishDuel("p1"); s.Book.Set("p2", "p1", 2, "x"); var c = s.BuildRace(CourseLibrary.Get("stacks1"), SpeedClass.Rated); Assert.NotNull(s.FinishRace(Rows(c, 0, 1, 2, 3, 4, 5, 6, 7)));
+        var (s, _, _) = Night(); s.FinishDuel("p1");
+        var rest = s.BuildRace(CourseLibrary.Get("stacks1"), SpeedClass.Rated); Assert.Null(s.FinishRace(Rows(rest, 0, 1, 2, 3, 4, 5, 6, 7)));
+        s.Book.Set("p2", "p1", 2, "x"); var c = s.BuildRace(CourseLibrary.Get("stacks1"), SpeedClass.Rated); Assert.NotNull(s.FinishRace(Rows(c, 0, 1, 2, 3, 4, 5, 6, 7)));
         Assert.Contains(s.Spoils("p1"), p => p.Id == "main.vex"); Assert.Equal("main.vex", s.FinishDuel("p2", "main.vex")!.Id); Assert.Equal("main.vex", s.Loadout("p2")[0].Id);
     }
     [Fact] public void BonusPointsJoinTheTableAndTheLeaderStartsLast()

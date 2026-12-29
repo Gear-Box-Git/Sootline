@@ -145,11 +145,12 @@ public partial class RaceHost(RaceRequest request) : Node
         WorldEnv.FreeLook = false; _fly = []; _top.EndTitle(); _top.Curtain = MathF.Max(_top.Curtain, .9f); _phase = Phase.Race; View.Hold(PauseWhy.Intro, false); Opening(); if (_away) Pause();
     }
     bool _away;
+    bool _opening;
     /// <summary>First words on the grid, also after a restart.</summary>
     void Opening()
     {
         if (Config.Mode != RaceMode.Duel) return;
-        string rival = Request.Campaign?.Data.Duel?.Rival is { } r ? Pilots.Get(r).Short : ""; _top.Banner("Settle it", Request.PartyDuel ? "Winner borrows a part" : rival != "" ? "One lap. Loser hands over a part" : "One lap", Config.Countdown - .35f); Sound.Sting("duel_sting");
+        string rival = Request.Campaign?.Data.Duel?.Rival is { } r ? Pilots.Get(r).Short : ""; _top.Banner("Settle it", Request.PartyDuel ? "Winner borrows a part" : rival != "" ? "One lap. Loser hands over a part" : "One lap", Config.Countdown - .35f); _opening = true; Sound.Sting("duel_sting");
     }
 
     // ---------------------------------------------------------------- running
@@ -176,6 +177,7 @@ public partial class RaceHost(RaceRequest request) : Node
     /// <summary>Once per frame, after the race has been drawn.</summary>
     void Frame(float dt)
     {
+        if (_opening && View.Sim.Clock > 0) { _opening = false; _top.EndBanner(); }
         foreach (var g in _ghosts) g.Frame();
         switch (_phase)
         {

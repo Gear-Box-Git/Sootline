@@ -96,7 +96,7 @@ if (night.FinishRace(sim.Results()) is { } duel)
 store.SaveCrews(crews);
 ```
 
-`Modes.DuelCourse(id)` swaps The Long Haul for a lapped course. `crew.Book.Wipe()` clears a crew's debts. `SkipDuel()` keeps them.
+`Modes.DuelCourse(id)` swaps The Long Haul for a lapped course. `crew.Book.Wipe()` clears a crew's debts. `SkipDuel()` keeps them. After a duel or a skipped one, `FinishRace` returns null once (`MetaRules.PartyDuelRest`).
 
 ## Time trials
 

@@ -191,14 +191,16 @@ public partial class HudCentre : Control
         // With the dial up, the card moves under the place figure instead of covering the road.
         if (small) { w = 620; h = 128; }
         int name = Ui.Px(small ? 34 : M.RadioName), line = Ui.Px(small ? 28 : M.RadioLine); float pad = h * .15f, edge = h * .055f;
+        // Without subtitles the card only says who is talking.
+        if (!Settings.Subtitles) { h = small ? 96 : h * .7f; pad = h * .15f; edge = h * .055f; w = edge + h + pad * 2 + Ui.Width(Ui.Stencil, card.Name, name); }
         var r = new Rect2(small ? s.Position.X : cx - w * .5f, (small ? top : y) + slide, w, h); bool talk = Settings.Subtitles;
         float tx = r.Position.X + edge + h + pad, tw = r.End.X - tx - pad;
         // Long lines and large text get a taller card, never a clipped one.
         float need = Ui.Cap(Ui.Stencil, name) + pad * 1.6f + (talk ? Ui.Text.GetMultilineStringSize(card.Line, HorizontalAlignment.Left, tw, line).Y + pad * .3f : 0);
         if (need > h) r.Size = new(w, h = need);
-        float face = Mathf.Min(h, M.RadioH);
+        float face = Mathf.Min(h, M.RadioH); 
         Ui.Plate(this, r, Ui.PanelColor with { A = .93f * a }); Mark(r);
-        var fr = new Rect2(r.Position + new Vector2(edge, 0), new(small ? 128 : face, h)); DrawRect(fr, Ui.Ash.Darkened(.55f) with { A = a });
+        var fr = new Rect2(r.Position + new Vector2(edge, 0), new(!talk ? h : small ? 128 : face, h)); DrawRect(fr, Ui.Ash.Darkened(.55f) with { A = a });
         if (card.Face is { } tex)
         {
             var ts = tex.GetSize(); float asp = fr.Size.X / fr.Size.Y; var src = ts.X / ts.Y > asp ? new Rect2((ts.X - ts.Y * asp) * .5f, 0, ts.Y * asp, ts.Y) : new Rect2(0, (ts.Y - ts.X / asp) * .5f, ts.X, ts.X / asp);
@@ -206,7 +208,7 @@ public partial class HudCentre : Control
         }
         else DrawHelmet(fr, a);
         Ui.Edge(this, new(r.Position, new(edge, h)), card.Hostile, a);
-        float ny = r.Position.Y + pad * .85f + Ui.Cap(Ui.Stencil, name);
+        float ny = talk ? r.Position.Y + pad * .85f + Ui.Cap(Ui.Stencil, name) : r.Position.Y + (h + Ui.Cap(Ui.Stencil, name)) * .5f;
         Ui.Write(this, Ui.Stencil, card.Name, new(tx, ny), name, Ui.Amber with { A = a }, 0);
         if (talk) DrawMultilineString(Ui.Text, new(tx, ny + line * 1.18f), card.Line, HorizontalAlignment.Left, tw, line, -1, Ui.Bone with { A = a });
         return small ? y : r.End.Y;
