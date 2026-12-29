@@ -43,3 +43,8 @@
 | 2026-12-29 | Two races, not one, between duels | Rough seasons had 8 to 12 duels. Now they have 4 to 8. |
 | 2026-12-29 | The Long Haul asks for a place in the first two | Even good hands never won it at the first try, and it is six minutes long. The second season still asks for the win. |
 | 2026-12-29 | The Long Haul must be won, easing one place per retry from the second miss | The story says win it. The easing keeps the ending reachable. |
+| 2026-12-29 | WorldEnv owns sky, sun and haze everywhere. The water shaders read the same functions | Two skies could not agree at the horizon. The last race drives from one place into the next. |
+| 2026-12-29 | The low sun stands where most of the course drives toward it | Glitter and wet highlights only show against the light. |
+| 2026-12-29 | Engine light and hull shadows are painted by the road and sea shaders from eight craft positions | Every view gets coloured reflections with no extra lights or draws. |
+| 2026-12-29 | Crest mist belongs to WallSpray. Effects only throw drops | Two mists hid the crest. WallSpray follows the wall's age, so every view agrees. |
+| 2026-12-29 | Far craft wear a red ring round their own flame colour | A rival must read as a rival before the driver can tell which one. |

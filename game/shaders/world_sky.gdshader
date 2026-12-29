@@ -29,7 +29,7 @@ void sky() {
 			float q = soot_time / 5.2 + float(k) * 0.5, slot = floor(q), f = fract(q) * 5.2, h0 = hash1(slot * 7.13 + float(k) * 3.7); if (h0 < 0.35) continue;
 			float da = az - hash1(slot * 3.31 + float(k) * 9.1); da = (da - round(da)) * 6.2831853;
 			float hit = mix(exp(-f * 7.0) + 0.7 * exp(-pow((f - 0.24) * 14.0, 2.0)), sin(clamp(f / 5.2, 0.0, 1.0) * 3.14159) * 0.16, calm);
-			c += vec3(0.62, 0.66, 0.92) * z.y * hit * exp(-da * da * 9.0 - pow(d.y - 0.22, 2.0) * 22.0) * (0.12 + 0.75 * cl);
+			c += vec3(0.58, 0.62, 0.66) * z.y * hit * exp(-da * da * 9.0 - pow(d.y - 0.22, 2.0) * 22.0) * (0.06 + 0.42 * cl);
 			float top = 0.30 + 0.12 * h0, off = (texture(grunge, vec2(d.y * 1.3 + slot * 0.37, 0.2)).r - 0.5) * 0.30 + (texture(grunge, vec2(d.y * 6.0, slot * 0.21)).r - 0.5) * 0.05;
 			float w = abs(da - off); c += vec3(0.78, 0.80, 1.0) * z.y * hit * (1.0 - calm) * (exp(-w * w * 5.0e5) * 5.0 + exp(-w * 55.0) * 0.22) * (1.0 - smoothstep(top * 0.7, top, d.y)) * step(0.0, d.y);
 		}

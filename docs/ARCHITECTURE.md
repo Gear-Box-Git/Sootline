@@ -27,8 +27,9 @@
 
 ## Sump scenery names
 `SumpWorld.Build(RaceSim)` dresses any course with water.
-- `Course.Obstacles` looks: `rigleg`, `tanker`, `pile`, `wreck`.
-- `Course.Landmarks` looks and what Size means: `rig` (deck length), `tanker` (hull length), `crane` and `pumpjack` (height), `tank` (diameter), `smoke` (plume height).
+- `WorldEnv` owns sky, sun, haze, rain and lens for every place. Shaders share them through `world_common.gdshaderinc` and the `soot_*` globals, including the eight craft lights.
+- `Course.Obstacles` looks: `rigleg`, `hull` (a row becomes one long wreck), `tanker`, `pile`, `wreck`.
+- `Course.Landmarks` looks and what Size means: `rig` (deck length), `tanker` (hull length), `crane` and `pumpjack` (height), `tank` and `sunkentank` (diameter), `flareboom`, `lighthouse` and `wreckyard` (footprint), `smoke` (plume height).
 - A `rig` whose Lat lies inside the course gets no legs. Its deck stands on nearby `rigleg` obstacles.
 - Render layers 17 to 20 hold each player's next-gate signs.
 

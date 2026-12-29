@@ -44,13 +44,15 @@ public partial class WaterDev(RaceSim sim, WaterView view, ShaderMaterial mat) :
         if (_probe != null && _frame == 16) Compare();
     }
 
+    /// <summary>Only the sea is put on this layer, so nothing else in the race can colour the measurement.</summary>
+    const uint ProbeLayer = 1u << 14;
     const int Px = 512; const float Span = 96; Vector2 _at; Camera3D _cam = null!;
     /// <summary>Looks straight down on the real mesh with height painted as colour.</summary>
     void Probe()
     {
-        mat.SetShaderParameter("u_probe", true);
+        mat.SetShaderParameter("u_probe", true); foreach (var n in view.GetChildren()) if (n is MeshInstance3D m) m.Layers |= ProbeLayer;
         _probe = new SubViewport { Size = new(Px, Px), UseHdr2D = true, World3D = view.GetWorld3D(), RenderTargetUpdateMode = SubViewport.UpdateMode.Always }; AddChild(_probe);
-        var cam = new Camera3D { Projection = Camera3D.ProjectionType.Orthogonal, Size = Span, Near = 1, Far = 400, Environment = new Godot.Environment { BackgroundMode = Godot.Environment.BGMode.Color, BackgroundColor = Colors.Black, TonemapMode = Godot.Environment.ToneMapper.Linear, AmbientLightSource = Godot.Environment.AmbientSource.Color, AmbientLightColor = Colors.Black } };
+        var cam = new Camera3D { Projection = Camera3D.ProjectionType.Orthogonal, Size = Span, CullMask = ProbeLayer, Near = 1, Far = 400, Environment = new Godot.Environment { BackgroundMode = Godot.Environment.BGMode.Color, BackgroundColor = Colors.Black, TonemapMode = Godot.Environment.ToneMapper.Linear, AmbientLightSource = Godot.Environment.AmbientSource.Color, AmbientLightColor = Colors.Black } };
         _probe.AddChild(cam); cam.Current = true; _cam = cam;
     }
     void Compare()

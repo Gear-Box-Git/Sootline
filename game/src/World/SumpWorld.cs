@@ -103,6 +103,8 @@ public static class SumpWorld
 
         bool Clear(Vector3 p, float room)
         {
+            // Nothing may stand between the course and a mark set far out to be seen, such as The Last Light.
+            foreach (var m in course.Landmarks) if (MathF.Abs(m.Lat) > 300 && new Vector2(Spot(m.S, m.Lat, 0).Origin.X - p.X, Spot(m.S, m.Lat, 0).Origin.Z - p.Z).Length() < MathF.Abs(m.Lat)) return false;
             foreach (var r in course.Routes) for (int i = 0; i < r.Samples.Length; i += 4) { var s = r.Samples[i]; float d = new Vector2(s.Pos.X - p.X, s.Pos.Z - p.Z).Length(); if (d < s.Half + room) return false; }
             return true;
         }
