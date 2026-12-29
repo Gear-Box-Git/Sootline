@@ -64,7 +64,7 @@ public static class Ui
     {
         // Stacked faint outlines read as a blurred shadow and cost no texture.
         var o = at + new Vector2(0, 1.5f + size * .02f); float u = Mathf.Max(1.4f, size * .032f);
-        for (int i = 5; i >= 1; i--) ci.DrawStringOutline(f, o, s, HorizontalAlignment.Left, -1, size, Mathf.RoundToInt(u * i * 1.7f), new Color(.05f, .04f, .03f, (i > 3 ? .07f : i > 1 ? .15f : .34f) * a));
+        for (int i = 5; i >= 1; i--) ci.DrawStringOutline(f, o, s, HorizontalAlignment.Left, -1, size, Mathf.RoundToInt(u * i * 1.7f), new Color(.05f, .04f, .03f, (i > 3 ? .08f : i > 1 ? .2f : .72f) * a));
     }
     /// <summary>Text whose centre is at x and whose capitals are centred on y.</summary>
     public static void WriteMid(CanvasItem ci, Font f, string s, Vector2 mid, int size, Color c, float shadow = 1)

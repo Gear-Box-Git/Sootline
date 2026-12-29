@@ -61,15 +61,18 @@ public partial class InputHub : Node
         ref ulong t = ref TapAt[Slot(player, a)]; if (t == 0) return false;
         bool fresh = Time.GetTicksMsec() - t < 100; t = 0; return fresh;
     }
+    static readonly InputDevice[] Seen = new InputDevice[PlayerInput.MaxPlayers];
     public override void _Process(double delta)
     {
         for (int p = 0; p < PlayerInput.MaxPlayers; p++)
         {
+            // A button still down when a device changes hands is not a new press, or one press would go through two pages.
+            bool handed = Seen[p] != PlayerInput.Device(p); Seen[p] = PlayerInput.Device(p);
             if (PlayerInput.Device(p).Kind == DeviceKind.None) { for (int i = 0; i < 32; i++) Was[p * 32 + i] = Now[p * 32 + i] = false; continue; }
             for (var a = Act.Pause; (int)a < InputProfile.Actions; a++)
             {
                 // A tap can begin and end between two slow frames. The event remembers it.
-                int i = Slot(p, a); bool tap = TakeTap(p, a), h = PlayerInput.Held(p, a) || tap; Now[i] = h && !Was[i];
+                int i = Slot(p, a); bool tap = TakeTap(p, a), h = PlayerInput.Held(p, a) || tap; Now[i] = h && !Was[i] && !handed; if (handed) Repeat[i] = .38f;
                 bool dir = a is >= Act.MenuUp and <= Act.MenuRight;
                 if (Now[i]) Repeat[i] = .38f; else if (h && dir && (Repeat[i] -= (float)delta) <= 0) { Repeat[i] = .11f; Now[i] = true; }
                 Was[i] = h;

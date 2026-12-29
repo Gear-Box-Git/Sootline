@@ -62,16 +62,16 @@ public partial class FxDirector
 
     void OnStrike(in RaceEvent e)
     {
-        var c = _sim.Craft[e.B]; Ground(c); var v = c.Vel.G(); float fl = Flash(), side = R() < .5f ? -1 : 1, life = Settings.ReducedFlash ? 1.1f : .75f; var tipW = TipOffset(c);
+        var c = _sim.Craft[e.B]; Ground(c); var v = c.Vel.G(); float fl = Flash(), side = R() < .5f ? -1 : 1, life = Settings.ReducedFlash ? 1.1f : .75f, lit = Settings.ReducedFlash ? 1 : .35f + .65f * fl; var tipW = TipOffset(c);
         // Big kinks are joints we choose; the shader adds the small ones. Branches leave from the joints.
         _joint[0] = SkyPoint(c, side * 1.6f);
         for (int i = 1; i < 4; i++) _joint[i] = _joint[0].Lerp(tipW, i / 4f + R(-.04f, .04f)) + c.Right.G() * R(8, 14) * side * (i % 2 == 0 ? 1 : -1) * (1.2f - i * .27f);
         _joint[4] = tipW;
-        for (int i = 0; i < 4; i++) AddBolt(new() { Ca = e.B, Cb = e.B, LooseA = true, LooseB = i < 3, A = _joint[i], B = i < 3 ? _joint[i + 1] : MastTip(e.B), Life = life, Width = StrokeWidth[i], Taper = 1 - StrokeWidth[i + 1] / StrokeWidth[i], Jitter = 4.2f - i * 1.1f, Core = 2.6f, C = A(Mul(Violet, 1.5f), 1) });
+        for (int i = 0; i < 4; i++) AddBolt(new() { Ca = e.B, Cb = e.B, LooseA = true, LooseB = i < 3, A = _joint[i], B = i < 3 ? _joint[i + 1] : MastTip(e.B), Life = life, Width = StrokeWidth[i], Taper = 1 - StrokeWidth[i + 1] / StrokeWidth[i], Jitter = 4.2f - i * 1.1f, Core = 2.6f * lit, C = A(Mul(Violet, 1.5f), lit) });
         for (int i = 0; i < 6; i++)
         {
             int j = 2 + i % 2; var d = (_joint[j] - _joint[j - 1]).Normalized() * R(4, 16) + c.Right.G() * R(10, 34) * (i % 4 < 2 ? 1 : -1) + Vector3.Up * R(-9, 3);
-            AddBolt(new() { Ca = e.B, Cb = e.B, LooseA = true, LooseB = true, A = _joint[j], B = _joint[j] + d, Life = life * .8f, Width = StrokeWidth[j] * .6f, Jitter = 3.4f, Taper = 1, Core = 2, C = A(Mul(Violet, 1.2f), .9f) });
+            AddBolt(new() { Ca = e.B, Cb = e.B, LooseA = true, LooseB = true, A = _joint[j], B = _joint[j] + d, Life = life * .8f, Width = StrokeWidth[j] * .6f, Jitter = 3.4f, Taper = 1, Core = 2 * lit, C = A(Mul(Violet, 1.2f), .9f * lit) });
         }
         HullArcs(e.B, 5, life, .06f); SkyFlash?.Invoke(.8f * fl);
         AddCard(6, e.B, new(Basis.Identity, MastTip(e.B)), 2.4f, 4.2f, Settings.ReducedFlash ? .8f : .26f, A(new(1.5f, 1.45f, 2.6f), .8f * fl)); Light(e.B, MastTip(e.B) + Vector3.Up * 3, new(.80f, .80f, 1), 8 * fl, 70, Settings.ReducedFlash ? 1f : .6f);

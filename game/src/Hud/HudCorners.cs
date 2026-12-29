@@ -22,9 +22,9 @@ public partial class HudCorners : Control
     {
         _h = h; SetAnchorsPreset(LayoutPreset.FullRect); MouseFilter = MouseFilterEnum.Ignore; _lastPlace = h.Me.Place;
         Block Add(Action<Block> p) { var b = new Block(p) { MouseFilter = MouseFilterEnum.Ignore }; b.SetAnchorsPreset(LayoutPreset.FullRect); AddChild(b); return b; }
-        _tab = Add(DrawTab); _place = Add(DrawPlace); _lap = Add(DrawLap); _bars = Add(DrawBars); _load = Add(DrawLoad); _speed = Add(DrawSpeed);
+        Add(DrawShade); _tab = Add(DrawTab); _place = Add(DrawPlace); _lap = Add(DrawLap); _bars = Add(DrawBars); _load = Add(DrawLoad); _speed = Add(DrawSpeed);
     }
-    public void Refresh() { _lapKey = -1; foreach (var b in (Block[])[_tab, _place, _lap, _bars, _load, _speed]) b.QueueRedraw(); }
+    public void Refresh() { _lapKey = -1; foreach (var b in (Block[])[GetChild<Block>(0), _tab, _place, _lap, _bars, _load, _speed]) b.QueueRedraw(); }
     /// <summary>Forgets the last place and shot, so a jump in time shows no change.</summary>
     public void Settle() { _lastPlace = _h.Me.Place; _pulse = 0; _loadedAge = 9; }
     public void Loaded() => _loadedAge = 0;
@@ -55,6 +55,14 @@ public partial class HudCorners : Control
     float SlamFill => 1 - Mathf.Clamp(_h.Me.SlamCd / (Tuning.SlamCooldown / _h.Me.Stats.Slam), 0, 1);
 
     // ---------------------------------------------------------------- blocks
+    static GradientTexture2D? _soft;
+    /// <summary>Smoke in the corners. Bone figures stay readable on pale sky, white spray and lamp light. Drawn once.</summary>
+    void DrawShade(Block b)
+    {
+        _soft ??= new GradientTexture2D { Width = 128, Height = 128, Fill = GradientTexture2D.FillEnum.Radial, FillFrom = new(.5f, .5f), FillTo = new(1, .5f), Gradient = new Gradient { Offsets = [0, .35f, .7f, 1], Colors = [new(.05f, .043f, .036f, .62f), new(.05f, .043f, .036f, .46f), new(.05f, .043f, .036f, .13f), new(.05f, .043f, .036f, 0)] } };
+        var m = _h.M; var z = _h.Size; float k = 1 + (Settings.TextScale - 1) * .5f; void At(float x, float y, float w, float h) => b.DrawTextureRect(_soft, new(x - w * k, y - h * k, w * k * 2, h * k * 2), false);
+        if (!_h.Compact) At(0, 0, m.Place * 3.2f, m.Place * 2.3f); At(z.X, 0, m.Lap * 11, m.Lap * 5); At(0, z.Y, m.Pitch * 25, m.Row * 6.5f + (_h.Compact ? m.Place : 0)); At(z.X, z.Y, m.Speed * 5, m.Speed * 2.7f);
+    }
     float TabH => _h.Panes > 1 ? Ui.Px(_h.M.Tag) * 1.6f : 0;
     void DrawTab(Block b)
     {

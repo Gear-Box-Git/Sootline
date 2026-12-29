@@ -77,7 +77,7 @@ public partial class FxDirector : Node3D
     {
         float gap = _sim.Time - _lastFlash;
         if (gap is >= 0 and < .02f) return Settings.ReducedFlash ? .3f : 1; // parts of one event
-        if (gap is >= 0 and < .42f) return Settings.ReducedFlash ? .1f : .22f;
+        if (gap is >= 0 and < .5f) return Settings.ReducedFlash ? .04f : .08f;
         _lastFlash = _sim.Time; return Settings.ReducedFlash ? .3f : 1;
     }
 

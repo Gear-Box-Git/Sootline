@@ -133,7 +133,9 @@ public partial class HudWorld : Control
             DrawArc(c, rin + band * .5f, 0, Mathf.Tau, 72, hot with { A = (now ? .95f : .34f) * a }, band, true);
         }
         if (!now) DrawArc(c, ring, 0, Mathf.Tau, 80, new Color(0, 0, 0, .3f * a), w + 4, true);
-        DrawArc(c, ring, 0, Mathf.Tau, 80, Ui.Red with { A = a }, w, true);
+        // Red between two pale lines: it has to show on rust, smog and foam alike.
+        if (!now) DrawArc(c, ring, 0, Mathf.Tau, 80, Ui.Bone with { A = a * .9f }, w * 2.1f, true);
+        DrawArc(c, ring, 0, Mathf.Tau, 80, Ui.Red with { A = a }, w * 1.15f, true);
 
         // Where it comes from, seen from above: up is ahead, down is behind.
         var to = r.Pos - me.Pos; var dir = new Vector2(System.Numerics.Vector3.Dot(to, me.Right), -System.Numerics.Vector3.Dot(to, me.Fwd)); dir = dir.LengthSquared() > .01f ? dir.Normalized() : Vector2.Down;

@@ -182,7 +182,7 @@ public partial class CraftVisual : Node3D
         // burners: a finished craft coasts, a wreck goes dark, a hit makes them stutter
         float want = !live ? .12f : c.Finished ? .45f : .28f + .72f * c.Input.Accel * (1 - .8f * c.Input.Brake); if (c.HitSlow > 0 && live) want *= .55f + .45f * Mathf.Sin(_t * 38);
         _throttle = Ease(_throttle, want * (1 - wreck), 9, dt); _turbo = Ease(_turbo, c.TurboOn && live ? 1 : 0, c.TurboOn ? 14 : 6, dt);
-        _charge = Ease(_charge, c.Charged ? .75f + .25f * Mathf.Sin(_t * (Settings.ReducedFlash ? 4 : 26)) : 0, 12, dt);
+        _charge = Ease(_charge, c.Charged ? .75f + .25f * Mathf.Sin(_t * (Settings.ReducedFlash ? 4 : 13)) : 0, 12, dt);
         // protection: a rim pulse under three beats a second, or a steady edge when flashes are reduced
         _blink = Ease(_blink, c.Protect <= 0 || !live ? 0 : Settings.ReducedFlash ? .35f : .5f + .5f * Mathf.Sin(_t * 17), 22, dt);
         SetPower(); _paint.SetShaderParameter(PBlink, _blink); _paint.SetShaderParameter(PCharge, _charge); _donor?.SetShaderParameter(PBlink, _blink);

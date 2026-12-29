@@ -51,6 +51,8 @@ public partial class WorldEnv(WorldContext c) : Node3D
 
     /// <summary>Sets up one player's camera. Pass the pane too for the lens, and the craft for speed and zone.</summary>
     public static void Attach(Camera3D cam, SubViewport port, SubViewportContainer? pane = null, Craft? craft = null) => Current?.Add(cam, port, pane, craft);
+    /// <summary>Developer films step time by hand: seconds per drawn frame, or 0 for the real clock.</summary>
+    public static float Step;
     /// <summary>Lights the sky for a moment. 1 is a strike overhead.</summary>
     public static void Flash(float strength)
     {
@@ -112,9 +114,9 @@ public partial class WorldEnv(WorldContext c) : Node3D
 
     public override void _Process(double delta)
     {
-        float dt = MathF.Min((float)delta, .1f); _clock += dt; RenderingServer.GlobalShaderParameterSet("soot_time", _clock); _c.Pads.Update(dt);
-        // Strikes stutter: bright, dark, bright again, then a slow fade. Reduced flash only swells and fades.
-        _flash = _flash < .004f ? 0 : _flash * MathF.Exp(-dt * (Settings.ReducedFlash ? 2.2f : 5.5f)); float fl = Settings.ReducedFlash ? _flash : _flash * (.72f + .28f * MathF.Sin(_flash / MathF.Max(_peak, .01f) * 24));
+        float dt = Step > 0 ? Step : MathF.Min((float)delta, .1f); _clock += dt; RenderingServer.GlobalShaderParameterSet("soot_time", _clock); _c.Pads.Update(dt);
+        // One bright moment and a slow fade with a faint shiver in it. A real stutter would be four flashes in half a second over the whole screen.
+        _flash = _flash < .004f ? 0 : _flash * MathF.Exp(-dt * (Settings.ReducedFlash ? 2.2f : 5.5f)); float fl = Settings.ReducedFlash ? _flash : _flash * (.94f + .06f * MathF.Sin(_flash / MathF.Max(_peak, .01f) * 24));
         Projection pos = default, vel = default, zone = default; Vector3 mean = default;
         for (int i = 0; i < 4; i++) pos[i] = new(1e7f, 1e7f, 1e7f, 0);
         for (int i = 0; i < _views.Count && i < 4; i++)

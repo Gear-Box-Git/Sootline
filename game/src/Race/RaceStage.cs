@@ -12,11 +12,11 @@ namespace Sootline.Game;
 /// </summary>
 public partial class RaceStage(LaunchArgs args) : Node
 {
-    public static bool Wants(LaunchArgs a) => a.Has("mode") || a.Has("soak") || a.Has("poke");
+    public static bool Wants(LaunchArgs a) => a.Has("mode") || a.Has("soak") || a.Has("poke") || a.Has("flash");
     sealed record Setup(RaceRequest Request, Func<RaceOutcome, string> Settle);
     RaceHost _host = null!; RaceOutcome? _out; readonly Stopwatch _frame = new(); double _worst; int _slow, _count; bool _timing;
 
-    public override void _Ready() { if (args.Has("shot")) Shoot(); else if (args.Has("poke")) Poke(); else Soak(); }
+    public override void _Ready() { if (args.Has("flash")) Flashes(); else if (args.Has("shot")) Shoot(); else if (args.Has("poke")) Poke(); else Soak(); }
     static void Say(string s) => GD.Print("STATS " + s);
     RaceHost Open(Setup s, bool manual)
     {
@@ -103,6 +103,19 @@ public partial class RaceStage(LaunchArgs args) : Node
             GetViewport().GetTexture().GetImage().SavePng(frames == 1 ? path : path.Replace(".png", $"_{n}.png"));
         }
         Say($"clock {v.Sim.Clock:0.00}, places {string.Join(" ", v.Sim.Order.Select(i => v.Sim.Craft[i].PilotId))}"); await Leave();
+    }
+
+    /// <summary>--flash seconds: films from the moment lightning picks a player and counts flashes, with full effects or, with --calm, reduced ones. --storm sets off a hit, a burst or a strike four times a second as well.</summary>
+    async void Flashes()
+    {
+        Settings.Quality = (int)args.Num("quality", 0); Settings.ReducedFlash = args.Has("calm"); var h = Open(Make(0), true); var v = h.View; float len = args.Num("flash", 4); const int Fps = 30; var m = new FlashMeter(Fps);
+        for (int i = 0; i < 60 * 200 && v.Sim.PendingStrike is var (c, _) && !(c >= 0 && v.Sim.Craft[c].Player >= 0); i++) v.FastForward(Tuning.Dt); v.Advance(.2f); for (int i = 0; i < 5; i++) await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw); float t0 = v.Sim.Clock;
+        for (int n = 0; n < len * Fps; n++)
+        {
+            v.Advance(1f / Fps); if (args.Has("storm") && n % 7 == 3) { var me = v.Panes[n / 7 % v.Panes.Length].Craft; var e = new RaceEvent((n / 7 % 3) switch { 0 => Ev.Strike, 1 => Ev.ChargeBurst, _ => Ev.RocketHit }, (me.Index + 1) % v.Sim.Craft.Length, me.Index, 0, me.Pos); v.Fx.On(e); foreach (var p in v.Panes) p.On(e); }
+            WorldEnv.Step = 1f / Fps; await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw); m.Add(GetViewport().GetTexture().GetImage());
+        }
+        Say($"flash {(Settings.ReducedFlash ? "reduced" : "full")}, {v.Panes.Length} panes, from {t0:0.0} s: {m.Report()}"); await Leave();
     }
 
     // ---------------------------------------------------------------- keys

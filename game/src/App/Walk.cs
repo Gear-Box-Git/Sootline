@@ -20,15 +20,17 @@ public partial class Walk(Front f, LaunchArgs args) : Node
     async Task Settle() { await Until(() => !f.Host.Frozen && f.Race == null && !f.Cover.IsQueuedForDeletion(), "a page", 400); await Frames(4); if (_seen.Add(At)) Say($"at {At}"); }
     void Drive(RaceHost h) { _races++; _ = Rush(h); }
     /// <summary>The host may build its world over a few frames, and may want a press after the flag.</summary>
-    async Task Rush(RaceHost h) { while (IsInstanceValid(h) && f.Race == h) { if (h.View is null) { await Frames(1); continue; } h.View.AutoDrive = true; if (h.View.Sim.Over) { await Frames(20); if (IsInstanceValid(h) && f.Race == h) await Tap(Act.Accept); continue; } for (int i = 0; i < 6 && !h.View.Sim.Over; i++) h.View.FastForward(1); await Frames(1); } }
+    async Task Rush(RaceHost h) { while (IsInstanceValid(h) && f.Race == h) { if (h.View is null || _hold) { await Frames(1); continue; } h.View.AutoDrive = true; if (h.View.Sim.Over) { await Frames(20); if (IsInstanceValid(h) && f.Race == h) await Tap(Act.Accept); continue; } for (int i = 0; i < 6 && !h.View.Sim.Over; i++) h.View.FastForward(1); await Frames(1); } }
     /// <summary>Moves the focus to an item by its key, with the arrow keys only.</summary>
     async Task<bool> To(string key) { for (int i = 0; i < 40; i++) { if (f.Host.Top?.Focus?.Key == key) return true; await Tap(Act.MenuDown); } _fail = $"cannot reach {key} on {At}"; return false; }
 
     public async Task<int> Go()
     {
         f.RaceStarted += Drive; f.Quick = true; await Until(() => f.Host.Top is FirstRunScreen, "first run"); await Settle(); await Tap(Act.Accept); await Until(() => f.Host.Top is TitleScreen, "title"); await Settle();
+        string only = args.Get("party", ""); if (only is "all" or "2" or "3" or "4") { if (_fail == "") await Nights(); goto end; }
         if (_fail == "") await Tour(); if (!args.Has("party")) { if (_fail == "") await SeasonRun((int)args.Num("events", 3)); if (_fail == "") await Story(); if (_fail == "") await FreePlay(); } if (_fail == "") await PartyRun();
-        Say($"{(_fail == "" ? "passed" : "FAILED")}: {_races} races, {_seen.Count} pages, {_w.Elapsed.TotalSeconds:0} s"); if (_fail != "") GD.PrintErr("ERROR walk: " + _fail); return _fail == "" ? 0 : 1;
+        if (_fail == "" && args.Has("party")) await Nights();
+        end: Say($"{(_fail == "" ? "passed" : "FAILED")}: {_races} races, {_seen.Count} pages, {_w.Elapsed.TotalSeconds:0} s"); if (_fail != "") GD.PrintErr("ERROR walk: " + _fail); return _fail == "" ? 0 : 1;
     }
     async Task Home() { for (int i = 0; i < 8 && f.Host.Top is not TitleScreen; i++) { await Tap(Act.Back); await Settle(); } if (f.Host.Top is not TitleScreen) _fail = $"Back does not lead home from {At}"; }
     /// <summary>Every line of the main menu opens a page and Back returns to the same line.</summary>

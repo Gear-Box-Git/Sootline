@@ -265,7 +265,7 @@ public partial class HudCentre : Control
     void DrawSplash(float cx, float top)
     {
         float a = Fade(_splashAge, _splashLife, .08f, .35f), e = 1 - Ease(_splashAge / .25f); int big = Ui.PxBig(M.Splash), small = Ui.Px(M.Tag);
-        if (DialOn || _card != null && _h.Panes > 1 || _warnAge < 2.4f && _h.Compact)
+        if (DialOn || top + big * .55f > Size.Y * .34f || _card != null && _h.Panes > 1 || _warnAge < 2.4f && _h.Compact)
         {
             // Something more urgent holds the middle. Say it in one line underneath.
             int s = Ui.Px(M.Tag * 1.1f); float w1 = Ui.Width(Ui.Stencil, _big, s), w2 = _small == "" ? 0 : Ui.Width(Ui.Text, _small, small) + s * .6f, w = w1 + w2 + s * 1.2f; var r = new Rect2(cx - w * .5f, top + 6, w, s * 1.6f);

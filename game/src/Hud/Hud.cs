@@ -84,7 +84,7 @@ public partial class Hud : Control
             case Ev.LapDone when byMe && !Me.Finished && !(Sim.Course.Main.Closed && Me.Lap >= Sim.Laps && Sim.Laps > 1): LapSplash(e.Value); break;
             case Ev.FinalLap when byMe: _centre.Splash("Final lap", SplitText(Me.LastLap), 2.8f); break;
             case Ev.PadTaken when byMe && (PadKind)(int)e.Value != PadKind.Turbo: _corners.Loaded(); break;
-            case Ev.RocketHit when toMe: Note(e.A, e.Value > 0 ? "threw your rocket back" : "hit you", true); break;
+            case Ev.RocketHit when toMe: Note(e.A, e.Value > 0 ? "hit you with your own rocket" : "hit you", true); break;
             case Ev.RocketHit when byMe: Note(e.B, "took your rocket", false); break;
             case Ev.RocketReflected when byMe: _world.Perfect(); Note(e.B, "gets that one back", false); break;
             case Ev.RocketReflected when toMe: Note(e.A, "threw it back at you", true); break;
