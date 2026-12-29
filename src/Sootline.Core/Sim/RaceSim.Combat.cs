@@ -49,7 +49,7 @@ public sealed partial class RaceSim
         var r = new Rocket
         {
             Id = _nextRocket++, Kind = k, Owner = c.Index, Pos = c.Pos + c.Fwd * 4.5f, RouteId = c.RouteId, S = c.S, Lat = c.Lat,
-            Vel = c.Fwd * (baseSpeed + (k == PadKind.Slug ? Tuning.SlugSpeed : Tuning.HoundSpeed) * c.Stats.Rockets)
+            Vel = c.Fwd * (baseSpeed + Tuning.RocketDrop), Top = baseSpeed + (k == PadKind.Slug ? Tuning.SlugSpeed : Tuning.HoundSpeed) * c.Stats.Rockets, Burn = k == PadKind.Slug ? Tuning.SlugBurn : Tuning.HoundBurn
         };
         r.Target = k == PadKind.Hound ? HoundTarget(c) : SlugTarget(c);
         Rockets.Add(r); Emit(Ev.Fired, c.Index, r.Target, (int)k, r.Pos, r.Id);
@@ -92,16 +92,16 @@ public sealed partial class RaceSim
             float speed = r.Vel.Length(); var dir = r.Vel / speed;
             Craft? t = r.Target >= 0 ? Craft[r.Target] : null;
             if (t != null && !t.Active) { r.Target = -1; t = null; }
-            r.TimeToTarget = 99;
+            r.TimeToTarget = 99; if (r.Kind == PadKind.Hound && t != null) r.Top = MathF.Max(r.Top, t.Speed + Tuning.HoundSpeed * .75f);
+            if (r.Burn <= 0) speed = MathF.Max(speed, r.Top); else speed = MathF.Max(speed, MathF.Min(r.Top, speed + r.Burn * dt));
             if (t != null)
             {
                 var to = t.Pos - r.Pos; float dist = to.Length();
                 float closing = Vector3.Dot(r.Vel - t.Vel, to / MathF.Max(.1f, dist));
-                if (closing > 5) r.TimeToTarget = dist / closing;
+                float gain = MathF.Max(0, r.Top - speed); if (closing + gain > 5) r.TimeToTarget = Flight.Time(dist - 2.5f, MathF.Max(0, closing), MathF.Max(0, closing) + gain, r.Burn);
                 if (!r.Warned && r.TimeToTarget < Tuning.WarnTime) { r.Warned = true; Emit(Ev.Warning, r.Owner, r.Target, (int)r.Kind, t.Pos, r.Id); }
                 if (r.Kind == PadKind.Hound)
                 {
-                    speed = MathF.Max(speed, t.Speed + Tuning.HoundSpeed * .75f);
                     Vector3 want;
                     if (dist < 110) want = MathX.SafeNormalize(to + t.Vel * MathF.Min(.4f, dist / speed), dir);
                     else
@@ -174,8 +174,9 @@ public sealed partial class RaceSim
                 if (c.ShieldAge <= Tuning.PerfectWindow)
                 {
                     Emit(Ev.RocketReflected, c.Index, r.Owner, pos: c.Pos, c: r.Id);
-                    var home = MathX.SafeNormalize(owner.Pos - c.Pos, -c.Fwd);
-                    Rockets.Add(new Rocket { Id = _nextRocket++, Kind = PadKind.Hound, Owner = c.Index, Target = r.Owner, Reflected = true, Pos = c.Pos + home * 5, Vel = home * MathF.Max(90, r.Vel.Length() * .8f), RouteId = c.RouteId, S = c.S, Lat = c.Lat });
+                    // It leaves gently and burns up to speed, so the shooter gets a fair look at their own rocket coming home.
+                    var home = MathX.SafeNormalize(owner.Pos - c.Pos, -c.Fwd); float back = MathF.Max(25, Vector3.Dot(c.Vel, home) + 25);
+                    Rockets.Add(new Rocket { Top = MathF.Max(90, r.Vel.Length() * .8f), Burn = Tuning.ReflectBurn, Id = _nextRocket++, Kind = PadKind.Hound, Owner = c.Index, Target = r.Owner, Reflected = true, Pos = c.Pos + home * 5, Vel = home * back, RouteId = c.RouteId, S = c.S, Lat = c.Lat });
                     c.ShieldTank = MathF.Min(c.ShieldCapacity, c.ShieldTank + .4f);
                     return true;
                 }

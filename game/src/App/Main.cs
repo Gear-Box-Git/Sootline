@@ -9,6 +9,7 @@ public partial class Main : Node
     public override void _Ready()
     {
         _args = new LaunchArgs(OS.GetCmdlineUserArgs()); GetTree().AutoAcceptQuit = false;
+        if (ClipStage.Wants(_args)) { AddChild(new ClipStage(_args)); return; }
         if (RaceStage.Wants(_args)) { AddChild(new RaceStage(_args)); return; }
         if (_args.Has("screen") || _args.Has("walk") || !Developer.Any(_args.Has)) { Menus(); return; }
         int players = (int)_args.Num("players", 1);

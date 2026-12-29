@@ -86,7 +86,9 @@ public sealed class Rocket
 {
     public int Id; public PadKind Kind; public int Owner; public int Target = -1; public bool Reflected;
     public Vector3 Pos, Vel; public int RouteId; public float S, Lat, Age; public bool Dead;
-    /// <summary>Seconds until it reaches its target at current closing speed. Large when not closing.</summary>
+    /// <summary>World speed it is burning up to, and how fast it gets there. Zero burn: already there.</summary>
+    public float Top, Burn;
+    /// <summary>Seconds until it reaches its target, counting the speed it has still to gain. Large when not closing.</summary>
     public float TimeToTarget = 99;
     /// <summary>Its target has been sent an Ev.Warning.</summary>
     public bool Warned;

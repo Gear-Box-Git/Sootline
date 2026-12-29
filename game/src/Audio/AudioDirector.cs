@@ -130,6 +130,13 @@ public partial class AudioDirector(RaceView race) : Node
         if (d > 60 && EarOf(a) is { } mine) Own(mine, Sfx.ExplodeFar, .7f, 2, 1.15f); // your own shot landing always reaches you
     }
 
+    /// <summary>A rocket went by without touching: a slap of air on the side it passed.</summary>
+    public void NearMiss(int craft, Vector3 off)
+    {
+        if (EarOf(craft) is not { } e) return; _now = _race.Sim.Time; float pan = PanOf(e, e.C.Pos.G() - off * 3);
+        Shot(Sfx.AirbrakeOn, 1.1f, pan, 3, 1.55f, 0); Shot(Sfx.Launch, .7f, pan, 2, 1.3f, 0);
+    }
+
     // ------------------------------------------------------------------ events. Every Ev has a case: a sound, or silence with a reason.
     public void On(in RaceEvent e)
     {

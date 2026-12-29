@@ -126,7 +126,7 @@ public partial class FxDirector
         {
             // The mast lights up from nothing over the whole warning: a swelling glow and short feelers reaching up.
             float k = 1 - Mathf.Clamp(left / Tuning.StrikeWarn, 0, 1); var t = Pose(target); var tip = t * MastTip(target);
-            Halo(tip, .4f + 1.8f * k * k, A(new(1.5f, 1.45f, 2.9f), .35f + .9f * k), 6 + 12 * k);
+            float mine = _sim.Craft[target].Player >= 0 ? .55f : 1; Halo(tip, (.4f + 1.8f * k * k) * mine, A(new(1.5f, 1.45f, 2.9f), (.35f + .9f * k) * mine), 6 + 12 * k * mine);
             Pool(_sim.Craft[target].Pos.G() - t.Basis.Y * _sim.Craft[target].Height, t.Basis.Y, 4 + 7 * k, A(new(.8f, .8f, 1.7f), .7f * k), 4);
             for (int i = 0; i < 4; i++) { float s = Mathf.Floor(_now * 6 + i * .25f) * 2.3f + i * 13; WriteBolt(tip, tip + new Vector3(Mathf.Sin(s * 3.1f) * 1.4f, .8f + 2.6f * k, Mathf.Cos(s * 5.3f) * 1.4f) * (.3f + k), s, .035f, .3f, 1, 1, 0, .6f + k, A(Violet, .5f + .6f * k)); }
         }
@@ -136,7 +136,8 @@ public partial class FxDirector
             float k = 1 - Mathf.Clamp(c.ChargeLeft / Tuning.ChargeTime, 0, 1), hot = .35f + .65f * k * k; var t = Pose(c.Index); var tip = t * MastTip(c.Index);
             // Breathing speeds up toward the end but stays a swell, never a strobe.
             float breathe = 1 + (Settings.ReducedFlash ? .04f : .16f) * Mathf.Sin(_now * Mathf.Tau * Mathf.Lerp(.7f, 1.9f, k));
-            Halo(tip, (1.0f + 1.35f * hot) * breathe, A(new(1.25f, 1.2f, 2.7f), .55f + .7f * hot), 9);
+            // The driver looks past their own mast for nine seconds, so their ball stays small. Arcs and the light on the road carry the danger.
+            float mine = c.Player >= 0 ? .42f : 1; Halo(tip, (1.0f + 1.35f * hot) * breathe * mine, A(new(1.25f, 1.2f, 2.7f), (.55f + .7f * hot) * (c.Player >= 0 ? .55f : 1)), c.Player >= 0 ? 4 : 9);
             Pool(c.Pos.G() - t.Basis.Y * c.Height, t.Basis.Y, 7 + 5 * hot, A(new(.75f, .75f, 1.7f), (.3f + .6f * hot) * breathe), 4);
             int arcs = 3 + (int)(6 * hot);
             for (int i = 0; i < arcs; i++)

@@ -41,6 +41,24 @@ Hopper Lane has 24 to 31 wall hits a race over eight craft, three times any othe
 
 Allies, 40 races each on Long Acre, Spillway and Hopper Lane: 0 slams on Seven at -3, against 141, 137 and 94 from strangers. Stray rockets: 4, 14 and 7, against 69, 99 and 73.
 
+## Rockets (`threat --races 4`, ten courses)
+
+Time from launch to arrival. The warning starts at the launch, so this is all the time there is to answer.
+
+| Class | Rocket | Arrivals | Under .4 s % | Under .6 s % | Under .8 s % | Median s | 10th percentile s | Hit % |
+|---|---|--:|--:|--:|--:|--:|--:|--:|
+| Rated | Slug | 330 | 1 | 8 | 37 | 0.88 | 0.62 | 64 |
+| Rated | Hound | 317 | 5 | 13 | 40 | 0.90 | 0.52 | 58 |
+| Overdue | Slug | 254 | 3 | 12 | 44 | 0.83 | 0.55 | 70 |
+| Overdue | Hound | 269 | 4 | 14 | 38 | 0.95 | 0.48 | 60 |
+| Unsafe | Slug | 248 | 5 | 15 | 47 | 0.82 | 0.52 | 60 |
+| Unsafe | Hound | 263 | 5 | 11 | 42 | 0.85 | 0.60 | 55 |
+| Unlicensed | Slug | 238 | 5 | 15 | 42 | 0.87 | 0.50 | 65 |
+| Unlicensed | Hound | 239 | 5 | 15 | 36 | 0.98 | 0.53 | 59 |
+
+Before, rockets left at full speed: medians were .27 to .30 s for slugs and .38 to .55 s for hounds, and 92 to 94% of slugs came in under .8 s.
+The price, in `batch --races 10 --grudges` at Rated: about 15% fewer hits, 15% fewer overtakes and 35% fewer wrecks. Race times and average Seven's mean place (3.7) did not move.
+
 ## Parts
 
 Race time saved by +6% of one stat, at Rated, before this change: Speed 5.2%, Pick-up .09%, Grip .05%, Turbo .02%. By act 4 Vex had +11% Speed and Hob -7.5%.
@@ -75,4 +93,5 @@ Scrap: about 3,900 a season for average hands, of which 3,300 was spent.
 | Quick race level | `RivalProfile.Level(Difficulty)` |
 | Season level | `SeasonEvent.RivalSkill`, mapped by `RivalProfile.Level(float, Difficulty)` |
 | Endings | `MetaRules.CoolBelow`, `LetGoFloor`, `RaceSwing` |
+| Time to answer a rocket | `Tuning.RocketDrop`, `SlugBurn`, `HoundBurn`, `ReflectBurn`; how close rivals fire: `RivalPilot.Fight` |
 | Number of duels | `MetaRules.DuelRest`, `DuelAt` |

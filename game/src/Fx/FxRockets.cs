@@ -10,9 +10,11 @@ public partial class FxDirector
     /// <summary>Hounds weave around their true path and settle just before they arrive. Drawing only.</summary>
     static Vector3 Weave(Rocket r, float back)
     {
-        if (r.Kind != PadKind.Hound) return Vector3.Zero;
-        float t = r.Age - back, a = Mathf.Min(t * 2.5f, 1) * Mathf.Clamp(r.TimeToTarget * 1.4f, 0, 1); var f = r.Vel.G().Normalized(); var s = f.Cross(Vector3.Up).Normalized();
-        return (s * Mathf.Sin(t * 8.5f + r.Id * 2.1f) * 1.15f + s.Cross(f) * Mathf.Sin(t * 13f + r.Id) * .45f) * a;
+        // Both kinds leave from a rail beside the hull and slide onto their true path, so the one who fired sees them go.
+        float t = r.Age - back; var rail = Vector3.Zero; if (!r.Reflected) { var fl = r.Vel.G().Normalized(); rail = (fl.Cross(Vector3.Up).Normalized() * (r.Id % 2 == 0 ? 2.7f : -2.7f) + Vector3.Up * .5f) * Mathf.Exp(-t * 3.2f) * Mathf.Clamp(r.TimeToTarget * 3, 0, 1); }
+        if (r.Kind != PadKind.Hound) return rail;
+        float a = Mathf.Min(t * 2.5f, 1) * Mathf.Clamp(r.TimeToTarget * 1.4f, 0, 1); var f = r.Vel.G().Normalized(); var s = f.Cross(Vector3.Up).Normalized();
+        return (s * Mathf.Sin(t * 8.5f + r.Id * 2.1f) * 1.15f + s.Cross(f) * Mathf.Sin(t * 13f + r.Id) * .45f) * a + rail;
     }
 
     void PresentRockets(float alpha)
@@ -43,9 +45,10 @@ public partial class FxDirector
             if (r.Kind == PadKind.Slug)
             {
                 // One ruled line, hot in the middle, with a thin haze.
-                Line(p - f * 1.6f, f * 12, step.Length() * 2.1f, .34f, .30f, A(Mul(g, .75f), .9f), 3);
-                Line(p - f * 1.6f, f * 12, step.Length() * 2.1f, .16f, .75f, A(Mul(SlugGlow, .22f), .8f), 3);
-                if (R() < .6f) Smoke(p - step * R() - f * 2, f * 8, .7f, .32f, 1.6f, A(Grey, .35f));
+                p += Weave(r, 0);
+                Line(p - f * 1.6f, f * 12, step.Length() * 2.1f, .50f, .36f, A(Mul(g, .85f), .95f), 3);
+                Line(p - f * 1.6f, f * 12, step.Length() * 2.1f, .22f, 1.0f, A(Mul(SlugGlow, .24f), .8f), 3);
+                if (R() < .8f) Smoke(p - step * R() - f * 2, f * 8, .7f, .32f, 1.6f, A(Grey, .35f));
             }
             else
             {
@@ -62,9 +65,10 @@ public partial class FxDirector
             foreach (var c in _sim.Craft)
             {
                 if (c.Index == r.Owner || !c.Active) continue;
-                var d = (c.Pos - r.Pos).G(); if (d.LengthSquared() > 81) continue;
+                p = r.Pos.G(); var d = (c.Pos - r.Pos).G(); if (d.LengthSquared() > 81) continue;
                 var rv = v - c.Vel.G(); float t = d.Dot(rv) / Mathf.Max(1, rv.LengthSquared());
                 if (t > 0 || t <= -Tuning.Dt) continue;
+                NearMiss?.Invoke(c.Index, (c.Pos - r.Pos).G());
                 AddCard(0, -1, new(new Basis(f.Cross(Vector3.Up).Normalized(), f, f.Cross(Vector3.Up).Cross(f).Normalized()), p), .4f, 3.6f, .3f, A(Mul(g, .16f), .8f));
                 for (int i = N(9); i > 0; i--) { var o = Dir() * R(.4f, 1.6f); Line(p + o + f * R(-6, 3), v * .55f, R(3, 7), .28f, .05f, A(Mul(Bone, .8f), .6f)); }
             }
@@ -73,11 +77,11 @@ public partial class FxDirector
 
     void OnFired(in RaceEvent e)
     {
-        var c = _sim.Craft[e.A]; Ground(c); var f = c.Fwd.G(); var v = c.Vel.G(); var p = c.Pos.G() + f * 4.2f; bool slug = (PadKind)(int)e.Value == PadKind.Slug; var g = slug ? SlugGlow : HoundGlow;
+        var c = _sim.Craft[e.A]; Ground(c); var f = c.Fwd.G(); var v = c.Vel.G(); float rail = e.C % 2 == 0 ? 2.5f : -2.5f; var p = c.Pos.G() + f * 3.6f + c.Right.G() * rail + c.Up.G() * .4f; bool slug = (PadKind)(int)e.Value == PadKind.Slug; var g = slug ? SlugGlow : HoundGlow;
         float fl = Flash();
-        AddCard(6, c.Index, Off(0, .1f, -4.4f), slug ? 1.5f : 1.1f, slug ? 2.2f : 1.5f, .10f, A(g, .55f * fl)); Light(c.Index, new(0, 1, -6), Mul(g, .3f), 4 * fl, 14, .18f);
+        AddCard(6, c.Index, Off(rail, .5f, -3.6f), slug ? 1.7f : 1.3f, slug ? 2.8f : 2.0f, .16f, A(g, .75f * fl)); Light(c.Index, new(rail, 1, -5), Mul(g, .3f), 4 * fl, 14, .18f);
         AddDecal(1, p - _gn * c.Height, _gn, 6, .16f, A(g, (slug ? .3f : .12f) * fl));
-        if (slug) { AddCard(0, c.Index, Hoop(-4.6f, .1f), .3f, 2.0f, .22f, A(Mul(g, .5f), .9f)); for (int i = N(14); i > 0; i--) Spark(p, v + f * R(10, 50) + Dir() * 7, R(.12f, .3f), .045f, .04f, Hot); }
+        if (slug) { AddCard(0, c.Index, new Transform3D(Basis.Identity, new(rail, 0, 0)) * Hoop(-4.2f, .4f), .3f, 2.0f, .22f, A(Mul(g, .5f), .9f)); for (int i = N(14); i > 0; i--) Spark(p, v + f * R(10, 50) + Dir() * 7, R(.12f, .3f), .045f, .04f, Hot); }
         for (int i = N(slug ? 5 : 12); i > 0; i--) Smoke(p + Dir() * .3f, v * R(.75f, .97f) + Dir() * (slug ? 3 : 5), R(.4f, .9f), R(.5f, .8f), 1.8f, A(slug ? Grey : Soot * 1.8f, .7f), slug ? 0 : .8f);
     }
 

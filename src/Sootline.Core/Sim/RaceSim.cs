@@ -276,7 +276,9 @@ public sealed partial class RaceSim
             {
                 c.Pos -= f.Right * (c.Lat - side * limit); c.Lat = side * limit;
                 float into = Vector3.Dot(c.Vel, f.Right) * side;
-                if (into > 0)
+                // Over a gap there is no wall to see. The craft is held in line for the landing, at no cost.
+                if (into > 0 && f.Kind == SurfaceKind.Gap) c.Vel -= f.Right * (side * into);
+                else if (into > 0)
                 {
                     c.Vel -= f.Right * (side * into * (1 + Tuning.WallBounce));
                     float scrub = MathX.Clamp01(into / 45f);
@@ -290,9 +292,13 @@ public sealed partial class RaceSim
                 }
             }
         }
-        foreach (var o in Course.Obstacles)
+        for (int k = 0; k < Course.Obstacles.Length; k++)
         {
-            float dx = c.Pos.X - o.Pos.X, dz = c.Pos.Z - o.Pos.Z, rr = o.Radius + Tuning.CraftRadius;
+            var o = Course.Obstacles[k]; var at = o.Pos;
+            // A row of hull sections is one straight-sided wreck, not a string of drums: measure from the line that joins them.
+            if (k > 0 && o.Look == "hull" && Course.Obstacles[k - 1] is { Look: "hull" } q && Vector3.DistanceSquared(q.Pos, o.Pos) < o.Radius * o.Radius * 4.84f)
+            { var ab = q.Pos - o.Pos; at += ab * MathX.Clamp01(((c.Pos.X - o.Pos.X) * ab.X + (c.Pos.Z - o.Pos.Z) * ab.Z) / MathF.Max(.01f, ab.X * ab.X + ab.Z * ab.Z)); }
+            float dx = c.Pos.X - at.X, dz = c.Pos.Z - at.Z, rr = o.Radius + Tuning.CraftRadius;
             float d2 = dx * dx + dz * dz;
             if (d2 > rr * rr || d2 < 1e-4f || c.Pos.Y > o.Pos.Y + o.Height || c.Pos.Y < o.Pos.Y - 12) continue;
             float d = MathF.Sqrt(d2); var nn = new Vector3(dx / d, 0, dz / d);

@@ -182,6 +182,28 @@ public static class SumpModels
         var k = new K(); k.Tube(new(0, -.7f, 0), new(0, .35f, 0), 1f, 1.15f, 10, K.Black); var c = left ? Port : Starboard; if (left) k.Tube(new(0, .35f, 0), new(0, 2.1f, 0), .6f, .6f, 8, c); else k.Tube(new(0, .35f, 0), new(0, 2.3f, 0), .85f, .15f, 8, c);
         k.Beam(new(0, 2, 0), new(0, 3, 0), .14f, K.Iron); k.Box(new(0, 3.2f, 0), new(.55f, .55f, .55f), left ? PortLamp : StarLamp); return k.Build();
     }
+    /// <summary>Amber means a turn-off, on water as on land. Small lit mark along the edge of an alternate route.</summary>
+    public static readonly Color Amber = new(.62f, .33f, .03f, 0), AmberLamp = new(1f, .55f, .10f, 1);
+    public static ArrayMesh TurnBuoy()
+    {
+        var k = new K(); k.Tube(new(0, -.7f, 0), new(0, .35f, 0), 1f, 1.15f, 10, K.Black); k.Tube(new(0, .35f, 0), new(0, 2.4f, 0), .3f, .3f, 8, Amber); k.Box(new(0, 2.7f, 0), new(1.1f, .5f, 1.1f), Amber); k.Beam(new(0, 2.9f, 0), new(0, 3.3f, 0), .14f, K.Iron); k.Box(new(0, 3.5f, 0), new(.55f, .55f, .55f), AmberLamp); return k.Build();
+    }
+    /// <summary>Floating gantry over the mouth of an alternate route: two lit posts and three lit arrows that point the way in. side is 1 for right.</summary>
+    public static ArrayMesh TurnGantry(float half, float side)
+    {
+        var k = new K(); const float h = 11; foreach (float x in new[] { -half, half })
+        {
+            k.Tube(new(x, -3, 0), new(x, 1.1f, 0), 2.1f, 2.1f, 12, K.Black); for (int i = 0; i < 5; i++) k.Tube(new(x, 1.1f + i * 2, 0), new(x, 3.1f + i * 2, 0), .75f, .75f, 10, i % 2 == 0 ? Amber : K.Black);
+            k.Box(new(x, 6, .85f), new(.3f, 8, .2f), AmberLamp); k.Box(new(x, h + 1.2f, 0), new(1.3f, 1.3f, 1.3f), AmberLamp);
+        }
+        k.Beam(new(-half, h, 0), new(half, h, 0), .9f, K.Iron); k.Beam(new(-half, h - 1.6f, 0), new(half, h - 1.6f, 0), .4f, K.Iron);
+        for (int i = -1; i <= 1; i++)
+        {
+            Vector3 P(float a, float b) => new(i * 3.6f + side * a, h + 2.6f + b, .2f); void Face(Vector3 a, Vector3 b, Vector3 d, Vector3 e) { k.Quad(a, b, d, e, AmberLamp); k.Quad(e, d, b, a, AmberLamp); }
+            Face(P(-1.2f, 1.7f), P(.1f, 1.7f), P(1.5f, 0), P(.2f, 0)); Face(P(.2f, 0), P(1.5f, 0), P(.1f, -1.7f), P(-1.2f, -1.7f));
+        }
+        return k.Build();
+    }
     /// <summary>Sign above the next gate, flat and facing +Z. Left: one solid block arrow. Right: a hollow double arrow. Both point into the gap.</summary>
     public static ArrayMesh NextSign(bool left)
     {
