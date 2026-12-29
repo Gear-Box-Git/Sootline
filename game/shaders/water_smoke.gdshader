@@ -12,7 +12,7 @@ void vertex() {
 void fragment() {
 	float t = 1.0 - UV.y, x = UV.x * 2.0 - 1.0; vec2 q = vec2(x * (0.5 + t), pow(t, 0.7) * 4.5 - TIME * 0.16) + v_s;
 	float n = air_fbm(q * 1.5, 4), m = air_fbm(q * 3.6 + n * 1.4, 3); float d = smoothstep(1.0, 0.0, abs(x) + (n - 0.45) * 1.3);
-	float a = d * smoothstep(0.22, 0.62, n * 0.6 + m * 0.5) * (1.0 - smoothstep(0.35, 1.0, t)) * smoothstep(0.0, 0.05, t);
+	float a = d * smoothstep(0.18, 0.52, n * 0.6 + m * 0.5) * (1.0 - smoothstep(0.35, 1.0, t)) * smoothstep(0.0, 0.05, t);
 	vec3 v = normalize(v_w - CAMERA_POSITION_WORLD); float dist = length(v_w - CAMERA_POSITION_WORLD), lit = pow(max(dot(v, SUN), 0.0), 4.0);
-	vec3 c = mix(vec3(0.030, 0.034, 0.031), vec3(0.24, 0.18, 0.10), lit * 0.8) * (0.7 + m * 0.7); ALBEDO = mix(c, air_haze(v), air_fog(dist) * 0.75); ALPHA = a * 0.72 * (1.0 - air_fog(dist) * 0.5); FOG = vec4(0.0);
+	vec3 c = mix(vec3(0.030, 0.034, 0.031), vec3(0.24, 0.18, 0.10), lit * 0.8) * (0.7 + m * 0.7); ALBEDO = mix(c, air_haze(v), air_fog(dist) * 0.75); ALPHA = min(a * 1.25, 0.9) * (1.0 - air_fog(dist) * 0.5); FOG = vec4(0.0);
 }

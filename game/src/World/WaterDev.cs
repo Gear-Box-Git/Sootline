@@ -6,17 +6,18 @@ namespace Sootline.Game;
 /// <summary>
 /// Developer switches for judging the sea. Never active in play.
 /// --wall "ahead,age[,spent]" raises a wall in front of the first craft. --eye "x,y,z,tx,ty,tz" puts the camera at an
-/// offset from that craft (right, up, forward) and looks at another. --watercheck compares drawn height with physics.
+/// offset from that craft (right, up, forward) and looks at another. --watercheck compares drawn height with physics. --waterstats prints upload cost.
 /// </summary>
 public partial class WaterDev(RaceSim sim, WaterView view, ShaderMaterial mat) : Node
 {
-    readonly LaunchArgs _a = new(OS.GetCmdlineUserArgs()); int _frame; SubViewport? _probe;
-    public static bool Wanted => new LaunchArgs(OS.GetCmdlineUserArgs()) is var a && (a.Has("wall") || a.Has("eye") || a.Has("watercheck"));
+    readonly LaunchArgs _a = new(OS.GetCmdlineUserArgs()); int _frame, _sent; double _ms, _worst; SubViewport? _probe;
+    public static bool Wanted => new LaunchArgs(OS.GetCmdlineUserArgs()) is var a && (a.Has("wall") || a.Has("eye") || a.Has("watercheck") || a.Has("waterstats"));
     float[] Nums(string k) => [.. _a.Get(k, "").Split(',').Select(s => float.Parse(s, CultureInfo.InvariantCulture))];
     public override void _Ready() { ProcessPriority = 100; if (_a.Has("watercheck")) { view.GetNode<Node3D>("WallSpray").Visible = false; Probe(); } }
     public override void _Process(double delta)
     {
         var c = sim.Craft[0]; _frame++;
+        if (_a.Has("waterstats")) { if (_frame > 5) { _sent += view.Sent; _ms += view.SendMs; _worst = Math.Max(_worst, view.SendMs); } if (_frame % 60 == 0) GD.Print($"waterstats: frame {_frame}, tiles {_sent / (_frame - 5f):F1}, upload {_ms / (_frame - 5):F3} ms, worst {_worst:F3} ms, race time {sim.Clock:F1}"); return; }
         Node n = this; while (n is not RaceView) n = n.GetParent();
         if (_a.Has("watercheck") && _frame == 1) { ((RaceView)n).FastForward(_a.Num("skip", 60)); ((RaceView)n).Paused = true; return; }
         ((RaceView)n).Paused = true;

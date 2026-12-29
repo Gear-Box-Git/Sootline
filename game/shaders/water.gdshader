@@ -49,14 +49,15 @@ void fragment() {
 	// Foam: fresh trails from the field, a thin line along sharp crests, and everything the wall tears loose.
 	float lace = mix(texture(u_detail, p / 7.7 + r1 * 0.05).b, d2.b, 0.35), grain = mix(d3.a, d2.a, 0.5);
 	lace = mix(lace, grain, wall.x > 0.05 ? smoothstep(0.2, 1.0, wall.x) : 0.25);
-	float crest = smoothstep(0.55, 1.5, high) * smoothstep(0.008, 0.045, -bend) * 0.62;
+	float crest = smoothstep(0.55, 1.5, high) * smoothstep(0.0010, 0.0060, -bend) * 0.66;
 	float cover = clamp(mid.y * 0.80 + crest, 0.0, 1.0);
-	float wallness = 0.0;
+	float wallness = 0.0, torn = 0.5;
 	if (wall.x > 0.05) {
 		wallness = smoothstep(0.4, 2.0, wall.x);
 		// Streaks run down the face from the lip; the lip itself is solid.
 		vec2 fall = vec2(wall.z * 0.085 + r1.x * 0.012, wall.x * 0.016 - t * 0.10);
 		float veins = texture(u_detail, fall).a * 0.62 + texture(u_detail, fall * vec2(2.9, 2.1) + 0.37).a * 0.48;
+		torn = veins;
 		float lip = smoothstep(0.80 - 0.14 * veins, 0.99, wall.y);
 		cover = max(cover, clamp(lip * 1.25 + (smoothstep(0.30, 0.95, wall.y) * 0.85 + smoothstep(0.22, 0.03, wall.y) * 0.45) * smoothstep(0.50, 0.80, veins), 0.0, 1.0) * wallness);
 	}
@@ -80,8 +81,11 @@ void fragment() {
 	bow = mix(vec3(dot(bow, vec3(0.333))), bow, 0.55);
 	col += (bow - 0.42) * film * (0.006 + 0.055 * fres);
 
-	vec3 bone = vec3(0.56, 0.56, 0.50) * mix(0.55, 1.0, grain);
-	vec3 lit = air_haze(normalize(N + vec3(0.0, 0.5, 0.0))) * 0.8 + 0.03;
+	vec3 bone = mix(vec3(0.20, 0.25, 0.215), vec3(0.62, 0.61, 0.54), smoothstep(0.22, 0.75, mix(grain, torn, wallness * 0.6))) * mix(1.0, 0.62 + 0.38 * smoothstep(0.35, 0.95, wall.y), wallness);
+	vec3 Nf = normalize(N + vec3(d3.r - 0.5, 0.0, d3.g - 0.5) * 1.6 + vec3(d2.r - 0.5, 0.0, d2.g - 0.5) * 1.2);
+	vec3 lit = air_haze(normalize(Nf + vec3(0.0, 0.35, 0.0))) * 0.62 + vec3(0.55, 0.45, 0.28) * max(dot(Nf, SUN), 0.0) + 0.03;
+	// Light also soaks through torn water, so a crest against the sun glows instead of going black.
+	lit += vec3(0.42, 0.40, 0.27) * (0.25 + pow(max(dot(-V, SUN), 0.0), 2.0)) * (wallness * smoothstep(0.3, 1.0, wall.y) + 0.22);
 	col = mix(col, bone * lit, foam);
 
 	// Sun path: broken into sparks by the ripples.
