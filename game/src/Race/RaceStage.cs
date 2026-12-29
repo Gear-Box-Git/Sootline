@@ -8,18 +8,19 @@ namespace Sootline.Game;
 /// --mode race|duel|elimination|teams|timeattack|practice|party|partyduel|season N|seasonduel, with --race, --class, --players, --laps, --seed.
 /// --shot file.png with --at seconds, --frames, --every. Also --intro s (fly-by at s), --pause (menu open), --again (restart first), --fastghost (a ghost one class up, to see it from behind).
 /// --soak N runs N races to the end and prints what each leaves behind. --rush K runs K ticks per frame, --restarts K restarts each race K times.
+/// --drive leaves player craft to the keyboard or, untouched, on the grid. --poke presses real keys through skip, pause, lost pad, restart and quit, and says what failed.
 /// </summary>
 public partial class RaceStage(LaunchArgs args) : Node
 {
-    public static bool Wants(LaunchArgs a) => a.Has("mode") || a.Has("soak");
+    public static bool Wants(LaunchArgs a) => a.Has("mode") || a.Has("soak") || a.Has("poke");
     sealed record Setup(RaceRequest Request, Func<RaceOutcome, string> Settle);
     RaceHost _host = null!; RaceOutcome? _out; readonly Stopwatch _frame = new(); double _worst; int _slow, _count; bool _timing;
 
-    public override void _Ready() { if (args.Has("shot")) Shoot(); else Soak(); }
+    public override void _Ready() { if (args.Has("shot")) Shoot(); else if (args.Has("poke")) Poke(); else Soak(); }
     static void Say(string s) => GD.Print("STATS " + s);
     RaceHost Open(Setup s, bool manual)
     {
-        _out = null; _host = new RaceHost(s.Request) { Auto = !args.Has("drive"), Manual = manual, Rush = manual ? 0 : (int)args.Num("rush", 0) };
+        _out = null; _host = new RaceHost(s.Request) { Auto = !args.Has("drive") && !args.Has("poke"), Manual = manual, Rush = manual ? 0 : (int)args.Num("rush", 0) };
         _host.Built += () => _host.View.Ticked += s => { foreach (var e in s.Events) if (e.Kind == Ev.Arrived) Say($"{s.Craft[e.A].PilotId} arrived at {s.Clock:0.0} s, place {s.Craft[e.A].Place}, {s.Craft[e.A].Progress - s.Craft[e.B].Progress:0} m ahead"); };
         _host.Done += o => { _out = o; try { Say(s.Settle(o)); } catch (Exception e) { GD.PushError(e.ToString()); GetTree().Quit(1); } _ended?.TrySetResult(); }; AddChild(_host); return _host;
     }
@@ -102,6 +103,31 @@ public partial class RaceStage(LaunchArgs args) : Node
             GetViewport().GetTexture().GetImage().SavePng(frames == 1 ? path : path.Replace(".png", $"_{n}.png"));
         }
         Say($"clock {v.Sim.Clock:0.00}, places {string.Join(" ", v.Sim.Order.Select(i => v.Sim.Craft[i].PilotId))}"); await Leave();
+    }
+
+    // ---------------------------------------------------------------- keys
+    async System.Threading.Tasks.Task Key(Key k)
+    {
+        for (int down = 1; down >= 0; down--) { Input.ParseInputEvent(new InputEventKey { PhysicalKeycode = k, Keycode = k, Pressed = down == 1 }); await Frames(3); }
+    }
+    async System.Threading.Tasks.Task<bool> Until(Func<bool> ok, double seconds) { var t = Stopwatch.StartNew(); while (!ok() && t.Elapsed.TotalSeconds < seconds) await Frames(1); return ok(); }
+    async void Poke()
+    {
+        int bad = 0; void Check(string what, bool ok) { if (!ok) bad++; Say($"{(ok ? "ok  " : "FAIL")} {what}"); }
+        try
+        {
+            var h = Open(Make(0), false); Check("the world gets built", await Until(() => h.View != null, 60)); var v = h.View!; var t = Stopwatch.StartNew();
+            Check("the fly-by starts", await Until(() => WorldEnv.FreeLook, 60)); await Frames(5); await Key(Godot.Key.Space); Check("a key skips the fly-by", h.Racing && !WorldEnv.FreeLook && v.Panes[0].Hud.Visible);
+            await Until(() => v.Sim.Clock > .5f, 20); await Key(Godot.Key.Escape); float c = v.Sim.Clock; await Frames(30); Check("Escape stops the race", v.Frozen && v.Sim.Clock == c);
+            await Key(Godot.Key.Escape); Check("Escape again counts back in", v.Holds == PauseWhy.Resume && v.Sim.Clock == c); t.Restart(); Check($"and the race goes on", await Until(() => v.Sim.Clock > c, 4)); Say($"counted in for {t.Elapsed.TotalSeconds:0.0} s");
+            await Frames(10); PlayerInput.OnPadDemo(); await Frames(2); c = v.Sim.Clock; await Frames(20); Check("a lost pad stops the race", (v.Holds & PauseWhy.Pad) != 0 && v.Sim.Clock == c);
+            await Key(Godot.Key.Space); Check("any button brings the player back", (v.Holds & PauseWhy.Pad) == 0); Check("and the race goes on", await Until(() => v.Sim.Clock > c, 4));
+            h.Notification((int)NotificationApplicationFocusOut); await Frames(2); Check("losing focus stops the race", (v.Holds & PauseWhy.Menu) != 0);
+            await Key(Godot.Key.Down); await Key(Godot.Key.Enter); Check("the menu restarts", h.Racing && v.Sim.Clock < 0 && !v.Frozen); Check("and the race starts", await Until(() => v.Sim.Clock > .3f, 8));
+            await Key(Godot.Key.Escape); await Key(Godot.Key.Down); await Key(Godot.Key.Down); await Key(Godot.Key.Enter); Check("the menu leaves", _out is { Exit: RaceExit.Quit, Rows: null });
+        }
+        catch (Exception e) { GD.PushError(e.ToString()); bad++; }
+        Say(bad == 0 ? "poke passed" : $"poke FAILED {bad}"); await Leave();
     }
 
     // ---------------------------------------------------------------- soak
