@@ -39,7 +39,7 @@ public partial class ScreenHost : CanvasLayer
     }
     void Enter(Screen s, int from)
     {
-        if (s.GetParent() == null) _pages.AddChild(s); if (s.GetChildCount() == 0) s.Make(); else s.Rebuild(); s.Visible = true; s.Modulate = new(1, 1, 1, 0); s.Position = Vector2.Zero;
+        s.Visible = true; if (s.GetParent() == null) _pages.AddChild(s); if (s.GetChildCount() == 0) s.Make(); else s.Rebuild(); s.Modulate = new(1, 1, 1, 0); s.Position = Vector2.Zero;
         float slide = Settings.ReducedShake || s.Overlay ? 0 : 34 * from; s.OffsetLeft = s.OffsetRight = slide; var t = s.CreateTween().SetParallel().SetEase(Tween.EaseType.Out).SetTrans(Tween.TransitionType.Cubic); t.TweenProperty(s, "modulate:a", 1f, .16); t.TweenProperty(s, "offset_left", 0f, .24); t.TweenProperty(s, "offset_right", 0f, .24);
     }
     static void Leave(Screen s, bool gone)
