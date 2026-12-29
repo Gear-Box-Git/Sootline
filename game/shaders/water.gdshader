@@ -47,17 +47,18 @@ void fragment() {
 	float nv = max(dot(N, V), 0.0);
 
 	// Foam: fresh trails from the field, a thin line along sharp crests, and everything the wall tears loose.
-	float lace = mix(d2.b, d1.b, 0.45), grain = mix(d3.a, d2.a, 0.5);
+	float lace = mix(texture(u_detail, p / 7.7 + r1 * 0.05).b, d2.b, 0.35), grain = mix(d3.a, d2.a, 0.5);
+	lace = mix(lace, grain, wall.x > 0.05 ? smoothstep(0.2, 1.0, wall.x) : 0.25);
 	float crest = smoothstep(0.55, 1.5, high) * smoothstep(0.008, 0.045, -bend) * 0.62;
 	float cover = clamp(mid.y * 0.80 + crest, 0.0, 1.0);
 	float wallness = 0.0;
 	if (wall.x > 0.05) {
 		wallness = smoothstep(0.4, 2.0, wall.x);
 		// Streaks run down the face from the lip; the lip itself is solid.
-		vec2 fall = vec2(wall.z * 0.16, wall.x * 0.05 - t * 0.35);
-		float veins = texture(u_detail, fall).a * 0.6 + texture(u_detail, fall * vec2(2.7, 1.6)).b * 0.55;
-		float lip = smoothstep(0.80, 0.985, wall.y);
-		cover = max(cover, clamp(lip * 1.25 + (smoothstep(0.42, 0.95, wall.y) * 0.7 + smoothstep(0.25, 0.02, wall.y) * 0.5) * smoothstep(0.42, 0.78, veins), 0.0, 1.0) * wallness);
+		vec2 fall = vec2(wall.z * 0.085 + r1.x * 0.012, wall.x * 0.016 - t * 0.10);
+		float veins = texture(u_detail, fall).a * 0.62 + texture(u_detail, fall * vec2(2.9, 2.1) + 0.37).a * 0.48;
+		float lip = smoothstep(0.80 - 0.14 * veins, 0.99, wall.y);
+		cover = max(cover, clamp(lip * 1.25 + (smoothstep(0.30, 0.95, wall.y) * 0.85 + smoothstep(0.22, 0.03, wall.y) * 0.45) * smoothstep(0.50, 0.80, veins), 0.0, 1.0) * wallness);
 	}
 	float foam = smoothstep(1.0 - cover, 1.35 - cover, lace * 0.62 + grain * 0.5) * smoothstep(0.02, 0.12, cover);
 	foam = max(foam, smoothstep(0.72, 1.0, cover) * (0.62 + 0.38 * grain));
@@ -73,10 +74,11 @@ void fragment() {
 	vec3 col = mix(body, mirror, fres);
 
 	// Oil film: thin interference colours in wandering patches, only where the water lies slick.
-	float film = smoothstep(0.62, 0.86, slick + r1.x * 0.12) * (1.0 - foam) * exp(-dist * 0.006) * (1.0 - wallness * 0.6);
+	float film = smoothstep(0.70, 0.95, slick + r1.x * 0.16) * (1.0 - foam) * exp(-dist * 0.006) * (1.0 - wallness * 0.6);
 	float shade = air_noise(p * 0.11 + r1 * 0.8) * 2.6 + nv * 2.2;
 	vec3 bow = 0.5 + 0.5 * cos(TAU * (shade + vec3(0.0, 0.33, 0.63)));
-	col += (bow - 0.35) * film * (0.018 + 0.10 * fres);
+	bow = mix(vec3(dot(bow, vec3(0.333))), bow, 0.55);
+	col += (bow - 0.42) * film * (0.006 + 0.055 * fres);
 
 	vec3 bone = vec3(0.56, 0.56, 0.50) * mix(0.55, 1.0, grain);
 	vec3 lit = air_haze(normalize(N + vec3(0.0, 0.5, 0.0))) * 0.8 + 0.03;
@@ -84,12 +86,14 @@ void fragment() {
 
 	// Sun path: broken into sparks by the ripples.
 	vec3 H = normalize(V + SUN); float nh = max(dot(N, H), 0.0);
-	float spark = pow(nh, 420.0) * 7.0 + pow(nh, 60.0) * 0.38;
+	// Glints flicker where the finest ripples happen to face the sun.
+	float glint = smoothstep(0.60, 0.86, d3.a * 0.55 + d2.a * 0.55 + sin(t * 3.0 + d1.a * 40.0) * 0.05);
+	float spark = pow(nh, 300.0) * (0.5 + 5.0 * glint) + pow(nh, 36.0) * (0.05 + 0.55 * glint);
 	col += vec3(1.0, 0.86, 0.58) * spark * (1.0 - foam * 0.85) * smoothstep(-0.02, 0.12, dot(N, SUN) + 0.05);
 
 	ALBEDO = mix(vec3(0.012, 0.018, 0.014), bone, foam);
 	NORMAL = normalize((VIEW_MATRIX * vec4(N, 0.0)).xyz);
-	ROUGHNESS = mix(0.22, 0.9, foam); SPECULAR = 0.35; METALLIC = 0.0;
+	ROUGHNESS = mix(0.35, 0.9, foam); SPECULAR = 0.12; METALLIC = 0.0;
 	EMISSION = col;
 	FOG = vec4(air_haze(vec3(-V.x, 0.0, -V.z)), air_fog(dist));
 	if (u_probe) { ALBEDO = vec3(0.0); SPECULAR = 0.0; EMISSION = vec3((v_world.y + 16.0) / 32.0, 0.0, 0.0); FOG = vec4(0.0); }

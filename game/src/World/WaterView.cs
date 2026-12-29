@@ -13,6 +13,7 @@ public partial class WaterView : Node3D
     readonly RaceSim _sim; readonly WaterField _w; readonly ShaderMaterial _mat;
     readonly Texture2DArray _grid = new(); readonly Image[] _images = new Image[Side * Side];
     readonly byte[] _bytes = new byte[Edge * Edge * 4]; readonly bool[] _dirty = new bool[Side * Side];
+    readonly List<ShaderMaterial> _readers = []; readonly System.Half[] _collar = new System.Half[WaterField.N * WaterField.N];
     readonly Vector4[] _wallA = new Vector4[8], _wallB = new Vector4[8];
     readonly WaterDev? _dev; int _next; float _lastTime = -1; double _shown;
     /// <summary>Surface time being drawn, between the last two ticks. Floating scenery uses it too.</summary>
@@ -28,16 +29,32 @@ public partial class WaterView : Node3D
         var layers = new Godot.Collections.Array<Image>();
         for (int i = 0; i < _images.Length; i++) { Fill(i); layers.Add(_images[i] = Image.CreateFromData(Edge, Edge, false, Image.Format.Rgh, _bytes)); }
         _grid.CreateFromImages(layers);
-        _mat.SetShaderParameter("u_grid", _grid); _mat.SetShaderParameter("u_detail", WaterDetail.Texture);
-        _mat.SetShaderParameter("u_origin", new Vector2(_w.Origin.X, _w.Origin.Y)); _mat.SetShaderParameter("u_cell", _w.Cell);
-        _mat.SetShaderParameter("u_base", _w.BaseY); _mat.SetShaderParameter("u_cap", Tuning.WaveCap); _mat.SetShaderParameter("u_wall_half", Tuning.WallHalfWidth);
-        _mat.SetShaderParameter("u_swells", WaterField.Swells.Select(s => new Vector4(s.X, s.Y, s.Z, s.W)).ToArray());
+        _mat.SetShaderParameter("u_detail", WaterDetail.Texture); Share(_mat);
         AddChild(new MeshInstance3D { Mesh = RingMesh(), MaterialOverride = _mat, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, CustomAabb = new Aabb(new(-20000, -60, -20000), new(40000, 160, 40000)) });
         AddChild(new WallSpray(this));
         if (WaterDev.Wanted) AddChild(_dev = new WaterDev(sim, this, _mat));
         Push();
     }
 
+    /// <summary>Lets another material read the live surface through water_field.gdshaderinc, so its vertices can float.</summary>
+    public ShaderMaterial Share(ShaderMaterial m)
+    {
+        m.SetShaderParameter("u_grid", _grid); m.SetShaderParameter("u_origin", new Vector2(_w.Origin.X, _w.Origin.Y)); m.SetShaderParameter("u_cell", _w.Cell);
+        m.SetShaderParameter("u_base", _w.BaseY); m.SetShaderParameter("u_cap", Tuning.WaveCap); m.SetShaderParameter("u_wall_half", Tuning.WallHalfWidth);
+        m.SetShaderParameter("u_swells", WaterField.Swells.Select(s => new Vector4(s.X, s.Y, s.Z, s.W)).ToArray());
+        _readers.Add(m); return m;
+    }
+    /// <summary>Permanent foam where the sea breaks against something solid. Call before the first frame.</summary>
+    public void Collar(Vector2 at, float radius)
+    {
+        float reach = radius + 5; int N = WaterField.N;
+        for (int z = I(at.Y - reach - _w.Origin.Y); z <= I(at.Y + reach - _w.Origin.Y); z++) for (int x = I(at.X - reach - _w.Origin.X); x <= I(at.X + reach - _w.Origin.X); x++)
+            {
+                float d = new Vector2(_w.Origin.X + (x + .5f) * _w.Cell - at.X, _w.Origin.Y + (z + .5f) * _w.Cell - at.Y).Length() - radius;
+                _collar[z * N + x] = System.Half.Max(_collar[z * N + x], (System.Half)(.72f * (1 - MathX.SmoothStep(.5f, 5f, d))));
+            }
+        int I(float m) => Math.Clamp((int)(m / _w.Cell), 0, WaterField.N - 1);
+    }
     public WaterField Field => _w;
     public override void _Process(double delta)
     {
@@ -49,16 +66,19 @@ public partial class WaterView : Node3D
 
     void Push()
     {
-        _mat.SetShaderParameter("u_time_s", ShownTime); _mat.SetShaderParameter("u_swell", _w.SwellAmp);
         int n = Math.Min(8, _w.Walls.Count);
         for (int i = 0; i < n; i++)
         {
             var w = _w.Walls[i];
             _wallA[i] = new(w.Pos.X, w.Pos.Y, w.Dir.X, w.Dir.Y); _wallB[i] = new(WaterField.WallAmp(w), WaterField.WallThick(w), w.Age, w.Spent ? w.SpentAge : -1);
         }
-        _mat.SetShaderParameter("u_walls", n);
-        if (n > 0) { _mat.SetShaderParameter("u_wall_a", _wallA); _mat.SetShaderParameter("u_wall_b", _wallB); }
+        foreach (var m in _readers)
+        {
+            m.SetShaderParameter(UTime, ShownTime); m.SetShaderParameter(USwell, _w.SwellAmp); m.SetShaderParameter(UWalls, n);
+            if (n > 0) { m.SetShaderParameter(UWallA, _wallA); m.SetShaderParameter(UWallB, _wallB); }
+        }
     }
+    static readonly StringName UTime = "u_time_s", USwell = "u_swell", UWalls = "u_walls", UWallA = "u_wall_a", UWallB = "u_wall_b";
 
     void Send()
     {
@@ -87,11 +107,11 @@ public partial class WaterView : Node3D
     void Fill(int tile)
     {
         const int N = WaterField.N; var o = MemoryMarshal.Cast<byte, System.Half>(_bytes.AsSpan());
-        int tx = tile % Side * Tile - 1, tz = tile / Side * Tile - 1; var h = _w.Total; var f = _w.Foam;
+        int tx = tile % Side * Tile - 1, tz = tile / Side * Tile - 1; var h = _w.Total; var f = _w.Foam; var c = _collar;
         for (int z = 0, k = 0; z < Edge; z++)
         {
             int row = Math.Clamp(tz + z, 0, N - 1) * N;
-            for (int x = 0; x < Edge; x++) { int i = row + Math.Clamp(tx + x, 0, N - 1); o[k++] = (System.Half)h[i]; o[k++] = (System.Half)f[i]; }
+            for (int x = 0; x < Edge; x++) { int i = row + Math.Clamp(tx + x, 0, N - 1); o[k++] = (System.Half)h[i]; var q = (System.Half)f[i]; o[k++] = q > c[i] ? q : c[i]; }
         }
     }
 

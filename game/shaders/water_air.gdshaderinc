@@ -14,8 +14,8 @@ float air_fbm(vec2 p, int oct) {
 // Clear-air colour for a direction, without clouds or the sun's disc.
 vec3 air_haze(vec3 d) {
 	float h = max(d.y, 0.0), toward = max(dot(normalize(d.xz + 1e-5), normalize(SUN.xz)), 0.0);
-	vec3 low = mix(vec3(0.255, 0.262, 0.205), vec3(0.72, 0.60, 0.36), pow(toward, 3.0));
-	vec3 high = vec3(0.066, 0.086, 0.080);
+	vec3 low = mix(vec3(0.255, 0.262, 0.205), vec3(0.50, 0.42, 0.26), pow(toward, 3.0));
+	vec3 high = vec3(0.050, 0.068, 0.064);
 	return mix(low, high, 1.0 - exp(-h * mix(4.6, 3.0, toward)));
 }
 vec3 air_sky(vec3 d, int oct) {
@@ -31,7 +31,7 @@ vec3 air_sky(vec3 d, int oct) {
 		c += vec3(0.10, 0.095, 0.07) * smoothstep(0.5, 0.8, m) * (1.0 - band) * smoothstep(0.02, 0.2, h);
 	}
 	float s = max(dot(d, SUN), 0.0);
-	c += vec3(1.0, 0.84, 0.54) * (pow(s, 24.0) * 0.36 + pow(s, 140.0) * 0.9 + smoothstep(0.99885, 0.9994, s) * 5.0);
+	c += vec3(1.0, 0.84, 0.54) * (pow(s, 18.0) * 0.17 + pow(s, 120.0) * 0.55 + smoothstep(0.9983, 0.9992, s) * 2.6);
 	return c;
 }
 // Share of haze between the eye and a point this many metres away.
