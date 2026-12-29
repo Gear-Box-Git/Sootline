@@ -16,6 +16,7 @@ sootsim threat [--races N] [--courses ..] [--class ..]   seconds a victim gets b
 sootsim spots  [course] [class] [--races N] [--where metres]   where craft hit things, stand still or need rescue, in 50 m steps. --where prints each case near there
 sootsim who    [--races N] [--courses ..] [--class ..] [--grudges]   what sets the seven rivals apart, seen from outside, and a blind test
 sootsim season [--seasons N] [--difficulty ..] [--style all|average|rough|clean|reformed|good]   whole seasons through real races
+sootsim duels  [--races N] [--difficulty ..] [--style average|good|..]   one duel against each rival at each event of the season
 sootsim nights [--races N] [--cases N] [--class ..] [--threads N]   whole party evenings for 2, 3 and 4 players: how often a race leads to a duel
 sootsim fuzz  [--cases N] [--from K] [--seed S] [--courses all|test|id,id] [--threads N]   bad driving, broken input and bad luck; every tick is checked. --cases 1 --from K repeats one case
 Races is per course and class. Courses starting with t- are small test courses.
@@ -160,6 +161,24 @@ switch (args[0])
             var ids = Opt("courses") is null or "all" ? CourseLibrary.Ids.Where(c => c != "haul").ToArray() : Opt("courses")!.Split(',');
             Personality.Run(ids, Class(Opt("class") ?? "rated"), int.Parse(Opt("races") ?? "12"), seed, opt, threads); return 0;
         }
+    case "duels":
+        {
+            // Every rival at every event that can end in a duel, with the parts a fourth place on every night would have paid for.
+            int n = int.Parse(Opt("races") ?? "4"); var ev = SeasonPlan.Events.Where(e => e.CourseId != "haul" && !e.Solo && e.Number > 1).ToArray(); var ids = Pilots.All.Skip(1).Select(p => p.Id).ToArray(); var st = SeasonRunner.Style(Opt("style") ?? "average");
+            var won = new int[ev.Length, ids.Length]; double gap = 0, near = 0;
+            Parallel.ForEach(from e in Enumerable.Range(0, ev.Length) from w in Enumerable.Range(0, ids.Length) from r in Enumerable.Range(0, n) select (e, w, r), new ParallelOptions { MaxDegreeOfParallelism = threads }, j =>
+            {
+                var e = ev[j.e]; var c = new Campaign(new ProfileSave { RacesStarted = (int)seed * 1000 + j.r * 100 + j.w * 10 + j.e });
+                foreach (var x in SeasonPlan.Events.TakeWhile(x => x.Number <= e.Number)) { c.Data.Events[x.Number.ToString()] = new() { Done = true }; c.Garage.Scrap += (int)(MetaRules.ActPurse[x.Act - 1] * MetaRules.PlaceShare[3]); SeasonRunner.Shop(c); }
+                c.Data.Grudges.Get(ids[j.w]).Score = 4; c.Data.Duel = new() { Rival = ids[j.w], CourseId = Modes.DuelCourse(e.CourseId), Event = e.Number };
+                var cfg = c.BuildDuel(CourseLibrary.Get(c.Data.Duel.CourseId), c.NextSeed()); var rows = SeasonRunner.Race(cfg, c.Watch(cfg), c, c.RivalSkill(e), opt.Difficulty, st).Results();
+                bool win = Campaign.Outcome(rows, MetaRules.Seven, ids[j.w]) == DuelOutcome.Won; float g = MathF.Abs(rows[0].Time - rows[1].Time);
+                lock (won) { if (win) won[j.e, j.w]++; gap += g; if (g < 1) near++; }
+            });
+            Console.WriteLine($"Duels won by {st.Name} hands on {opt.Difficulty}, %, {n} each.\n\n| Event |" + string.Concat(ids.Select(i => $" {i} |")) + " All |\n|---|" + string.Concat(ids.Select(_ => "--:|")) + "--:|");
+            for (int e = 0; e < ev.Length; e++) Console.WriteLine($"| {ev[e].Number} {ev[e].Name} |" + string.Concat(ids.Select((_, w) => $" {won[e, w] * 100 / n} |")) + $" {Enumerable.Range(0, ids.Length).Sum(w => won[e, w]) * 100 / (n * ids.Length)} |");
+            Console.WriteLine("| All |" + string.Concat(ids.Select((_, w) => $" {Enumerable.Range(0, ev.Length).Sum(e => won[e, w]) * 100 / (n * ev.Length)} |")) + $" {won.Cast<int>().Sum() * 100 / (n * won.Length)} |\n\nMean gap at the line {gap / (n * won.Length):F1} s, under a second {near * 100 / (n * won.Length):F0}%."); return 0;
+        }
     case "season":
         {
             int n = int.Parse(Opt("seasons") ?? "20"); var st = Opt("style") ?? "all"; var styles = SeasonRunner.Styles.Where(s => st == "all" || st.Split(',').Contains(s.Name)).ToArray(); bool ok = true;
@@ -173,6 +192,8 @@ switch (args[0])
             }
             Console.WriteLine("\nBy event: share meeting the goal at the first try %, mean place then (time over target for the bells), mean tries.\n\n| Event | Goal |" + string.Concat(all.Select(a => $" {a.s.Name} |")) + "\n|---|---|" + string.Concat(all.Select(_ => "--:|")));
             foreach (var e in SeasonPlan.Events) Console.WriteLine($"| {e.Number} {e.Name} | {(e.Goal.Kind == GoalKind.Time ? "time" : "first " + e.Goal.Place)} |" + string.Concat(all.Select(a => $" {a.l.Count(x => x.First[e.Number]) * 100 / n}, {(e.Goal.Kind == GoalKind.Time ? a.l.Average(x => x.TimeOverNeed[e.Number]).ToString("F3") : a.l.Average(x => x.Place[e.Number]).ToString("F1"))}, {a.l.Average(x => x.Tries[e.Number]):F1} |")));
+            Console.WriteLine("\nScrap in hand after shopping, and parts wanted but out of reach, by event. Duels won by act.\n");
+            foreach (var (s, l) in all) Console.WriteLine($"{s.Name}: " + string.Join(" ", Enumerable.Range(1, 16).Select(i => $"{l.Average(x => x.ScrapAt[i]):F0}/{l.Average(x => x.Wanted[i]):F1}")) + ". Income " + $"{l.Average(x => x.Income.Sum()):F0}" + ". Duels " + string.Join(", ", Enumerable.Range(1, 4).Select(i => $"act {i} {l.Sum(x => x.WonIn[i])} of {l.Sum(x => x.DuelsIn[i])}")));
             foreach (var (s, l) in all) Console.WriteLine($"\n{s.Name}: feuds/allies after each event " + string.Join(" ", Enumerable.Range(1, 16).Select(i => $"{l.Average(x => x.FeudsAt[i]):F1}/{l.Average(x => x.AlliesAt[i]):F1}")) + ". Scores " + string.Join(" ", l[0].Scores.Keys.Select(k => $"{k} {l.Average(x => x.Scores[k]):F1}")));
             return ok ? 0 : 1;
         }

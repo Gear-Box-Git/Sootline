@@ -108,7 +108,7 @@ public partial class RaceHost(RaceRequest request) : Node
         if (Request.Campaign is not { } c) return Rivals.Field(sim, Request.Difficulty, null, Own);
         var ev = Request.Event ?? (c.Data.Duel is { } d ? c.Event(d.Event) : c.Event(c.Current));
         int Score(int i) => Config.Wait is { } w && w.Craft == i ? w.Grudge : c.Data.Grudges.Score(Config.Entrants[i].PilotId);
-        var field = Rivals.Field(sim, ev.RivalSkill, Request.Difficulty, Score, Own);
+        var field = Rivals.Field(sim, c.RivalSkill(ev), Request.Difficulty, Score, Own);
         // A computer in Seven's seat leaves friends alone, as a person would.
         if (Hands != null && me >= 0) for (int i = 0; i < field.Length; i++) if (i != me) field[me].Mind.Grudge[i] = MathF.Min(0, Score(i));
         return field;

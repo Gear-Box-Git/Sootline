@@ -164,7 +164,7 @@ public sealed partial class RivalPilot
         if (crowd > 2) return false;
         if (crowd > 1) want -= (1.3f - Profile.Slam) * .4f; // catching bystanders only makes enemies
         _slamDwell += .05f;
-        if (_slamDwell < _lag * Tuning.Dt || !_rng.Chance((want - .45f) * .025f)) return false;
+        if (_slamDwell < _lag * Tuning.Dt || !_rng.Chance((want - .45f) * .014f)) return false;
         if (!_board.Hunt(_i, near, .4f)) return false;
         _slamNext = _now + _rng.Range(10, 30) * (1.5f - Profile.Slam); _slamDwell = 0;
         return true;
@@ -196,7 +196,7 @@ public sealed partial class RivalPilot
             if (Friend(j)) return false;
             if (_shaken[j] || !_board.Open(_i, j)) continue;
             float want = (.15f + Profile.Slam * .5f + Profile.Defend * .3f + Profile.Vengeance * MathF.Min(2, Feud(j)) * .25f) * _skill.Water;
-            if (!_rng.Chance(want * .015f) || !_board.Hunt(_i, j, .6f)) continue;
+            if (!_rng.Chance(want * .009f) || !_board.Hunt(_i, j, .6f)) continue;
             _slamNext = _now + _rng.Range(5, 16) * (1.35f - Profile.Slam); return true;
         }
         return false;

@@ -112,6 +112,8 @@ public sealed class Campaign(ProfileSave data)
         var d = data.Duel ?? throw new InvalidOperationException("No duel is waiting."); var e = Event(d.Event);
         return new() { Course = course, Class = e.Class, Mode = RaceMode.Duel, Laps = 1, Entrants = [Rival(d.Rival, e.Act), SevenEntrant()], Seed = seed };
     }
+    /// <summary>What to give Rivals.Field: the event's own skill, or the duel's while one is waiting.</summary>
+    public float RivalSkill(SeasonEvent e) => data.Duel is not { } d ? e.RivalSkill : MetaRules.DuelSkill[Event(d.Event).Act - 1] + (data.Season > 1 ? MetaRules.DuelSkillLater : 0);
     public RaceWatch Watch(RaceConfig cfg) => new(() => (new GrudgeTracker(data.Grudges, cfg.Entrants, cfg.Mode), new RaceTally(Array.FindIndex(cfg.Entrants, x => x.PilotId == MetaRules.Seven))));
 
     // ---------------------------------------------------------------- finishing

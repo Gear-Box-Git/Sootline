@@ -335,7 +335,7 @@ public static class Rivals
         return p;
     }
     /// <summary>
-    /// The field for a season event: rivalSkill is SeasonEvent.RivalSkill, and scoreOf gives each craft's grudge against
+    /// The field for a season event: rivalSkill is Campaign.RivalSkill, and scoreOf gives each craft's grudge against
     /// Seven (GrudgeState.Score) or 0. Seven's own seat and the feelings between rivals stay neutral.
     /// </summary>
     public static RivalPilot[] Field(RaceSim sim, float rivalSkill, Difficulty difficulty, Func<int, int>? scoreOf = null, Func<int, RivalProfile?>? profile = null)

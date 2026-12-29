@@ -19,6 +19,13 @@ public static class MetaRules
     public const int DuelRest = 2;
     /// <summary>A duel settles the old score to zero. The choice about the part is then the new score.</summary>
     public const int SettledScore = 0, FitScore = 3, SellScore = 2, ReturnScore = -2, TieScore = 3;
+    /// <summary>
+    /// A rival's skill in a duel, by act. It falls because their craft improves by a part an act, the classes get faster and there is no pack to hold them up.
+    /// Set so that an average player wins about three duels in five in every act.
+    /// </summary>
+    public static readonly float[] DuelSkill = [.48f, .35f, .25f, .19f];
+    /// <summary>Added in every season after the first, the same step the races take.</summary>
+    public const float DuelSkillLater = .2f;
     public const int MaxScars = 12, MaxScarsPerRacePair = 3, ScarSpots = 24;
 
     // Party grudges
