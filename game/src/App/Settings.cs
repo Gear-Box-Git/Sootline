@@ -1,6 +1,6 @@
 namespace Sootline.Game;
 
-/// <summary>Live player preferences. Saved by the front end. Read these; do not cache them.</summary>
+/// <summary>Live player preferences. Saved by the front end through SettingsFile. Read these; do not cache them.</summary>
 public static class Settings
 {
     public static float Master = .9f, Music = .75f, Sfx = 1f, Voice = 1f;
@@ -14,4 +14,8 @@ public static class Settings
     public static int Quality = 2;
     public static float RenderScale = 1f;
     public static bool Fullscreen = true, VSync = true, MotionBlur = true, FilmGrain = true;
+    /// <summary>1 = as made. Below is darker, above is lighter. Applied to the whole picture.</summary>
+    public static float Brightness = 1f;
+    /// <summary>Season and quick race rivals: 0 easy, 1 normal, 2 hard. Same order as Core's Difficulty.</summary>
+    public static int Difficulty = 1;
 }

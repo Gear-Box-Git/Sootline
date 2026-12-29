@@ -49,6 +49,12 @@ public partial class CraftVisual : Node3D
         var src = Load(pilotId).Instantiate<Node3D>(); var e = src.GetNode<Node3D>("Engine_Main"); src.RemoveChild(e); src.Free(); e.Owner = null; e.Position = Vector3.Zero;
         Dress(e, PaintFor(pilotId, look ?? CraftLook.Default(pilotId)), 0); return e;
     }
+    /// <summary>One loose piece of a craft by node name, such as Fin_1 or Pod_2, centred on its own middle. Null if this craft has no such piece.</summary>
+    public static Node3D? CreatePiece(string pilotId, string node, CraftLook? look = null)
+    {
+        var src = Load(pilotId).Instantiate<Node3D>(); if (src.GetNodeOrNull<MeshInstance3D>(node) is not { } e) { src.Free(); return null; }
+        src.RemoveChild(e); src.Free(); e.Owner = null; e.Visible = true; Dress(e, PaintFor(pilotId, look ?? CraftLook.Default(pilotId)), 0, e.Position); var o = new Node3D(); o.AddChild(e); e.Position = -e.GetAabb().GetCenter(); return o;
+    }
     /// <summary>Loads every model and shader up front so nothing hitches on the grid.</summary>
     public static void Preload() { foreach (var p in Pilots.All) Load(p.Id); Shared(); }
 

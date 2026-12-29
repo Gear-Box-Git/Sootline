@@ -1,0 +1,74 @@
+using System.Text.Json;
+using Godot;
+using FileAccess = Godot.FileAccess;
+namespace Sootline.Game;
+
+/// <summary>
+/// Keeps Settings in user://settings.json. A new file is written beside the old one and then renamed; the last good one stays as a backup.
+/// A missing or odd value falls back to its default, so an old or edited file never stops the game.
+/// </summary>
+public static class SettingsFile
+{
+    const string Path = "user://settings.json", Tmp = Path + ".tmp", Bak = Path + ".bak";
+    /// <summary>False until the first-run questions were answered.</summary>
+    public static bool FirstRunDone; public static int Slot = 1; public static string QuickCourse = "stacks1";
+    /// <summary>Set by tests, so a run never touches the player's own file.</summary>
+    public static bool ReadOnly;
+    sealed class Dto
+    {
+        public int Version { get; set; } = 1; public bool FirstRunDone { get; set; } public int Slot { get; set; } = 1;
+        public float Master { get; set; } = .9f; public float Music { get; set; } = .75f; public float Sfx { get; set; } = 1; public float Voice { get; set; } = 1; public float TextScale { get; set; } = 1;
+        public bool Subtitles { get; set; } = true; public bool ReducedFlash { get; set; } public bool ReducedShake { get; set; } public bool ColourSafe { get; set; } public bool AssistSteer { get; set; } public bool AssistBrake { get; set; } public bool AutoAccelerate { get; set; }
+        public float Vibration { get; set; } = 1; public int Quality { get; set; } = 2; public float RenderScale { get; set; } = 1; public bool Fullscreen { get; set; } = true; public bool VSync { get; set; } = true; public bool MotionBlur { get; set; } = true; public bool FilmGrain { get; set; } = true; public float Brightness { get; set; } = 1; public int Difficulty { get; set; } = 1;
+    }
+    /// <summary>Reads the file into Settings. Returns a plain message if the newest file was damaged.</summary>
+    public static string? Load()
+    {
+        bool bad = false;
+        foreach (var p in new[] { Path, Bak })
+        {
+            if (!FileAccess.FileExists(p)) continue;
+            try { if (JsonSerializer.Deserialize<Dto>(FileAccess.GetFileAsString(p)) is { } d) { Take(d); return bad ? "The settings file was damaged. The last good one is back." : null; } } catch (JsonException) { }
+            bad = true;
+        }
+        return bad ? "The settings file was damaged. Settings are back to normal." : null;
+    }
+    static void Take(Dto d)
+    {
+        static float C(float v, float lo, float hi, float or) => float.IsFinite(v) ? Math.Clamp(v, lo, hi) : or;
+        FirstRunDone = d.FirstRunDone; Slot = Math.Clamp(d.Slot, 1, 4); Settings.Master = C(d.Master, 0, 1, .9f); Settings.Music = C(d.Music, 0, 1, .75f); Settings.Sfx = C(d.Sfx, 0, 1, 1); Settings.Voice = C(d.Voice, 0, 1, 1); Settings.TextScale = C(d.TextScale, 1, 1.5f, 1);
+        Settings.Subtitles = d.Subtitles; Settings.ReducedFlash = d.ReducedFlash; Settings.ReducedShake = d.ReducedShake; Settings.ColourSafe = d.ColourSafe; Settings.AssistSteer = d.AssistSteer; Settings.AssistBrake = d.AssistBrake; Settings.AutoAccelerate = d.AutoAccelerate;
+        Settings.Vibration = C(d.Vibration, 0, 1, 1); Settings.Quality = Math.Clamp(d.Quality, 0, 2); Settings.RenderScale = C(d.RenderScale, .5f, 1, 1); Settings.Fullscreen = d.Fullscreen; Settings.VSync = d.VSync; Settings.MotionBlur = d.MotionBlur; Settings.FilmGrain = d.FilmGrain; Settings.Brightness = C(d.Brightness, .7f, 1.4f, 1); Settings.Difficulty = Math.Clamp(d.Difficulty, 0, Enum.GetValues<Core.Difficulty>().Length - 1);
+    }
+    public static bool Save()
+    {
+        if (ReadOnly) return true;
+        var d = new Dto { FirstRunDone = FirstRunDone, Slot = Slot, Master = Settings.Master, Music = Settings.Music, Sfx = Settings.Sfx, Voice = Settings.Voice, TextScale = Settings.TextScale, Subtitles = Settings.Subtitles, ReducedFlash = Settings.ReducedFlash, ReducedShake = Settings.ReducedShake, ColourSafe = Settings.ColourSafe, AssistSteer = Settings.AssistSteer, AssistBrake = Settings.AssistBrake, AutoAccelerate = Settings.AutoAccelerate, Vibration = Settings.Vibration, Quality = Settings.Quality, RenderScale = Settings.RenderScale, Fullscreen = Settings.Fullscreen, VSync = Settings.VSync, MotionBlur = Settings.MotionBlur, FilmGrain = Settings.FilmGrain, Brightness = Settings.Brightness, Difficulty = Settings.Difficulty };
+        using (var f = FileAccess.Open(Tmp, FileAccess.ModeFlags.Write)) { if (f == null) { GD.PushWarning($"Settings not saved: {FileAccess.GetOpenError()}"); return false; } f.StoreString(JsonSerializer.Serialize(d, Json)); f.Flush(); if (f.GetError() != Error.Ok) return false; }
+        if (FileAccess.FileExists(Path)) DirAccess.RenameAbsolute(Path, Bak); return DirAccess.RenameAbsolute(Tmp, Path) == Error.Ok;
+    }
+    static readonly JsonSerializerOptions Json = new() { WriteIndented = true };
+
+    /// <summary>Settings that belong to the window or the engine. The rest is read live by whoever needs it.</summary>
+    public static void Apply(Window w, bool window = true)
+    {
+        if (DisplayServer.GetName() == "headless") return;
+        DisplayServer.WindowSetVsyncMode(Settings.VSync ? DisplayServer.VSyncMode.Enabled : DisplayServer.VSyncMode.Disabled);
+        if (window) { var want = Settings.Fullscreen ? Window.ModeEnum.Fullscreen : Window.ModeEnum.Windowed; if (w.Mode != want) { w.Mode = want; if (want == Window.ModeEnum.Windowed) { var s = DisplayServer.ScreenGetUsableRect(w.CurrentScreen); var z = new Vector2I(Math.Min(1600, s.Size.X * 4 / 5), Math.Min(900, s.Size.Y * 4 / 5)); w.Size = z; w.Position = s.Position + (s.Size - z) / 2; } } }
+        BrightView.Ensure(w);
+    }
+}
+
+/// <summary>Brightness for the whole picture. Costs nothing at the normal setting.</summary>
+public partial class BrightView : CanvasLayer
+{
+    static BrightView? _one; ColorRect _r = null!; ShaderMaterial _m = null!;
+    public static void Ensure(Window w) { if (_one != null && IsInstanceValid(_one)) return; _one = new BrightView { Layer = 120, Name = "Brightness", ProcessMode = ProcessModeEnum.Always }; w.CallDeferred(Node.MethodName.AddChild, _one); }
+    public override void _Ready()
+    {
+        _m = new ShaderMaterial { Shader = new Shader { Code = "shader_type canvas_item; uniform sampler2D s : hint_screen_texture, filter_nearest; uniform float g = 1.0; void fragment() { COLOR = vec4(pow(texture(s, SCREEN_UV).rgb, vec3(1.0 / g)), 1.0); }" } };
+        _r = new ColorRect { Material = _m, MouseFilter = Control.MouseFilterEnum.Ignore, Visible = false }; _r.SetAnchorsPreset(Control.LayoutPreset.FullRect); AddChild(_r);
+    }
+    public override void _Process(double delta) { bool on = Math.Abs(Settings.Brightness - 1) > .01f; _r.Visible = on; if (on) _m.SetShaderParameter("g", Settings.Brightness); }
+    public override void _ExitTree() { if (_one == this) _one = null; }
+}

@@ -8,7 +8,7 @@ public partial class Main : Node
     LaunchArgs _args = null!; RaceView? _race;
     public override void _Ready()
     {
-        _args = new LaunchArgs(OS.GetCmdlineUserArgs());
+        _args = new LaunchArgs(OS.GetCmdlineUserArgs()); if (_args.Has("screen") || _args.Has("walk") || !Developer.Any(_args.Has)) { Menus(); return; }
         int players = (int)_args.Num("players", 1);
         string[] pilots = ["seven", "vex", "doc", "hob", "silas", "latch", "quill", "nan"];
         string demo = _args.Get("fxdemo", "");
@@ -21,6 +21,22 @@ public partial class Main : Node
         AddChild(_race);
         if (demo != "") { _race.Demo = new FxDemo(demo, _args); _race.Demo.Dress(_race); }
         if (_args.Has("shot")) Shoot();
+    }
+    /// <summary>Switches that need a race on screen and nothing else.</summary>
+    static readonly string[] Developer = ["race", "shot", "fxdemo", "huddemo", "auto", "players", "stats"];
+    void Menus()
+    {
+        bool test = _args.Has("screen") || _args.Has("walk"); SettingsFile.ReadOnly = test; string? note = test ? null : SettingsFile.Load(); if (test) { Settings.Fullscreen = false; Settings.TextScale = _args.Num("textscale", 1); } if (_args.Has("quality")) Settings.Quality = (int)_args.Num("quality", 2);
+        SettingsFile.Apply(GetWindow(), !test); GetWindow().MinSize = new(960, 540); var f = new Front { Name = "Front", SaveFolder = _args.Has("walk") ? "user://walk" : test ? "user://shots" : "user://saves" }; if (_args.Has("walk")) { string d = ProjectSettings.GlobalizePath("user://walk"); if (Directory.Exists(d)) Directory.Delete(d, true); }
+        AddChild(f); f.Note(note); string screen = _args.Get("screen", "");
+        void First() { if (screen != "") { ScreenDemo.Open(f, screen, _args); if (_args.Has("shot")) Picture(); } else if (SettingsFile.FirstRunDone) f.TellNotes(f.Title); else { f.ShowYard(YardShot.Title); f.TellNotes(() => f.Host.Reset(new FirstRunScreen(f.Title))); } }
+        f.Host.Reset(new BootScreen(f, First)); if (screen == "boot") Picture(); if (_args.Has("walk")) Walker(f);
+    }
+    async void Walker(Front f) { var w = new Walk(f, _args); AddChild(w); int r = await w.Go(); GetTree().Quit(r); }
+    /// <summary>Saves the page after it has settled.</summary>
+    async void Picture()
+    {
+        double at = _args.Num("at", 2.2f), t = 0; while (t < at) { await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); t += Math.Min(GetProcessDeltaTime(), .1); } await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw); GetViewport().GetTexture().GetImage().SavePng(_args.Get("shot", "shot.png")); GetTree().Quit();
     }
     /// <summary>Fast-forwards the simulation, renders a few frames, saves one picture and quits.</summary>
     async void Shoot()
