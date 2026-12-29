@@ -179,8 +179,9 @@ public partial class SoundNode : Node
         if (now.Then == id && now.P.Playing) return;
         string file = id == "yard" ? "menu" : id; int t = Array.FindIndex(SoundBank.Tracks, x => x.Id == file); bool cue = _cues.ContainsKey(id);
         if (t < 0 && !cue) { GD.PushWarning("No music " + id); return; }
+        // A verdict leads to the results. After an ending the radio in the yard comes back on.
         now.Target = 0; now.Rate = 1 / Math.Max(.03f, fade); now.Then = "";
-        _cur ^= 1; var d = _decks[_cur]; d.Id = id; d.Track = t; d.Then = id is "victory" or "defeat" ? "results" : id.StartsWith("ending_") ? "yard" : ""; // after an ending the radio in the yard comes back on d.Target = 1; d.Rate = 1 / Math.Max(.03f, cue ? .05f : now.P.Playing ? fade : .05f); d.Gain = 0;
+        _cur ^= 1; var d = _decks[_cur]; d.Id = id; d.Track = t; d.Then = id is "victory" or "defeat" ? "results" : id.StartsWith("ending_") ? "yard" : ""; d.Target = 1; d.Rate = 1 / Math.Max(.03f, cue ? .05f : now.P.Playing ? fade : .05f); d.Gain = 0;
         d.P.Stream = cue ? _cues[id] : _tracks[t]; KeyPitch = t >= 0 ? MathF.Pow(2, SoundBank.Tracks[t].Key / 12f) : 1;
         if (t >= 0) { Targets(d); for (int i = 0; i < _want.Length; i++) { d.Stem[i] = _want[i]; d.Sent[i] = -1; } }
         if (IsInsideTree()) d.P.Play(); else d.P.Autoplay = true;
@@ -224,7 +225,7 @@ public partial class SoundNode : Node
         _intensity = Go(_intensity, Mix.Intensity, .5f, .07f, dt); _final = Go(_final, Mix.Final ? 1 : 0, 1.2f, 1, dt);
         // Down in a tenth of a second, back in one frame. The harder the silence was, the harder the slam.
         if (Mix.Air <= 0 && _dip > .5f) _slam = 1; _slam = Go(_slam, 0, 1, 1.8f, dt); _dip = Go(_dip, Mix.Air, 10, 60, dt);
-        if (_roomLeft > 0) _roomLeft -= dt; else _roomWant = 0; _room = Go(_room, _roomWant, 12, 3, dt); _pause = Go(_pause, Mix.Paused ? 1 : 0, 6, 6, dt);
+        if (_roomLeft > 0) _roomLeft -= dt; else _roomWant = 0; _room = Go(_room, _roomWant, 25, 3, dt); _pause = Go(_pause, Mix.Paused ? 1 : 0, 6, 6, dt);
 
         // Charge: the hum climbs an octave and more as the count runs out, and the band gives way to it.
         bool live = Mix.ChargeLeft >= 0 && Mix.ChargeNear > 0; float u = live ? 1 - Math.Clamp(Mix.ChargeLeft / 9f, 0, 1) : 0;
@@ -263,9 +264,9 @@ public partial class SoundNode : Node
 
         // Buses. Music gives way to the radio, to big hits and to stings; the deck itself is dipped, so stings stay loud.
         Set(_bMaster, Db(Settings.Master)); Set(_bSfx, Db(Settings.Sfx)); Set(_bVoice, Db(Settings.Voice) + 1);
-        Set(_bAmb, Db(Settings.Sfx) - 3 * _voiceDuck - 6 * _pause + Db(Quiet(_dip, .12f)) - 4 * _room); Set(_bMusic, Db(Settings.Music) - 7 * _voiceDuck - 4 * _pause);
+        Set(_bAmb, Db(Settings.Sfx) - 3 * _voiceDuck - 6 * _pause + Db(Quiet(_dip, .12f)) - 4 * _room); Set(_bMusic, Db(Settings.Music) - 4.5f * _voiceDuck - 4 * _pause);
         float deck = -1 - _duckDb - 9 * _stingDuck - 15 * _humDuck - 5 * _room + 2.5f * _slam; foreach (var d in _decks) if (d.Gain > 0) d.P.VolumeDb = Math.Max(-80, Db(d.Gain) + deck);
-        Set(_bWorld, -1.5f + Db(Quiet(_dip, .05f)) - 2.5f * _room + (_pause > 0 ? Db(1 - _pause) : 0)); Set(_bEngine, -_duckDb * .7f - 4 * _voiceDuck - 2.5f * _room + 1.5f * _slam); Set(_bHum, -4 * _room);
+        Set(_bWorld, -1.5f + Db(Quiet(_dip, .05f)) - 7 * _room + (_pause > 0 ? Db(1 - _pause) : 0)); Set(_bEngine, -_duckDb * .7f - 4 * _voiceDuck - 1.5f * _room + 1.5f * _slam); Set(_bHum, -5 * _room);
         if (_pause > 0 != _muffled) AudioServer.SetBusEffectEnabled(_bMusic, 0, _muffled = _pause > 0);
         if (_muffled) _muffle.CutoffHz = Mathf.Lerp(9000, 700, _pause);
     }

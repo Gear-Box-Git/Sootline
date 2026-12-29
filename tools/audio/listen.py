@@ -71,7 +71,7 @@ def report(s, pics=None):
     B = bands3(s.mix); f = THIRD; body = B[:, (f > 200) & (f < 1600)].sum(1); harsh = ld(B[:, (f > 1900) & (f < 5100)].sum(1) / body); loudm = L["Mix"] > gated(L["Mix"]) - 6
     print(f"  2-5 kHz against 200-1600 Hz: middle {np.median(harsh[loudm]):+.1f} dB, 95th {np.percentile(harsh[loudm], 95):+.1f} dB")
     # Warnings
-    A = s.part["Alert"]; La = L["Alert"]; hit = runs(La > -45, 1)
+    A = s.part["Alert"]; La = L["Alert"]; hit = [r for r in runs(La > -45, 1) if La[r[0]:r[1]].max() > -34]  # quieter than that is a tail
     if hit:
         BA = bands3(A); BR = bands3(s.all - A); mar = []
         for a, b in hit:
@@ -92,9 +92,9 @@ def report(s, pics=None):
             if q.any(): h, b, g = (np.mean(10 ** (L[x][q] / 10)) for x in ("Hum", "Band", "Engines")); print(f"    {a:.0f}-{a + (1 if a < 2 else 2):.0f}  {ld(h / b):+6.1f} dB  {h / (h + b) * 100:3.0f}%  {ld((h + b) / g):+6.1f} dB")
     air = s.col("airborne"); wet = s.col("air") > .5; J = [r for r in runs(wet) if r[1] - r[0] >= 8 and r[0] > 20 and r[1] < s.k - 20]
     if J:
-        def mean(x, f): return ld(np.mean([np.mean(10 ** (x[f(a, b)] / 10)) for a, b in J]))
-        print(f"  {len(J)} leaps, mean {np.mean([b - a for a, b in J]) * H:.2f} s. Before, in the air (after .2 s), quietest .1 s, first .3 s down")
-        for b in ("Mix", "Band", "Engines", "World", "Other", "Ambience"): print(f"    {b:8s} {mean(L[b], lambda a, c: slice(a - 16, a - 5)):6.1f} {mean(L[b], lambda a, c: slice(a + 4, c)):6.1f} {ld(np.mean([10 ** (np.convolve(L[b][a:c], [.5, .5], 'valid').min() / 10) for a, c in J])):6.1f} {mean(L[b], lambda a, c: slice(c, c + 6)):6.1f}")
+        def mean(x, f): return np.median([ld(np.mean(10 ** (x[f(a, b)] / 10))) for a, b in J])
+        print(f"  {len(J)} leaps, mean {np.mean([b - a for a, b in J]) * H:.2f} s. Before, in the air (after .2 s), quietest .1 s, first .3 s down. Middle leap")
+        for b in ("Mix", "Band", "Engines", "World", "Other", "Ambience"): print(f"    {b:8s} {mean(L[b], lambda a, c: slice(a - 16, a - 5)):6.1f} {mean(L[b], lambda a, c: slice(a + 4, max(a + 5, c - 2))):6.1f} {np.median([np.convolve(L[b][a:c], [.5, .5], 'valid').min() for a, c in J]):6.1f} {mean(L[b], lambda a, c: slice(c, c + 6)):6.1f}")
     # Clicks: a jump far larger than anything within 3 ms on either side.
     for b, x in (("radio", s.bus["Voice"]),):  # music and effects are full of drums and hits, which look the same
         d = np.abs(np.diff(x[0], 2)); z = uniform_filter1d(d, 265) + 1e-4; c = np.nonzero((d > 14 * z) & (d > .02))[0]; c = c[np.insert(np.diff(c) > 2205, 0, True)] if len(c) else c

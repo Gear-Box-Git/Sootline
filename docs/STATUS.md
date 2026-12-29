@@ -3,6 +3,10 @@
 Read this first when resuming. Newest at the top.
 
 ## 2026-12-29
+- Sound pass on real races. `tools/audio/cases.sh folder [case ...]` records whole races, duels, parties and pages in real time, one file per bus. `tools/audio/listen.py folder/works2.wav --pic out` reads them: balance over time, warnings against everything else in their own band, radio, hum, leaps, harshness, limiter. `tools/audio/repeat.py` shows how much each loop repeats itself. Run the Python with NumPy and SciPy (`/opt/tools/bvenv/bin/python` here).
+- Seven's four notes (five, one, two, three) are the main theme. They open the title, call the last lap, ride over every last lap, and come back in the duel and all three endings.
+- Over the Sump everything falls to near silence in the air and slams back on landing. Warnings have a bus of their own and do not fall with it.
+- Open: the sound was judged by numbers and spectrograms. Nobody has listened to it on real speakers yet.
 - Party review. `tools/walk.sh party2 party3 party4 controls` plays whole nights with made-up pads, keys and the mouse. They pull cables out, play the duel and compare the solo save files byte for byte. `controls` covers rebinding, one hand, full driving help and a mouse tour. Without names `tools/walk.sh` runs all 22.
 - Party duels: `sootsim nights --cases 12 --races 8` plays 36 whole evenings. A duel follows 49 to 50% of races. The old number, 319 of 360, came from first races only.
 - Count flashes with `--mode race --flash 3`. `--storm` adds a hit, burst or strike four times a second, `--calm` reduces flashes. Large flashes in the worst second, limit 3: one player 2, reduced 1. Four players: storm 0.
