@@ -17,6 +17,8 @@ public partial class CraftVisual : Node3D
     public Vector4[] Nozzles { get; } = new Vector4[3];
     /// <summary>Burner power for display craft, 0 cold to 1.</summary>
     public float DisplayThrottle;
+    /// <summary>Light the burners throw on the ground, 0 to about 1.7.</summary>
+    public float Burn => _throttle * (1 + .7f * _turbo);
 
     static readonly StringName PThrottle = "throttle", PTurbo = "turbo", PBlink = "blink", PDamage = "damage", PCharge = "charge", PWet = "wetness", POffset = "part_offset",
         PScarL = "scar_left", PScarR = "scar_right";

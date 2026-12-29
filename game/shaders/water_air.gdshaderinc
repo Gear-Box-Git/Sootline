@@ -1,5 +1,6 @@
-// The Sump's air: one sky and one haze, shared by the sky, the sea and the scenery so the horizon never shows a seam.
-const vec3 SUN = vec3(0.4461, 0.1736, -0.8780);
+// The Sump's sky, for the sky itself and for reflections. Haze and sun come from world_common, so the horizon has no seam.
+#include "world_common.gdshaderinc"
+#define SUN (soot_sun.xyz)
 
 float air_hash(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
 float air_noise(vec2 p) {
@@ -11,15 +12,8 @@ float air_fbm(vec2 p, int oct) {
 	for (int i = 0; i < oct; i++) { s += a * air_noise(p); p = mat2(vec2(1.6, 1.2), vec2(-1.2, 1.6)) * p + 7.3; a *= 0.5; }
 	return s;
 }
-// Clear-air colour for a direction, without clouds or the sun's disc.
-vec3 air_haze(vec3 d) {
-	float h = max(d.y, 0.0), toward = max(dot(normalize(d.xz + 1e-5), normalize(SUN.xz)), 0.0);
-	vec3 low = mix(vec3(0.255, 0.262, 0.205), vec3(0.50, 0.42, 0.26), pow(toward, 3.0));
-	vec3 high = vec3(0.050, 0.068, 0.064);
-	return mix(low, high, 1.0 - exp(-h * mix(4.6, 3.0, toward)));
-}
-vec3 air_sky(vec3 d, int oct) {
-	vec3 c = air_haze(d);
+// Torn soot bands and the pale sun, laid over the air colour c.
+vec3 air_bands(vec3 d, int oct, vec3 c) {
 	float h = max(d.y, 0.0);
 	if (h > 0.004) {
 		// Torn bands of soot, flattened toward the horizon.
@@ -27,12 +21,13 @@ vec3 air_sky(vec3 d, int oct) {
 		float n = air_fbm(p * vec2(0.55, 0.9) + 3.1, oct), m = air_fbm(p * vec2(1.5, 2.4) + n * 1.6 + 11.0, oct);
 		float band = smoothstep(0.44, 0.74, n * 0.65 + m * 0.42) * smoothstep(0.01, 0.13, h);
 		float lit = pow(max(dot(d, SUN), 0.0), 6.0);
-		c = mix(c, mix(vec3(0.040, 0.054, 0.053), vec3(0.46, 0.37, 0.22), lit * 0.7), band * 0.78);
-		c += vec3(0.10, 0.095, 0.07) * smoothstep(0.5, 0.8, m) * (1.0 - band) * smoothstep(0.02, 0.2, h);
+		c = mix(c, mix(vec3(0.026, 0.036, 0.036), vec3(0.36, 0.28, 0.16), lit * 0.7), band * 0.85);
+		c += vec3(0.07, 0.068, 0.050) * smoothstep(0.5, 0.8, m) * (1.0 - band) * smoothstep(0.02, 0.2, h);
 	}
 	float s = max(dot(d, SUN), 0.0);
 	c += vec3(1.0, 0.84, 0.54) * (pow(s, 18.0) * 0.17 + pow(s, 120.0) * 0.55 + smoothstep(0.9983, 0.9992, s) * 2.6);
 	return c;
 }
-// Share of haze between the eye and a point this many metres away.
-float air_fog(float dist) { return 1.0 - exp(-pow(dist * 0.00105, 1.25)); }
+vec3 air_sky(vec3 d, int oct, vec4 z) { vec3 c = smog_colour(d, z); return mix(c, air_bands(d, oct, c), z.z); }
+// Share of haze between the eye and a point this many metres away, near the water.
+float air_fog(float dist, vec4 z) { float x = max(dist - 18.0, 0.0) * dot(z.xyz, vec3(0.00170, 0.00140, 0.00088)); return 1.0 - exp(-x - x * x * 0.35); }

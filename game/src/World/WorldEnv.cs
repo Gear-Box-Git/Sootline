@@ -22,12 +22,31 @@ public partial class WorldEnv(WorldContext c) : Node3D
 
     public override void _Ready()
     {
-        // The glow sits a little right of the first straight, so the opening view looks into the light.
-        var f = _c.Course.Main.At(_c.Sim.StartLine + 20).Fwd.G(); _sunDir = new Vector3(f.X, .13f, f.Z).Normalized().Rotated(Vector3.Up, -.38f);
+        _sunDir = LowSun();
         RenderingServer.GlobalShaderParameterSet("soot_sun", new Vector4(_sunDir.X, _sunDir.Y, _sunDir.Z, 0));
         AddChild(_sun = new DirectionalLight3D { DirectionalShadowMode = DirectionalLight3D.ShadowMode.Parallel2Splits, DirectionalShadowMaxDistance = 130, DirectionalShadowSplit1 = .22f, ShadowBias = .06f, ShadowBlur = 1.6f, LightAngularDistance = 0 });
         _sun.LookAtFromPosition(Vector3.Zero, -new Vector3(_sunDir.X, .86f, _sunDir.Z)); if (_c.Quality > 0) AddChild(Rain());
         _stats = new LaunchArgs(OS.GetCmdlineUserArgs()).Has("stats");
+    }
+
+    /// <summary>
+    /// Where the low light stands: the bearing that most of the course drives toward, a little off the nose. The opening straight counts extra,
+    /// and so does open water, because glitter only shows toward the sun.
+    /// </summary>
+    Vector3 LowSun()
+    {
+        var main = _c.Course.Main; float best = -1; Vector3 at = default;
+        for (int k = 0; k < 72; k++)
+        {
+            float a = k * MathF.Tau / 72; var d = new Vector3(MathF.Cos(a), 0, MathF.Sin(a)); float sum = 0;
+            for (float s = 0; s < main.Length; s += 25)
+            {
+                var f = main.At(s); var g = new Vector3(f.Fwd.X, 0, f.Fwd.Z).Normalized(); float off = MathF.Abs(MathF.Acos(Math.Clamp(g.Dot(d), -1, 1)) - .30f);
+                sum += MathF.Exp(-off * off * 9) * (f.Kind == SurfaceKind.Water ? 2.5f : 1) * (MathF.Abs(s - _c.Sim.StartLine - 150) < 200 ? 3 : 1);
+            }
+            if (sum > best) { best = sum; at = d; }
+        }
+        return new Vector3(at.X, .165f, at.Z).Normalized();
     }
 
     /// <summary>Sets up one player's camera. Pass the pane too for the lens, and the craft for speed and zone.</summary>
@@ -40,13 +59,13 @@ public partial class WorldEnv(WorldContext c) : Node3D
 
     void Add(Camera3D cam, SubViewport port, SubViewportContainer? pane, Craft? craft)
     {
-        var v = new View { Cam = cam, Port = port, Pane = pane, Craft = craft, Sky = new ShaderMaterial { Shader = GD.Load<Shader>("res://shaders/world_sky.gdshader") } }; v.Sky.SetShaderParameter("grunge", _grunge);
+        var v = new View { Cam = cam, Port = port, Pane = pane, Craft = craft, Sky = new ShaderMaterial { Shader = GD.Load<Shader>("res://shaders/world_sky.gdshader") } }; v.Sky.SetShaderParameter("grunge", _grunge); v.Sky.SetShaderParameter("calm", Settings.ReducedFlash ? 1f : 0f);
         v.Env = new Godot.Environment
         {
             BackgroundMode = Godot.Environment.BGMode.Sky, Sky = new Sky { SkyMaterial = v.Sky, RadianceSize = Sky.RadianceSizeEnum.Size32, ProcessMode = Sky.ProcessModeEnum.Quality },
             AmbientLightSource = Godot.Environment.AmbientSource.Color, ReflectedLightSource = Godot.Environment.ReflectionSource.Disabled,
             TonemapMode = Godot.Environment.ToneMapper.Agx, TonemapExposure = 1.75f, FogEnabled = true, FogMode = Godot.Environment.FogModeEnum.Exponential, FogSkyAffect = 0,
-            GlowEnabled = true, GlowBlendMode = Godot.Environment.GlowBlendModeEnum.Additive, GlowHdrThreshold = 1.05f, GlowIntensity = .55f, GlowStrength = 1.05f, GlowBloom = .02f, GlowHdrScale = 1.6f,
+            TonemapAgxContrast = 1.42f, GlowEnabled = true, GlowBlendMode = Godot.Environment.GlowBlendModeEnum.Additive, GlowHdrThreshold = 1.05f, GlowIntensity = .55f, GlowStrength = 1.05f, GlowBloom = .02f, GlowHdrScale = 1.6f,
         };
         cam.Environment = v.Env;
         if (pane != null) { v.Lens = new ShaderMaterial { Shader = GD.Load<Shader>("res://shaders/world_lens.gdshader") }; pane.Material = v.Lens; }
@@ -107,13 +126,28 @@ public partial class WorldEnv(WorldContext c) : Node3D
             }
         }
         RenderingServer.GlobalShaderParameterSet("soot_view_pos", pos); RenderingServer.GlobalShaderParameterSet("soot_view_vel", vel); RenderingServer.GlobalShaderParameterSet("soot_view_zone", zone);
-        var sc = new Vector3(1, .74f, .47f) * mean.X * 1.15f + new Vector3(.86f, .89f, .70f) * mean.Y * .95f + new Vector3(.95f, .92f, .62f) * mean.Z * 1.1f; float e = MathF.Max(sc.X, MathF.Max(sc.Y, sc.Z)); if (e > 0) { _sun.LightColor = new(sc.X / e, sc.Y / e, sc.Z / e); _sun.LightEnergy = e; }
+        var sc = new Vector3(1, .74f, .47f) * mean.X * 1.15f + new Vector3(.86f, .89f, .70f) * mean.Y * .95f + new Vector3(1, .85f, .60f) * mean.Z * 1.5f; float e = MathF.Max(sc.X, MathF.Max(sc.Y, sc.Z)); if (e > 0) { _sun.LightColor = new(sc.X / e, sc.Y / e, sc.Z / e); _sun.LightEnergy = e; }
+        // The Sump is lit by the pale sun itself, low enough to rake the swells and throw long shadows.
+        _sun.LookAtFromPosition(Vector3.Zero, -new Vector3(_sunDir.X, Mathf.Lerp(.86f, .36f, mean.Z), _sunDir.Z)); CraftLights();
         Lamps(); Stats(dt); _frames++;
+    }
+    RaceView? _race;
+    /// <summary>Tells the road and the sea where the burners are, using the poses on screen.</summary>
+    void CraftLights()
+    {
+        if (_race == null) { Node? n = this; while (n != null && n is not RaceView) n = n.GetParent(); _race = n as RaceView; }
+        if (_race == null) return; Projection pa = default, pb = default, ha = default, hb = default; for (int i = 0; i < 4; i++) pa[i] = pb[i] = new(0, 0, 0, -1);
+        foreach (var v in _race.Visuals)
+        {
+            int i = v.Craft.Index; if (i > 7 || !v.Visible) continue; var p = v.Shown.Origin; var f = -v.Shown.Basis.Z; var c = new Color(Pilots.Get(v.PilotId).Flame).SrgbToLinear(); var pos = new Vector4(p.X, p.Y, p.Z, v.Burn); var hue = new Vector4(c.R, c.G, c.B, MathF.Atan2(f.Z, f.X));
+            if (i < 4) { pa[i] = pos; ha[i] = hue; } else { pb[i - 4] = pos; hb[i - 4] = hue; }
+        }
+        RenderingServer.GlobalShaderParameterSet("soot_craft_a", pa); RenderingServer.GlobalShaderParameterSet("soot_craft_b", pb); RenderingServer.GlobalShaderParameterSet("soot_hue_a", ha); RenderingServer.GlobalShaderParameterSet("soot_hue_b", hb);
     }
     static void Air(View v, Vector4 z)
     {
         v.Sky.SetShaderParameter("zone", z); var a = new Vector3(.44f, .375f, .30f) * z.X + new Vector3(.385f, .425f, .36f) * z.Y + new Vector3(.42f, .47f, .37f) * z.Z + new Vector3(1.3f, 1.4f, 2.0f) * z.W; float m = MathF.Max(a.X, MathF.Max(a.Y, a.Z));
-        v.Env.AmbientLightColor = new(a.X / m, a.Y / m, a.Z / m); v.Env.AmbientLightEnergy = m; var h = new Vector3(.42f, .32f, .21f) * z.X + new Vector3(.22f, .245f, .15f) * z.Y + new Vector3(.2f, .215f, .135f) * z.Z + Vector3.One * z.W * .3f; m = MathF.Max(h.X, MathF.Max(h.Y, h.Z)); v.Env.FogLightColor = new(h.X / m, h.Y / m, h.Z / m); v.Env.FogLightEnergy = m; v.Env.FogDensity = .0021f * z.X + .0015f * z.Y + .0016f * z.Z;
+        v.Env.AmbientLightColor = new(a.X / m, a.Y / m, a.Z / m); v.Env.AmbientLightEnergy = m; var h = new Vector3(.42f, .32f, .21f) * z.X + new Vector3(.22f, .245f, .15f) * z.Y + new Vector3(.30f, .29f, .21f) * z.Z + Vector3.One * z.W * .3f; m = MathF.Max(h.X, MathF.Max(h.Y, h.Z)); v.Env.FogLightColor = new(h.X / m, h.Y / m, h.Z / m); v.Env.FogLightEnergy = m; v.Env.FogDensity = .0017f * z.X + .0014f * z.Y + .0009f * z.Z;
     }
 
     /// <summary>A handful of real lights hop between the street lamps nearest each craft. The road paints its own lamp light, so nothing pops there.</summary>

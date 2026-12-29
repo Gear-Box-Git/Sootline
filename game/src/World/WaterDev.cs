@@ -6,8 +6,8 @@ namespace Sootline.Game;
 /// <summary>
 /// Developer switches for judging the sea. Never active in play.
 /// --wall "ahead,age[,spent]" raises a wall in front of the first craft. --eye "x,y,z,tx,ty,tz" puts the camera at an
-/// offset from that craft (right, up, forward) and looks at another. --spy "s,lat,y,s,lat,y" does the same in
-/// course distances. --watercheck compares drawn height with physics. --waterstats prints upload cost.
+/// offset from that craft (right, up, forward) and looks at another. --spy "s,lat,y,s,lat,y[,route]" does the same in
+/// course distances, on the main route unless a route index follows. --watercheck compares drawn height with physics. --waterstats prints upload cost.
 /// </summary>
 public partial class WaterDev(RaceSim sim, WaterView view, ShaderMaterial mat) : Node
 {
@@ -37,7 +37,7 @@ public partial class WaterDev(RaceSim sim, WaterView view, ShaderMaterial mat) :
         }
         if (_a.Has("spy"))
         {
-            var e = Nums("spy"); Vector3 P(int i) { var f = sim.Course.Main.At(e[i]); var p = (f.Pos + f.Right * e[i + 1]).G(); p.Y = view.Field.BaseY + e[i + 2]; return p; }
+            var e = Nums("spy"); var route = sim.Course.Routes[e.Length > 6 ? (int)e[6] : 0]; Vector3 P(int i) { var f = route.At(e[i]); var p = (f.Pos + f.Right * e[i + 1]).G(); p.Y = view.Field.BaseY + e[i + 2]; return p; }
             foreach (var k in GetTree().Root.FindChildren("*", "Camera3D", true, false)) if (k is ChaseCamera cam) cam.LookAtFromPosition(P(0), P(3));
         }
         if (_probe != null) { var p = c.Pos; _at = new(p.X, p.Z); _cam.LookAtFromPosition(new(p.X, 120, p.Z), new(p.X, 0, p.Z), Vector3.Forward); }

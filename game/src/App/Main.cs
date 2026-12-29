@@ -26,11 +26,13 @@ public partial class Main : Node
     async void Shoot()
     {
         // --frames n --every s saves a strip of pictures from one run: out_0.png, out_1.png ...
-        int frames = (int)_args.Num("frames", 1); float at = _args.Num("at", 10); string path = _args.Get("shot", "shot.png");
+        // --at 14,30,52 does the same for chosen race times.
+        float[] times = [.. _args.Get("at", "10").Split(',').Select(t => float.Parse(t, System.Globalization.CultureInfo.InvariantCulture))]; float at = times[0];
+        int frames = times.Length > 1 ? times.Length : (int)_args.Num("frames", 1); string path = _args.Get("shot", "shot.png");
         _race!.Manual = true; _race.FastForward(Mathf.Max(0, at - 1.5f)); _race.Advance(Mathf.Min(at, 1.5f));
         for (int n = 0; n < frames; n++)
         {
-            if (n > 0) _race.Advance(_args.Num("every", .1f));
+            if (n > 0) { float gap = times.Length > 1 ? times[n] - times[n - 1] : _args.Num("every", .1f); if (gap > 3) { _race.FastForward(gap - 1.5f); gap = 1.5f; } _race.Advance(gap); }
             for (int i = 0; i < (n == 0 ? 8 : 3); i++) await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
             GetViewport().GetTexture().GetImage().SavePng(frames == 1 ? path : path.Replace(".png", $"_{n}.png"));
             if (_args.Has("fxstats")) GD.PrintErr($"WARNING fx {n}: {_race.Fx.Stats} | draws {Performance.GetMonitor(Performance.Monitor.RenderTotalDrawCallsInFrame)}");

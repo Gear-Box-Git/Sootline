@@ -2,7 +2,9 @@ shader_type spatial;
 render_mode unshaded, cull_disabled, depth_draw_never, shadows_disabled;
 #include "water_air.gdshaderinc"
 varying vec4 v_c; varying vec3 v_w;
+varying flat vec4 v_zone;
 void vertex() {
+	v_zone = soot_view_zone[soot_view(CAMERA_POSITION_WORLD)];
 	v_c = INSTANCE_CUSTOM; v_w = MODEL_MATRIX[3].xyz;
 	float s = length(MODEL_MATRIX[0].xyz);
 	MODELVIEW_MATRIX = VIEW_MATRIX * mat4(INV_VIEW_MATRIX[0] * s, INV_VIEW_MATRIX[1] * s, INV_VIEW_MATRIX[2] * s, MODEL_MATRIX[3]);

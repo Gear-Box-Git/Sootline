@@ -122,13 +122,13 @@ public partial class FxDirector
         {
             // Heat streaks stream off the nozzles and past the hull.
             for (int i = 0; i < 2; i++) { var o = r * R(-2.6f, 2.6f) + u * R(-.6f, 1.2f); Line(p + o - f * R(3, 5), v * .62f, R(2.5f, 6), .26f, .05f, A(Mul(s.Flame, 1.5f), .75f)); }
-            if (R() < .35f) { var o = (r * R(-1, 1) + u * R(-.3f, 1)).Normalized() * R(3, 4.5f); Line(p + o + f * R(2, 14), v * .35f, R(4, 9), .24f, .04f, A(Mul(Amber, .9f), .45f)); }
+            if (R() < .35f) { var o = (r * R(-1, 1) + u * R(-.3f, 1)).Normalized() * R(3, 4.5f); Line(p + o + f * R(2, 14), v * .35f, R(2, 4.5f), .2f, .025f, A(Mul(Amber, .9f), .30f)); }
         }
         if (c.Draft > .35f && c.State == CraftState.Racing)
         {
             // Air drawn along a tunnel between the craft and whoever is ahead.
             float k = Mathf.Clamp((c.Draft - .35f) * 2, 0, 1);
-            for (int i = N(.6f + 1.5f * k); i > 0; i--) { float a = R(0, Mathf.Tau), q = R(2.4f, 3.6f); var o = r * Mathf.Cos(a) * q * 1.25f + u * (Mathf.Sin(a) * q * .75f + .8f); Line(p + o + f * R(8, 24), v * .5f - o * .5f, R(4, 9), .34f, .045f, A(Mul(Bone, 1.0f), .30f + .4f * k)); }
+            for (int i = N(.4f + .8f * k); i > 0; i--) { float a = R(0, Mathf.Tau), q = R(2.4f, 3.6f); var o = r * Mathf.Cos(a) * q * 1.25f + u * (Mathf.Sin(a) * q * .75f + .8f); Line(p + o + f * R(8, 24), v * .5f - o * .5f, R(2, 4.5f), .3f, .022f, A(Mul(Bone, .8f), .14f + .22f * k)); }
         }
         float hull = c.Hull / c.HullCapacity;
         if (c.State == CraftState.Wrecked)
@@ -163,11 +163,11 @@ public partial class FxDirector
             for (int side = -1; side <= 1; side += 2)
             {
                 float turn = 1 + side * -c.Steer * .5f; // the outside skid digs in
-                for (int i = N(1.1f * k * turn); i > 0; i--) Spray(flat + r * side * R(1.2f, 1.9f) - f * R(0, 3), v * R(.35f, .6f) + r * side * R(4, 9) + Vector3.Up * R(4, 9.5f) * k, R(.45f, .85f), R(.6f, 1.05f), 1.5f, A(Foam, .75f), R(0, .3f));
+                for (int i = N(.6f * k * turn); i > 0; i--) Spray(flat + r * side * R(1.2f, 1.9f) - f * R(0, 3), v * R(.35f, .6f) + r * side * R(4, 9) + Vector3.Up * R(4, 9.5f) * k, R(.45f, .85f), R(.35f, .7f), 1.4f, A(Foam, .30f), R(0, .3f));
                 for (int i = N(.9f * k * turn); i > 0; i--) Drop(flat + r * side * 1.6f - f * R(-1, 2), v * R(.5f, .8f) + r * side * R(5, 13) + Vector3.Up * R(4, 11), R(.4f, .8f), .05f, A(new(.55f, .6f, .56f), .7f));
             }
             // rooster tail
-            for (int i = N(.9f * k + (c.TurboOn ? 1.2f : 0)); i > 0; i--) Spray(flat - f * R(3, 4.5f) + r * R(-.7f, .7f), v * R(.45f, .65f) + Vector3.Up * R(6, 13) * k, R(.6f, 1.0f), R(.8f, 1.3f), 1.6f, A(Foam, .55f), R(.1f, .6f));
+            for (int i = N(.45f * k + (c.TurboOn ? .7f : 0)); i > 0; i--) Spray(flat - f * R(3, 4.5f) + r * R(-.7f, .7f), v * R(.45f, .65f) + Vector3.Up * R(6, 13) * k, R(.6f, 1.0f), R(.5f, .9f), 1.6f, A(Foam, .22f), R(.1f, .6f));
         }
         if (_sim.Time < s.DripUntil && c.Airborne)
             for (int i = N(2.4f); i > 0; i--) Drop(p + r * R(-1.7f, 1.7f) - f * R(-2.5f, 2.8f) - Vector3.Up * .8f, v * R(.86f, .96f) + Dir() * 1.5f, R(.5f, 1), .05f, A(new(.6f, .66f, .62f), .8f));

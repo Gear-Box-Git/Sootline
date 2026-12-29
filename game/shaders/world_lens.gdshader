@@ -21,9 +21,9 @@ void fragment() {
 	}
 	// Grade: lifted warm shadows, soft shoulder, richer reds.
 	float l = dot(c, vec3(0.299, 0.587, 0.114));
-	vec3 lift = vec3(0.030, 0.021, 0.012) * zone.x + vec3(0.012, 0.020, 0.014) * zone.y + vec3(0.012, 0.021, 0.018) * zone.z;
+	vec3 lift = vec3(0.018, 0.012, 0.008) * zone.x + vec3(0.007, 0.012, 0.010) * zone.y + vec3(0.006, 0.012, 0.012) * zone.z;
 	vec3 gain = vec3(1.03, 1.0, 0.955) * zone.x + vec3(1.0, 1.005, 0.95) * zone.y + vec3(0.99, 1.01, 0.95) * zone.z;
-	vec3 g = mix(vec3(l), c, 1.06); g = g * gain; g = mix(g, g * g * (3.0 - 2.0 * g), 0.28); g += lift * (1.0 - l);
+	vec3 g = mix(vec3(l), c, 1.06); g = g * gain; g = mix(g, g * g * (3.0 - 2.0 * g), 0.42); g += lift * (1.0 - l);
 	c = mix(c, g, grade);
 	vec2 v = UV - 0.5; c *= 1.0 - 0.62 * pow(dot(v, v) * 1.75, 1.35);
 	float n = h(px + seed * 3.7) + h(px * 0.5 + seed * 1.3) - 1.0; c += n * grain * (1.15 - 0.7 * l);

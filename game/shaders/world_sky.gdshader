@@ -1,7 +1,8 @@
 shader_type sky;
 // Storm and smog sky. Zone weights come per camera from its own Environment. Far city and hill layers are drawn here for free.
-#include "world_common.gdshaderinc"
+#include "water_air.gdshaderinc"
 uniform vec4 zone = vec4(1.0, 0.0, 0.0, 0.0);
+uniform float calm = 0.0; // 1 when flashes are reduced: far strikes become a slow, faint swell with no bolt
 uniform sampler2D grunge : filter_linear_mipmap, repeat_enable;
 float towers(float az, float cells, float seed, out float lit, float y, float amp) {
 	float x = az * cells; float i = floor(x), f = fract(x); float h = hash1(i + seed), h2 = hash1(i * 3.1 + seed);
@@ -12,16 +13,27 @@ float towers(float az, float cells, float seed, out float lit, float y, float am
 }
 void sky() {
 	vec3 d = EYEDIR; vec4 z = zone; vec3 c = smog_colour(d, z);
+	vec3 clear = c;
 	// Cloud deck projected on a plane, two drifting layers.
 	float up = max(d.y, 0.0); vec2 p = d.xz / (up + 0.16); float t = TIME;
 	float n = texture(grunge, p * 0.055 + t * 0.0012).r * 0.62 + texture(grunge, p * 0.17 - t * 0.002).r * 0.38;
-	float storm = z.y + z.z * 0.7; float cl = smoothstep(0.38, 0.72, n) * smoothstep(0.02, 0.22, up);
-	c = mix(c, c * mix(vec3(0.70, 0.71, 0.74), vec3(0.36, 0.44, 0.44), storm), cl * 0.75);
-	c += smog_colour(vec3(0.0, 0.1, 0.0) + d, z) * smoothstep(0.62, 0.95, 1.0 - n) * smoothstep(0.0, 0.3, up) * 0.18;
+	float storm = z.y; n = mix(n, n * 0.55 + texture(grunge, p * 0.021 - t * 0.0007).r * 0.50, z.y); float cl = smoothstep(0.38, 0.72, n) * smoothstep(0.02, 0.22, up);
+	c = mix(c, c * mix(vec3(0.70, 0.71, 0.74), vec3(0.20, 0.25, 0.26), storm), cl * mix(0.75, 0.88, z.y));
+	c += smog_colour(vec3(0.0, 0.1, 0.0) + d, z) * smoothstep(0.62, 0.95, 1.0 - n) * smoothstep(0.0, 0.3, up) * mix(0.18, 0.42, z.y);
 	c += vec3(0.55, 0.6, 1.0) * z.w * cl * 0.8;
-	// Pale sun of the Sump.
-	float s = dot(d, normalize(vec3(soot_sun.x, 0.16, soot_sun.z))); c += vec3(1.0, 0.92, 0.55) * z.z * (smoothstep(0.9985, 0.9991, s) * 0.9 + pow(max(s, 0.0), 90.0) * 0.25);
+	c = mix(c, air_bands(vec3(d.x, up, d.z), AT_CUBEMAP_PASS ? 2 : 5, clear), z.z);
 	float az = atan(d.x, d.z) / 6.2831853 + 0.5; float lit; vec3 hor = smog_colour(normalize(vec3(d.x, 0.02, d.z)), z);
+	if (z.y > 0.01) {
+		// Far strikes behind the hills. Two slots take turns, so one falls every few seconds.
+		for (int k = 0; k < 2; k++) {
+			float q = soot_time / 5.2 + float(k) * 0.5, slot = floor(q), f = fract(q) * 5.2, h0 = hash1(slot * 7.13 + float(k) * 3.7); if (h0 < 0.35) continue;
+			float da = az - hash1(slot * 3.31 + float(k) * 9.1); da = (da - round(da)) * 6.2831853;
+			float hit = mix(exp(-f * 7.0) + 0.7 * exp(-pow((f - 0.24) * 14.0, 2.0)), sin(clamp(f / 5.2, 0.0, 1.0) * 3.14159) * 0.16, calm);
+			c += vec3(0.62, 0.66, 0.92) * z.y * hit * exp(-da * da * 9.0 - pow(d.y - 0.22, 2.0) * 22.0) * (0.12 + 0.75 * cl);
+			float top = 0.30 + 0.12 * h0, off = (texture(grunge, vec2(d.y * 1.3 + slot * 0.37, 0.2)).r - 0.5) * 0.30 + (texture(grunge, vec2(d.y * 6.0, slot * 0.21)).r - 0.5) * 0.05;
+			float w = abs(da - off); c += vec3(0.78, 0.80, 1.0) * z.y * hit * (1.0 - calm) * (exp(-w * w * 5.0e5) * 5.0 + exp(-w * 55.0) * 0.22) * (1.0 - smoothstep(top * 0.7, top, d.y)) * step(0.0, d.y);
+		}
+	}
 	if (z.x > 0.01 && d.y < 0.5) {
 		for (int k = 0; k < 3; k++) {
 			float fk = float(k); float a = towers(az, 90.0 - 22.0 * fk, 11.0 + fk * 17.0, lit, d.y, 0.085 + 0.065 * fk);

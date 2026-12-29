@@ -3,50 +3,31 @@ using Sootline.Core;
 namespace Sootline.Game;
 
 /// <summary>
-/// Everything seen on a water course: sky, sea and the drowned oil field. Visual only.
-/// Obstacle looks: rigleg, tanker, pile, wreck. Landmark looks: rig, tanker, crane, pumpjack, tank, smoke.
+/// Everything seen on a water course: the sea and the drowned oil field. WorldEnv owns sky, sun and haze. Visual only.
+/// Obstacle looks: rigleg, hull (a row becomes one long wreck), tanker, pile, wreck.
+/// Landmark looks: rig, tanker, crane, pumpjack, tank, sunkentank, flareboom, wreckyard, lighthouse, smoke.
 /// Landmark.Size is deck length for rig, hull length for tanker, height for crane and pumpjack, diameter for tank, and
 /// plume height for smoke. YawDeg turns the piece from the course direction. A rig set within the course (Lat inside the
 /// half width) gets no legs of its own: its deck stands on the "rigleg" obstacles around it.
 /// </summary>
 public static class SumpWorld
 {
-    /// <summary>Direction toward the sun. The shaders hold the same constant.</summary>
-    public static readonly Vector3 Sun = new(.4461f, .1736f, -.8780f);
-
     public static Node3D Build(RaceSim sim)
     {
         var root = new Node3D { Name = "Sump" }; var course = sim.Course;
-        
         var water = new WaterView(sim); var kit = new Dresser(root, course, water, sim.Water!.BaseY);
-        foreach (var o in course.Obstacles) kit.Solid(o);
-        foreach (var m in course.Landmarks) kit.Mark(m);
+        kit.Hulls(); foreach (var o in course.Obstacles) if (o.Look != "hull") kit.Solid(o);
+        foreach (var m in course.Landmarks) if (course.Main.At(m.S).Kind == SurfaceKind.Water) kit.Mark(m);
+        kit.Decks();
         kit.Horizon(); kit.Edges(); kit.Finish();
         if (course.Gates.Length > 0) root.AddChild(new GateBuoys(sim, water));
         root.AddChild(water); return root;
     }
-    static DirectionalLight3D SunLight() => new()
-    {
-        Basis = Basis.LookingAt(-Sun, Vector3.Up), LightColor = new(1f, .86f, .62f), LightEnergy = 1.7f, ShadowEnabled = true, DirectionalShadowMaxDistance = 260,
-        DirectionalShadowMode = DirectionalLight3D.ShadowMode.Parallel4Splits, LightAngularDistance = 1.2f, ShadowBlur = 1.5f
-    };
-    static WorldEnvironment Air() => new()
-    {
-        Environment = new Godot.Environment
-        {
-            BackgroundMode = Godot.Environment.BGMode.Sky, Sky = new Sky { SkyMaterial = new ShaderMaterial { Shader = GD.Load<Shader>("res://shaders/water_sky.gdshader") }, ProcessMode = Sky.ProcessModeEnum.Quality, RadianceSize = Sky.RadianceSizeEnum.Size128 },
-            AmbientLightSource = Godot.Environment.AmbientSource.Sky, AmbientLightEnergy = 1.5f, ReflectedLightSource = Godot.Environment.ReflectionSource.Sky,
-            TonemapMode = Godot.Environment.ToneMapper.Aces, TonemapExposure = 1.35f, TonemapWhite = 6,
-            GlowEnabled = true, GlowIntensity = .55f, GlowStrength = 1.05f, GlowBloom = .04f, GlowHdrThreshold = 1.1f, GlowBlendMode = Godot.Environment.GlowBlendModeEnum.Screen,
-            FogEnabled = true, FogMode = Godot.Environment.FogModeEnum.Exponential, FogDensity = .0011f, FogAerialPerspective = 1, FogSkyAffect = 0, FogLightColor = new("8b8c78"),
-        }
-    };
-
     /// <summary>Places scenery and gathers repeated pieces into shared meshes.</summary>
     sealed class Dresser(Node3D root, Course course, WaterView water, float baseY)
     {
         readonly ShaderMaterial _metal = new() { Shader = GD.Load<Shader>("res://shaders/water_metal.gdshader") };
-        readonly List<Transform3D> _flames = [], _smoke = []; readonly Dictionary<string, (ArrayMesh mesh, Vector3[] flares)> _cache = [];
+        readonly List<Transform3D> _flames = [], _smoke = [], _beams = []; readonly Dictionary<string, (ArrayMesh mesh, Vector3[] flares)> _cache = [];
         readonly RandomNumberGenerator _r = new() { Seed = (ulong)course.SceneSeed }; int _n;
 
         void Put(ArrayMesh m, Transform3D t, float far = 0) => root.AddChild(new MeshInstance3D { Mesh = m, MaterialOverride = _metal, Transform = t, VisibilityRangeEnd = far });
@@ -62,6 +43,27 @@ public static class SumpWorld
                 _cache[key] = c = (o.Look switch { "pile" => SumpModels.Pile(r, h, seed), "tanker" => SumpModels.HullStump(r, h, seed), "wreck" => SumpModels.Wreck(r, h, seed), _ => SumpModels.RigLeg(r, h) }, []);
             Put(c.mesh, new(new Basis(Vector3.Up, o.Look == "rigleg" ? 0 : seed * 1.7f), new(o.Pos.X, baseY, o.Pos.Z))); water.Collar(new(o.Pos.X, o.Pos.Z), r);
         }
+        /// <summary>Joins neighbouring hull sections into one wreck each.</summary>
+        public void Hulls()
+        {
+            var row = new List<Obstacle>(); foreach (var o in course.Obstacles) { if (o.Look != "hull") continue; if (row.Count > 0 && (row[^1].Pos - o.Pos).Length() > o.Radius * 2.2f) { Flush(); } row.Add(o); } Flush();
+            void Flush()
+            {
+                if (row.Count == 0) return; var o = row[0]; var at = new Vector3(o.Pos.X, baseY, o.Pos.Z); int seed = _n++;
+                Put(SumpMarks.HullRow([.. row.Select(q => new Vector3(q.Pos.X - o.Pos.X, 0, q.Pos.Z - o.Pos.Z))], o.Radius, o.Height, seed), new(Basis.Identity, at)); foreach (var q in row) water.Collar(new(q.Pos.X, q.Pos.Z), q.Radius); row.Clear();
+            }
+        }
+        /// <summary>A ship under every stretch of road that stands in the sea on a branch.</summary>
+        public void Decks()
+        {
+            foreach (var r in course.Routes) if (!r.IsMain) for (int i = 0; i < r.Samples.Length; i++)
+                    {
+                        if (r.Samples[i].Kind != SurfaceKind.Road) continue; int j = i; while (j + 1 < r.Samples.Length && r.Samples[j + 1].Kind == SurfaceKind.Road) j++;
+                        if (r.Samples.Any(s => s.Kind == SurfaceKind.Water)) { Put(SumpMarks.DeckHull(r, i, j, baseY), Transform3D.Identity); for (int q = i; q <= j; q += 6) { var s = r.Samples[q]; water.Collar(new(s.Pos.X, s.Pos.Z), s.Half + 1); } }
+                        i = j;
+                    }
+        }
+        void Burn(Vector3 p, float size) { _flames.Add(new(Basis.Identity.Scaled(Vector3.One * size * .24f), p)); Smoke(p + Vector3.Up * size * .1f, size * 2.6f); }
         public void Mark(Landmark m)
         {
             var t = Spot(m.S, m.Lat, m.YawDeg); int seed = _n++;
@@ -74,7 +76,19 @@ public static class SumpWorld
                 case "tanker": Put(SumpModels.Tanker(m.Size, seed), t); for (float z = -.42f; z <= .46f; z += .08f) { var p = t * new Vector3(0, 0, z * m.Size); water.Collar(new(p.X, p.Z), m.Size * .085f * Mathf.Min(1, 1.2f + z)); } break;
                 case "crane": Put(SumpModels.Crane(m.Size, seed), t); water.Collar(new(t.Origin.X, t.Origin.Z), m.Size * .15f); break;
                 case "pumpjack": Put(SumpModels.PumpJack(m.Size, seed), t); water.Collar(new(t.Origin.X, t.Origin.Z), m.Size * .3f); break;
-                case "tank": Put(SumpModels.Tank(m.Size, seed), t); water.Collar(new(t.Origin.X, t.Origin.Z), m.Size * .5f); break;
+                case "tank": case "sunkentank": Put(SumpModels.Tank(m.Size, seed), t); water.Collar(new(t.Origin.X, t.Origin.Z), m.Size * .5f); break;
+                case "flareboom": Put(SumpMarks.FlareBoom(m.Size, seed, out var fl), t); foreach (var f in fl) Burn(t * f, m.Size * 2.1f); water.Collar(new(t.Origin.X, t.Origin.Z), m.Size * .3f); break;
+                case "lighthouse":
+                    // The one the last race winds in on stands far off, so it is built twice as tall.
+                    float big = MathF.Abs(m.Lat) > 300 ? 1.7f : 1; Put(SumpMarks.Lighthouse(m.Size * big, seed, out float lamp), t); water.Collar(new(t.Origin.X, t.Origin.Z), m.Size * big * .45f); _beams.Add(new(Basis.Identity.Scaled(Vector3.One * (big > 1 ? 620 : 260)), t.Origin + Vector3.Up * lamp)); break;
+                case "wreckyard":
+                    for (int i = 0; i < 6; i++)
+                    {
+                        float a = i * Mathf.Tau / 6 + seed, q = m.Size * (i % 2 == 0 ? .30f : .20f); var o = t * new Vector3(Mathf.Cos(a) * q, 0, Mathf.Sin(a) * q); float len = m.Size * (.42f + .07f * (i % 3));
+                        // Every second ship stands on its stern with the bow in the air.
+                        var b = new Basis(Vector3.Up, a * 2.3f) * (i % 2 == 0 ? new Basis(Vector3.Right, .55f + .12f * i) : new Basis(Vector3.Back, .25f * (i - 2))); Put(SumpModels.Tanker(len, seed + i), new(b, o + (i % 2 == 0 ? Vector3.Up * len * .10f : Vector3.Down * len * .015f))); water.Collar(new(o.X, o.Z), len * .16f);
+                    }
+                    break;
                 case "smoke": Smoke(t.Origin, m.Size); break;
             }
         }
@@ -82,7 +96,7 @@ public static class SumpWorld
         {
             string key = $"rig{size:F0}/{deck:F0}/{legs}/{seed}";
             if (!_cache.TryGetValue(key, out var c)) { var m = SumpModels.Rig(size, deck, legs, seed, out var f); _cache[key] = c = (m, f); }
-            Put(c.mesh, t); foreach (var f in c.flares) { var p = t * f; _flames.Add(new(Basis.Identity.Scaled(Vector3.One * size * .24f), p)); Smoke(p + Vector3.Up * size * .1f, size * 2.6f); }
+            Put(c.mesh, t); foreach (var f in c.flares) Burn(t * f, size);
             if (legs) for (int x = -1; x <= 1; x += 2) for (int z = -1; z <= 1; z += 2) { var p = t * new Vector3(x * size * .39f, 0, z * size * .26f); water.Collar(new(p.X, p.Z), size * .04f); }
         }
         void Smoke(Vector3 p, float h) => _smoke.Add(new(Basis.Identity.Scaled(Vector3.One * h), p));
@@ -95,15 +109,22 @@ public static class SumpWorld
         /// <summary>Fills the sea beyond the course so there is always a silhouette against the haze.</summary>
         public void Horizon()
         {
-            var L = course.LapLength; int rigs = 0, small = 0;
-            for (int i = 0; i < 160 && rigs < 9; i++) { var t = Spot(_r.Randf() * L, (_r.Randf() < .5f ? -1 : 1) * _r.RandfRange(260, 760), _r.RandfRange(-60, 60)); if (!Clear(t.Origin, 150) || !Apart(t.Origin, 210)) continue; if (++rigs % 4 == 0) Put(SumpModels.Tanker(_r.RandfRange(150, 210), rigs), t); else Rig(rigs % 2 == 0 ? 62 : 84, rigs % 2 == 0 ? 25 : 34, true, rigs % 3, t); }
-            for (int i = 0; i < 240 && small < 30; i++)
+            // Only along the wet part: the last race spends most of its length on land.
+            var wet = new List<float>(); for (float s = 0; s < course.Main.Length; s += 25) if (course.Main.At(s).Kind == SurfaceKind.Water) wet.Add(s); if (wet.Count == 0) return;
+            float Any() => wet[_r.RandiRange(0, wet.Count - 1)]; float share = wet.Count * 25 / 4800f; int rigs = 0, small = 0, near = (int)(6 * share), far = (int)(9 * share), little = (int)(26 * share);
+            for (int i = 0; i < 500 && rigs < near + far; i++)
             {
-                var t = Spot(_r.Randf() * L, (_r.Randf() < .5f ? -1 : 1) * _r.RandfRange(75, 210), _r.RandfRange(0, 360)); if (!Clear(t.Origin, 22) || !Apart(t.Origin, 45)) continue; int k = small++ % 5; float size = _r.RandfRange(12, 19); string key = $"s{small % 10}";
-                if (!_cache.TryGetValue(key, out var c)) _cache[key] = c = (k switch { 0 or 3 => SumpModels.PumpJack(size, small), 1 => SumpModels.Tank(size * 1.3f, small), 2 => SumpModels.Crane(size * 2.7f, small), _ => SumpModels.Wreck(size * .5f, size * .6f, small) }, []);
-                Put(c.mesh, t, 1500); water.Collar(new(t.Origin.X, t.Origin.Z), size * .35f);
+                // The first few stand close enough to loom over the course.
+                bool close = rigs < near; var t = Spot(Any(), (_r.Randf() < .5f ? -1 : 1) * (close ? _r.RandfRange(125, 215) : _r.RandfRange(280, 760)), _r.RandfRange(-60, 60)); if (!Clear(t.Origin, close ? 58 : 130) || !Apart(t.Origin, close ? 120 : 200)) continue;
+                if (++rigs % 4 == 0) { if (Clear(t.Origin, 100)) Put(SumpModels.Tanker(_r.RandfRange(150, 210), rigs), t); } else Rig(rigs % 2 == 0 ? 62 : 84, rigs % 2 == 0 ? 25 : 34, true, rigs % 3, t);
             }
-            for (int i = 0; i < 4; i++) { float a = i * 1.57f + _r.Randf(); var s = course.Main.At(L * i / 4).Pos; Smoke(new(s.X + Mathf.Cos(a) * 1500, baseY, s.Z + Mathf.Sin(a) * 1500), _r.RandfRange(420, 700)); }
+            for (int i = 0; i < 300 && small < little; i++)
+            {
+                var t = Spot(Any(), (_r.Randf() < .5f ? -1 : 1) * _r.RandfRange(75, 210), _r.RandfRange(0, 360)); if (!Clear(t.Origin, 22) || !Apart(t.Origin, 45)) continue; int k = small++ % 5; float size = _r.RandfRange(13, 21); string key = $"s{small % 10}";
+                if (!_cache.TryGetValue(key, out var c)) _cache[key] = c = (k switch { 0 or 3 => SumpModels.PumpJack(size, small), 1 => SumpModels.Tank(size * 1.3f, small), 2 => SumpModels.Crane(size * 2.7f, small), _ => SumpModels.Wreck(size * .5f, size * .6f, small) }, []);
+                Put(c.mesh, t, 1300); water.Collar(new(t.Origin.X, t.Origin.Z), size * .35f);
+            }
+            for (int i = 0; i < 4; i++) { float a = i * 1.57f + _r.Randf(); var s = course.Main.At(wet[wet.Count * i / 4]).Pos; Smoke(new(s.X + Mathf.Cos(a) * 1500, baseY, s.Z + Mathf.Sin(a) * 1500), _r.RandfRange(420, 700)); }
         }
         bool Apart(Vector3 p, float room) { foreach (var c in root.GetChildren()) if (c is MeshInstance3D m && new Vector2(m.Position.X - p.X, m.Position.Z - p.Z).Length() < room) return false; return true; }
 
@@ -125,6 +146,7 @@ public static class SumpWorld
         {
             root.AddChild(Many(new QuadMesh { Size = new(1, 1) }, new ShaderMaterial { Shader = GD.Load<Shader>("res://shaders/water_flame.gdshader"), RenderPriority = 2 }, _flames, false));
             root.AddChild(Many(new QuadMesh { Size = new(1, 1), SubdivideDepth = 14 }, new ShaderMaterial { Shader = GD.Load<Shader>("res://shaders/water_smoke.gdshader"), RenderPriority = 1 }, _smoke, false));
+            if (_beams.Count > 0) root.AddChild(Many(new QuadMesh { Size = new(1, 1), SubdivideWidth = 15 }, new ShaderMaterial { Shader = GD.Load<Shader>("res://shaders/water_beam.gdshader"), RenderPriority = 2 }, _beams, false));
         }
     }
     /// <summary>One draw for many copies. Each copy gets its own seed in custom data.</summary>

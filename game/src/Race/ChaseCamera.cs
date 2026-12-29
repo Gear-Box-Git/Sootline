@@ -47,6 +47,8 @@ public partial class ChaseCamera : Camera3D
     void Hit(float trauma, Vector3 kick) { float k = Settings.ReducedShake ? .2f : 1; _trauma = Mathf.Min(1, _trauma + trauma * k); _kickVel += kick * k; }
 
     static float Ease(float rate, float dt) => 1 - Mathf.Exp(-rate * dt);
+    /// <summary>Turns one direction toward another. Vector3.Slerp throws when the two almost agree, so close ones are blended straight.</summary>
+    static Vector3 Turn(Vector3 a, Vector3 b, float k) { a = a.Normalized(); b = b.Normalized(); return (a.Dot(b) is > .999f or < -.999f ? a.Lerp(b, k) : a.Slerp(b, k)).Normalized(); }
     static float Smooth(float x) { x = Mathf.Clamp(x, 0, 1); return x * x * (3 - 2 * x); }
 
     public void Present(float dt)
@@ -63,12 +65,12 @@ public partial class ChaseCamera : Camera3D
         if (_sim != null && c.State != CraftState.Wrecked)
         {
             var ahead = _sim.Course.Routes[c.RouteId].At(c.S + 12 + c.Speed * .55f); var to = ahead.Pos.G() + ahead.Right.G() * c.Lat * .6f - p; if (water) to.Y = 0;
-            if (to.LengthSquared() > 1 && to.Normalized().Dot(f) > .35f) want = want.Slerp(to.Normalized(), .34f);
+            if (to.LengthSquared() > 1 && to.Normalized().Dot(f) > .35f) want = Turn(want, to.Normalized(), .34f);
         }
         // Water tips the hull with every swell. The view keeps to the horizon and lets the craft do the moving.
-        var level = water ? Vector3.Up : u.Slerp(Vector3.Up, .3f); if (water || c.Airborne) { want.Y *= water ? .15f : .55f; want = want.Normalized(); }
+        var level = water ? Vector3.Up : Turn(u, Vector3.Up, .3f); if (water || c.Airborne) { want.Y *= water ? .15f : .55f; want = want.Normalized(); }
         if (_first) { _fwd = want; _up = level; _y = p.Y; _yVel = 0; _kick = _kickVel = default; }
-        _fwd = _fwd.Slerp(want, Ease(c.State == CraftState.Spinning ? 2 : 6.5f, dt)).Normalized(); _up = _up.Lerp(level, Ease(4.5f, dt)).Normalized();
+        _fwd = Turn(_fwd, want, Ease(c.State == CraftState.Spinning ? 2 : 6.5f, dt)); _up = _up.Lerp(level, Ease(4.5f, dt)).Normalized();
 
         // --- height: a critically damped follow on water and in the air, tight on road
         float w = water ? 4.2f : c.Airborne ? 9 : 26, acc = w * w * (p.Y - _y) - 2 * w * _yVel; _yVel += acc * dt; _y += _yVel * dt;

@@ -2,7 +2,9 @@ shader_type spatial;
 render_mode cull_back;
 #include "water_air.gdshaderinc"
 varying vec3 v_w; varying vec3 v_n; varying float v_glow;
-void vertex() { v_w = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; v_n = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz); v_glow = COLOR.a; }
+varying flat vec4 v_zone;
+void vertex() {
+	v_zone = soot_view_zone[soot_view(CAMERA_POSITION_WORLD)]; v_w = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; v_n = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz); v_glow = COLOR.a; }
 void fragment() {
 	vec3 a = abs(v_n); vec2 q = a.y > 0.7 ? v_w.xz : (a.x > a.z ? v_w.zy : v_w.xy);
 	float dist = length(CAMERA_POSITION_WORLD - v_w), fine = exp(-dist * 0.012);
@@ -18,5 +20,5 @@ void fragment() {
 	ALBEDO = paint; ROUGHNESS = mix(mix(0.72, 0.9, grit), 0.25, wet); METALLIC = 0.0; SPECULAR = 0.4;
 	EMISSION = COLOR.rgb * v_glow * 3.2 * (0.75 + 0.35 * grit);
 	vec3 v = normalize(v_w - CAMERA_POSITION_WORLD);
-	FOG = vec4(air_haze(vec3(v.x, max(v.y, 0.0), v.z)), air_fog(dist) * (1.0 - v_glow * 0.45));
+	FOG = vec4(smog_colour(vec3(v.x, max(v.y, 0.0), v.z), v_zone), air_fog(dist, v_zone) * (1.0 - v_glow * 0.45));
 }

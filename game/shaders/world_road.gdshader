@@ -14,7 +14,7 @@ void fragment() {
 	vec3 V = wp - cam; float dist = length(V); V /= dist;
 	vec4 t = texture(road, m / vec2(16.0, 64.0)); vec4 g = texture(grunge, m / 9.0), g3 = texture(grunge, m / vec2(37.0, 61.0));
 	vec2 fw = max(fwidth(m), vec2(1e-4));
-	vec3 base = zone_mix(zn, vec3(0.082, 0.073, 0.064), vec3(0.080, 0.080, 0.074), vec3(0.09, 0.09, 0.08));
+	vec3 base = zone_mix(zn, vec3(0.050, 0.045, 0.041), vec3(0.052, 0.054, 0.051), vec3(0.058, 0.060, 0.055));
 	vec3 col = base * (0.45 + 1.0 * t.r) * (0.80 + 0.40 * g.g);
 	// Lighter worn lanes, darker centre, long scorch streaks.
 	float lane = abs(abs(m.x) - hw * 0.42); col *= 0.82 + 0.40 * exp(-lane * lane * 0.09);
@@ -33,7 +33,7 @@ void fragment() {
 	col = mix(col, mix(vec3(0.02), vec3(0.62, 0.36, 0.05), st), hz * wear * 0.9);
 	col = mix(col, pc, line);
 	// Water: puddles where the mask is low, a damp film everywhere.
-	float pud = smoothstep(0.50, 1.0, t.b) * (1.0 - line * 0.6); float gloss = mix(0.42 + 0.30 * g.r, 1.0, pud);
+	float pud = smoothstep(0.50, 1.0, t.b) * (1.0 - line * 0.6); float gloss = mix(0.22 + 0.34 * g.r * g3.r, 1.0, pud);
 	col *= mix(0.92, 0.66, pud);
 	float rip = sin(m.y * 7.0 + g.g * 9.0 + soot_time * 5.0) * 0.5; vec2 wob = vec2(g.g - 0.5, rip) * mix(0.05, 0.012, pud) * clamp(1.0 - dist / 160.0, 0.1, 1.0);
 	vec3 R3 = cross(F, N); vec3 Nw = normalize(N + R3 * wob.x + F * wob.y);
@@ -58,9 +58,11 @@ void fragment() {
 		float wa = 0.017 + 0.9 / al + 0.02 * (1.0 - gloss); float we = mix(0.95, 0.45, pud);
 		streak += lc * L.w * exp(-az * az / (wa * wa) - el2 * el2 / (we * we)) * (0.40 + 0.6 * exp(-al / 90.0));
 	}
+	vec3 ep, es; float shade; craft_light(wp, N, vh, tanv, wob * vec2(1.4, 2.2), ep, es, shade);
+	refl *= mix(0.40, 0.95, pud * pud) * mix(1.0, 0.62, smoothstep(0.0, 0.5, zn.x));
 	float sF = clamp(fres * 2.2 + 0.10, 0.0, 1.0);
-	ALBEDO = col; ROUGHNESS = mix(0.44, 0.10, pud) ; SPECULAR = 0.5; METALLIC = 0.0;
-	EMISSION = col * pool + refl * fres * gloss * 0.85 + streak * sF * gloss * 3.4;
+	ALBEDO = col * shade; ROUGHNESS = mix(0.44, 0.10, pud) ; SPECULAR = 0.22 * (1.0 - 0.85 * zn.z); METALLIC = 0.0;
+	EMISSION = col * (pool * 1.5 + ep * 9.0) * mix(1.0, shade, 0.6) + (refl * fres * gloss + streak * sF * (0.25 + 0.75 * gloss) * 4.2) * mix(1.0, shade, 0.8) + es * (0.12 + 0.88 * gloss) * (0.25 + 0.75 * sF) * 1.5;
 	NORMAL = normalize((VIEW_MATRIX * vec4(FRONT_FACING ? Nw : -Nw, 0.0)).xyz);
 	FOG = smog(cam, wp, zn);
 }

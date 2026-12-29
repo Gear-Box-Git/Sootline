@@ -8,7 +8,9 @@ uniform bool u_probe = false; // developer check: paints height as colour
 
 varying vec3 v_world;
 
+varying flat vec4 v_zone;
 void vertex() {
+	v_zone = soot_view_zone[soot_view(CAMERA_POSITION_WORLD)];
 	// One mesh of nested rings, centred on whichever camera is drawing. Every split-screen view gets its own detail for free.
 	float cell = UV.x, reach = UV.x * UV.y; vec2 eye = CAMERA_POSITION_WORLD.xz, phase = mod(u_origin + u_cell * 0.5, u_cell);
 	vec2 centre = floor((eye - phase) / (2.0 * cell)) * 2.0 * cell + phase, g = VERTEX.xz;
@@ -71,19 +73,19 @@ void fragment() {
 	vec3 body = mix(deep, glass, clamp(raise * through, 0.0, 1.0)) + vec3(0.030, 0.033, 0.022) * (1.0 - nv) * 0.6;
 	vec3 R = reflect(-V, N); R.y = abs(R.y) + 0.015; R = normalize(R);
 	float fres = 0.022 + 0.80 * pow(1.0 - nv, 4.6);
-	vec3 mirror = min(air_sky(R, dist < 260.0 ? 3 : 2), vec3(1.6));
+	vec3 mirror = min(air_sky(R, dist < 260.0 ? 3 : 2, v_zone), vec3(1.6));
 	vec3 col = mix(body, mirror, fres);
 
 	// Oil film: thin interference colours in wandering patches, only where the water lies slick.
 	float film = smoothstep(0.70, 0.95, slick + r1.x * 0.16) * (1.0 - foam) * exp(-dist * 0.006) * (1.0 - wallness * 0.6);
-	float shade = air_noise(p * 0.11 + r1 * 0.8) * 2.6 + nv * 2.2;
-	vec3 bow = 0.5 + 0.5 * cos(TAU * (shade + vec3(0.0, 0.33, 0.63)));
+	float hue = air_noise(p * 0.11 + r1 * 0.8) * 2.6 + nv * 2.2;
+	vec3 bow = 0.5 + 0.5 * cos(TAU * (hue + vec3(0.0, 0.33, 0.63)));
 	bow = mix(vec3(dot(bow, vec3(0.333))), bow, 0.55);
 	col += (bow - 0.42) * film * (0.006 + 0.055 * fres);
 
 	vec3 bone = mix(vec3(0.20, 0.25, 0.215), vec3(0.62, 0.61, 0.54), smoothstep(0.22, 0.75, mix(grain, torn, wallness * 0.6))) * mix(1.0, 0.62 + 0.38 * smoothstep(0.35, 0.95, wall.y), wallness);
 	vec3 Nf = normalize(N + vec3(d3.r - 0.5, 0.0, d3.g - 0.5) * 1.6 + vec3(d2.r - 0.5, 0.0, d2.g - 0.5) * 1.2);
-	vec3 lit = air_haze(normalize(Nf + vec3(0.0, 0.35, 0.0))) * 0.62 + vec3(0.55, 0.45, 0.28) * max(dot(Nf, SUN), 0.0) + 0.03;
+	vec3 lit = smog_colour(normalize(Nf + vec3(0.0, 0.35, 0.0)), v_zone) * 0.62 + vec3(0.55, 0.45, 0.28) * max(dot(Nf, SUN), 0.0) + 0.03;
 	// Light also soaks through torn water, so a crest against the sun glows instead of going black.
 	lit += vec3(0.42, 0.40, 0.27) * (0.25 + pow(max(dot(-V, SUN), 0.0), 2.0)) * (wallness * smoothstep(0.3, 1.0, wall.y) + 0.22);
 	col = mix(col, bone * lit, foam);
@@ -95,10 +97,14 @@ void fragment() {
 	float spark = pow(nh, 300.0) * (0.5 + 5.0 * glint) + pow(nh, 36.0) * (0.05 + 0.55 * glint);
 	col += vec3(1.0, 0.86, 0.58) * spark * (1.0 - foam * 0.85) * smoothstep(-0.02, 0.12, dot(N, SUN) + 0.05);
 
+	// Burners light the sea as they light the road, and hulls darken it.
+	vec3 ep, es; float shade; vec2 vh = normalize(-V.xz); craft_light(v_world, vec3(0.0, 1.0, 0.0), vh, max(V.y, 0.01), rip * vec2(0.9, 2.0), ep, es, shade);
+	col = col * mix(1.0, shade, 0.7) + ep * mix(vec3(0.010, 0.016, 0.012), bone, foam) * 1.6 + es * (0.10 + fres) * (1.0 - foam * 0.7);
+
 	ALBEDO = mix(vec3(0.012, 0.018, 0.014), bone, foam);
 	NORMAL = normalize((VIEW_MATRIX * vec4(N, 0.0)).xyz);
 	ROUGHNESS = mix(0.35, 0.9, foam); SPECULAR = 0.12; METALLIC = 0.0;
 	EMISSION = col;
-	FOG = vec4(air_haze(vec3(-V.x, 0.0, -V.z)), air_fog(dist));
+	FOG = vec4(smog_colour(vec3(-V.x, 0.0, -V.z), v_zone), air_fog(dist, v_zone));
 	if (u_probe) { ALBEDO = vec3(0.0); SPECULAR = 0.0; EMISSION = vec3((v_world.y + 16.0) / 32.0, 0.0, 0.0); FOG = vec4(0.0); }
 }

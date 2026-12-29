@@ -47,6 +47,22 @@ soot_sun={
 "type": "vec4",
 "value": Vector4(0.2, 0.12, -0.97, 0)
 }
+soot_craft_a={
+"type": "mat4",
+"value": Projection(0, 0, 0, -1, 0, 0, 0, -1, 0, 0, 0, -1, 0, 0, 0, -1)
+}
+soot_craft_b={
+"type": "mat4",
+"value": Projection(0, 0, 0, -1, 0, 0, 0, -1, 0, 0, 0, -1, 0, 0, 0, -1)
+}
+soot_hue_a={
+"type": "mat4",
+"value": Projection(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)
+}
+soot_hue_b={
+"type": "mat4",
+"value": Projection(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)
+}
 soot_time={
 "type": "float",
 "value": 0.0
