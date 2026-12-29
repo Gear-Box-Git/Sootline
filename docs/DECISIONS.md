@@ -71,3 +71,7 @@
 | 2026-12-29 | Hounds follow their target down a side road | Taking a branch was a perfect escape from every Hound. |
 | 2026-12-29 | A charge lost in a wreck or an elimination does not count toward the grounding bonus | The bonus asks for a slam. |
 | 2026-12-29 | Craft that fall short between decks at sea land on the water | They sank through it and waited for a rescue. |
+| 2026-12-29 | The Long Haul asks for a win, then 3rd, then 5th, then only to reach the sea. This replaces one place per miss | One run takes six minutes. An average driver needed seven of them, and a weak one more than eight. |
+| 2026-12-29 | Goals read "5th or better", not "First 5" | "First 5" can be read as a count. |
+| 2026-12-29 | The yard shows how many enemies and friends you have out of the four that decide the ending | The rule was only in the code, so an ending felt random. |
+| 2026-12-29 | One way out of the game, `Leaving.Go`, for Quit, the window button and tests | Everything is saved and let go before the engine stops, so a leak report means a real leak. |

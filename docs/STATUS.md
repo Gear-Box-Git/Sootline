@@ -8,17 +8,19 @@ Read this first when resuming. Newest at the top.
 - Open: the race and season tables in `BALANCE.md` are older than the audit fixes. `reports/campaign.md` has the current numbers.
 - Open: rivals in Unlicensed sometimes press into the wreck near 2,958 m on `sump2` until the rescue comes.
 - Open: the lost-controller pause was only read in code. Nobody has pulled out a real pad.
+- `tools/walk.sh` plays the game through its own menus and the real races: 18 walks side by side, each with a user folder of its own. They cover all three endings, season two, duels won, lost, tied and walked away from, all part choices, shop, paint, restart, quit and return, three misses, damaged and newer saves, ghosts, practice, every kind of race in every class, and settings after a restart. A walk fails on a page that will not open, a page showing through another, a stray node, or any error, warning or leak at exit. Name one walk to run only that: `tools/walk.sh duels`.
+- The solo pages were looked at in 1280x720, most of them also at 150% text, and the main ones at 21:9 and 16:10. `--screen hub,map,board --shot out.png` takes several pages in one go.
+- The first race teaches the throttle during the countdown. Steering and air brake prompts end once the player does it. A prompt comes up three times in a race at most.
+- Grudges and the season map show what decides the ending and how it stands.
+- Open: during the countdown the radio card covers part of the goal card. Pads have still only been tried in code.
 - `RaceHost` runs every mode from curtain to flag: fly-by, countdown, grudges and radio on the HUD, lessons, goals, ghosts, pause, party duel, finish. It owns the running race. The front end only builds a `RaceRequest` and waits for `Done`.
 - Stage a hosted race with `--mode race|duel|elimination|teams|timeattack|practice|party|partyduel|season N|seasonduel N`. Add `--shot`, `--soak N` or `--poke`. The full list is at the top of `RaceStage.cs`.
 - Measured headless: a restart takes 11 to 22 ms. Eight season races in a row end at the same memory and node counts, with no orphans and nothing in use at exit.
 - Measured with software rendering: a race at Flare Row compiles no shader pipeline after the start. A race at `sump1` still compiles one, not traced yet. Frame times on a real graphics card are not measured yet.
-- Open: `ChaseCamera` calls `Vector3.Slerp` on directions that can be almost equal, which throws. `PlayerPane` holds the last view for that frame until it is fixed.
-- Open: point `RaceHost.OpenPause` at `PauseMenu.Open` once the front end is merged, then delete `PauseFallback.cs`.
-- Open: the season balance tables were not run again after The Long Haul's rival began to wait on the road.
+- Open: the season balance tables were not run again after The Long Haul's rival began to wait on the road, nor after the finale began to ease faster.
 - Front end in (`game/src/Ui`, `game/src/App`): boot, first run, main menu, season, parts, paint, grudges, map, results, duels, act breaks, endings, quick race, duel, time trial, practice, party, settings, pause menu. It uses the race host only through `RaceRequest` and `Done`.
 - Look at any page: `tools/shot.sh out.png --screen hub`. Options: `--textscale 1.5`, `--night 7`, `--at 4`, and `RES=1720x720`. An unknown name prints the list.
 - Test the menus: run the game with `--walk --quality 0 --events 3`. It presses real keys from a new save through season, free play and party. It ends with "walk passed" or an error.
-- Open: with the stub race host, time trials save no ghost and grudges do not move. Both come with the race glue. The menus have not been run together with it. Pads have only been tried in code, not in the hand.
 - Foundation in: core sim (handling, rockets, shield, slam, storm, water), first course Flare Row, Godot shell with split screen, Windows export.
 - All first versions merged: craft art, world, water, effects, HUD, audio, rivals, meta rules, ten courses. A full race runs in the engine.
 - Look pass done on all ten courses: dark wet road, engine light on road and sea, shaped flames, storm sky, one Sump sky with a low sun. Every look string in COURSES.md has a model. Not yet seen on a real graphics card.

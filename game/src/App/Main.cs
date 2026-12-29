@@ -8,7 +8,7 @@ public partial class Main : Node
     LaunchArgs _args = null!; RaceView? _race;
     public override void _Ready()
     {
-        _args = new LaunchArgs(OS.GetCmdlineUserArgs());
+        _args = new LaunchArgs(OS.GetCmdlineUserArgs()); GetTree().AutoAcceptQuit = false;
         if (RaceStage.Wants(_args)) { AddChild(new RaceStage(_args)); return; }
         if (_args.Has("screen") || _args.Has("walk") || !Developer.Any(_args.Has)) { Menus(); return; }
         int players = (int)_args.Num("players", 1);
@@ -24,22 +24,29 @@ public partial class Main : Node
         if (demo != "") { _race.Demo = new FxDemo(demo, _args); _race.Demo.Dress(_race); }
         if (_args.Has("shot")) Shoot();
     }
+    /// <summary>The window's own close button goes the same way as Quit.</summary>
+    public override void _Notification(int what) { if (what == NotificationWMCloseRequest) Leaving.Go(GetTree()); }
     /// <summary>Switches that need a race on screen and nothing else.</summary>
     static readonly string[] Developer = ["race", "shot", "fxdemo", "huddemo", "auto", "players", "stats"];
     void Menus()
     {
-        bool test = _args.Has("screen") || _args.Has("walk"); SettingsFile.ReadOnly = test; string? note = test ? null : SettingsFile.Load(); if (test) { Settings.Fullscreen = false; Settings.TextScale = _args.Num("textscale", 1); } if (_args.Has("quality")) Settings.Quality = (int)_args.Num("quality", 2);
-        SettingsFile.Apply(GetWindow(), !test); GetWindow().MinSize = new(960, 540); var f = new Front { Name = "Front", SaveFolder = _args.Has("walk") ? "user://walk" : test ? "user://shots" : "user://saves" }; if (_args.Has("walk")) { string d = ProjectSettings.GlobalizePath("user://walk"); if (Directory.Exists(d)) Directory.Delete(d, true); }
-        AddChild(f); f.Note(note); string screen = _args.Get("screen", "");
-        void First() { if (screen != "") { ScreenDemo.Open(f, screen, _args); if (_args.Has("shot")) Picture(); } else if (SettingsFile.FirstRunDone) f.TellNotes(f.Title); else { f.ShowYard(YardShot.Title); f.TellNotes(() => f.Host.Reset(new FirstRunScreen(f.Title))); } }
-        f.Host.Reset(new BootScreen(f, First)); if (screen == "boot") Picture(); if (_args.Has("walk")) Walker(f);
+        // Tests start from known settings and touch nobody's files. --real plays them on the player's own files; tools/walk.sh gives each run a folder of its own.
+        bool walk = _args.Has("walk"), real = !_args.Has("screen") && (!walk || _args.Has("real")); string folder = !real ? walk ? "user://walk-" + _args.Get("slot", "temp") : "user://shots" : "user://saves", screen = _args.Get("screen", "");
+        SettingsFile.ReadOnly = !real; string? note = real ? SettingsFile.Load() : null; if (!real) { Settings.Fullscreen = false; Settings.TextScale = _args.Num("textscale", 1); Settings.Difficulty = (int)_args.Num("level", 1); } if (_args.Has("quality")) Settings.Quality = (int)_args.Num("quality", 2);
+        SettingsFile.Apply(GetWindow(), real); GetWindow().MinSize = new(960, 540); if (walk && !real) { string d = ProjectSettings.GlobalizePath(folder); if (Directory.Exists(d)) Directory.Delete(d, true); }
+        var f = new Front { Name = "Front", SaveFolder = folder }; AddChild(f); f.Note(note);
+        void First() { if (screen.Contains(',')) Album(f, screen.Split(',')); else if (screen != "") { ScreenDemo.Open(f, screen, _args); if (_args.Has("shot")) Picture(); } else if (SettingsFile.FirstRunDone) f.TellNotes(f.Title); else { f.ShowYard(YardShot.Title); f.TellNotes(() => f.Host.Reset(new FirstRunScreen(f.Title))); } }
+        f.Host.Reset(new BootScreen(f, First)); if (screen == "boot") Picture(); if (walk) Walker(f);
     }
-    async void Walker(Front f) { var w = new Walk(f, _args); AddChild(w); int r = await w.Go(); GetTree().Quit(r); }
+    async void Walker(Front f) { var w = new Walk(f, _args); AddChild(w); int r = await w.Go(); Leaving.Go(GetTree(), r); }
     /// <summary>Saves the page after it has settled.</summary>
-    async void Picture()
+    async void Picture() { await Snap(_args.Get("shot", "shot.png")); Leaving.Go(GetTree()); }
+    async Task Snap(string file)
     {
-        double at = _args.Num("at", 2.2f), t = 0; while (t < at) { await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); t += Math.Min(GetProcessDeltaTime(), .1); } await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw); GetViewport().GetTexture().GetImage().SavePng(_args.Get("shot", "shot.png")); GetTree().Quit();
+        double at = _args.Num("at", 2.2f), t = 0; while (t < at) { await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); t += Math.Min(GetProcessDeltaTime(), .1); } await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw); GetViewport().GetTexture().GetImage().SavePng(file);
     }
+    /// <summary>Several pages in one go: --screen hub,map --shot out.png writes out_hub.png and out_map.png.</summary>
+    async void Album(Front f, string[] names) { foreach (var n in names) { ScreenDemo.Open(f, n, _args); await Snap(_args.Get("shot", "shot.png").Replace(".png", $"_{n}.png")); if (n == "cover") f.Cover.Lift(); } Leaving.Go(GetTree()); }
     /// <summary>Fast-forwards the simulation, renders a few frames, saves one picture and quits.</summary>
     async void Shoot()
     {

@@ -30,17 +30,17 @@ public partial class FirstRunScreen(Action done) : Screen
     protected override void Build()
     {
         Title("Before you start", "All of this can be changed later in Settings."); var rows = SettingRows.Comfort(this).Concat(SettingRows.Assist()).ToArray(); var col = Col(0, rows); var go = new PlateButton("Continue", () => { SettingsFile.FirstRunDone = true; SettingsFile.Save(); done(); }) { First = true };
-        var scroll = new ScrollBox(col); var side = Col(14, Big.Head("Controls found", 46, Ui.Amber), Para(Devices(), Ui.Body - 2), Gap(6), Big.Loud ? null : Para("This is how text looks at this size. Red means trouble, and trouble also has teeth.", Ui.Body - 2), Sample(), Gap(10), go); AddChild(At(scroll, 0, 0, .60f, 1, Edge, Top + 10, -20, -Foot)); AddChild(At(Panel(side, 34, 26), .60f, 0, 1, 0, 20, Top + 10, -Edge, Top + 20));
+        var scroll = new ScrollBox(col); var side = Col(14, Big.Head("Controls found", 46, Ui.Amber), Para(Devices(), Ui.Body - 2), Gap(6), Big.Loud ? null : Para("This is how big text will be. Red means trouble. So does a jagged edge.", Ui.Body - 2), Sample(), Gap(10), go); AddChild(At(scroll, 0, 0, .60f, 1, Edge, Top + 10, -20, -Foot)); AddChild(At(Panel(side, 34, 26), .60f, 0, 1, 0, 20, Top + 10, -Edge, Top + 20));
     }
     static Control Sample() { var c = new HBoxContainer(); c.AddThemeConstantOverride("separation", 14); c.AddChild(new UiTag("Vex", TagStyle.Red)); c.AddChild(new UiTag("Hob", TagStyle.Ally)); c.AddChild(new UiPips(12, 7) { CustomMinimumSize = new(220, 26), SizeFlagsVertical = SizeFlags.ShrinkCenter }); return c; }
-    static string Devices() { var l = InputHub.AllPads.Select(p => $"Pad {p + 1}: {InputHub.NameOf(p)}").ToList(); l.Add("Keyboard. One can seat two players."); if (InputHub.PadCount == 0) l.Insert(0, "No pad yet. Plug one in at any time."); return string.Join("\n", l); }
+    static string Devices() { var l = InputHub.AllPads.Select(p => $"Pad {p + 1}: {InputHub.NameOf(p)}").ToList(); l.Add(InputHub.PadCount == 0 ? "The keyboard is ready. Two people can share it." : "Keyboard. Two people can share it."); if (InputHub.PadCount == 0) l.Insert(0, "No pad found. Plug one in at any time."); return string.Join("\n", l); }
     int _pads = -1; public override void Tick(float dt) { if (_pads != InputHub.PadCount) { if (_pads >= 0) Rebuild(); _pads = InputHub.PadCount; } }
 }
 
 public partial class TitleScreen(Front f) : Screen
 {
     Label? _note; public override string? BackText => "Quit"; public override void Back() => AskQuit();
-    void AskQuit() => H.Ask("Leave the yard?", "Everything is saved.", ("Stay", null), ("Quit", () => GetTree().Quit()));
+    void AskQuit() => H.Ask("Leave the yard?", "Everything is saved.", ("Stay", null), ("Quit", () => Leaving.Go(GetTree())));
     protected override void Build()
     {
         AddChild(At(Big.Head("Sootline", Big.Loud ? 120 : 190), 0, 0, 0, 0, Edge, 30, 1200, 260)); var v = Col(0); AddChild(At(v, 0, 1, 0, 1, Edge - 14, -Foot - Rows() * Ui.PxBig(Line) * 1.24f - 60, 640, 0));
@@ -48,7 +48,7 @@ public partial class TitleScreen(Front f) : Screen
         void Add(string s, string note, Action a, string side = "") { var r = new MenuRow(s, a, Line) { Side = side, CustomMinimumSize = new(500, 0), OnFocus = () => _note!.Text = note }; v.AddChild(r); }
         _note = Ui.Label("", Ui.Body - 2, Ui.Bone); AddChild(At(_note, 0, 1, 1, 1, Edge + 4, -Foot - 14, -Edge, -Foot + 40));
         Add("Season", Modes.Get(GameMode.Season).Blurb, f.Season, Side()); Add("Quick race", Modes.Get(GameMode.QuickRace).Blurb, () => H.Go(new QuickScreen(f, false))); Add("Party", Modes.Get(GameMode.Party).Blurb, () => H.Go(new PartyScreen(f))); Add("Time trial", Modes.Get(GameMode.TimeTrial).Blurb, () => H.Go(new TrialScreen(f))); Add("Duel", Modes.Get(GameMode.Duel).Blurb, () => H.Go(new QuickScreen(f, true)));
-        Add("Practice", "No clock and nobody to beat. Try every move.", () => H.Go(new PracticeScreen(f))); Add("Settings", "Picture, sound, controls, comfort and driving help.", () => H.Go(new SettingsScreen())); Add("Credits", "Who and what this is made of.", () => H.Go(new CreditsScreen())); Add("Quit", "Back to dry land.", AskQuit);
+        Add("Practice", Modes.Get(GameMode.Practice).Blurb, () => H.Go(new PracticeScreen(f))); Add("Settings", "Picture, sound, controls, comfort and driving help.", () => H.Go(new SettingsScreen())); Add("Credits", "Who and what this is made of.", () => H.Go(new CreditsScreen())); Add("Quit", "Back to dry land.", AskQuit);
     }
     static int Rows() => 9; static int Line => Big.Loud ? 52 : 56;
     public override void Shown(bool again) { f.Night = null; if (f.Yard.Shot != YardShot.Title || f.Stage.Scene != f.Yard) f.ShowYard(YardShot.Title); f.Mood("menu"); f.Radio.Hush(); PlayerInput.AssignDefaults(1); }
@@ -75,7 +75,7 @@ public partial class SavesScreen(Front f) : Screen
         if (a != Act.Extra) return false; int n = _slot; if (f.Store.LoadProfile(n).Status == LoadStatus.Missing) { Sound.Ui("error"); return true; }
         H.Ask($"Delete save {n}?", "The season, parts, paints, best times and ghosts of this save will be gone for good.", ("Keep it", null), ("Delete", () => { f.Store.DeleteProfile(n); if (n == f.Slot) f.OpenSlot(n); Rebuild(); H.Toast($"Save {n} deleted."); })); return true;
     }
-    void Pick(int n, LoadResult<ProfileSave> r) { if (r.Status is LoadStatus.Missing or LoadStatus.Lost) { if (r.Status == LoadStatus.Lost) { H.Ask("This save is damaged", "No backup could be read. Starting again in this slot keeps the damaged file beside the new one.", ("Leave it", null), ("Start again", () => { f.NewSeason(n); f.Hub(); })); return; } f.NewSeason(n); } else { f.OpenSlot(n); SettingsFile.Save(); } f.Hub(); }
+    void Pick(int n, LoadResult<ProfileSave> r) { if (r.Status is LoadStatus.Missing or LoadStatus.Lost) { if (r.Status == LoadStatus.Lost) { H.Ask("This save is damaged", "No backup could be read. Starting again in this slot keeps the damaged file beside the new one.", ("Leave it", null), ("Start again", () => { f.NewSeason(n); f.Hub(); })); return; } f.NewSeason(n); } else { f.OpenSlot(n); SettingsFile.Save(); } f.TellNotes(() => f.Hub()); }
 }
 
 /// <summary>Credits come from the same CREDITS.md that ships with the source, so the two can never disagree.</summary>

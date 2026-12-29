@@ -34,9 +34,11 @@ public static class MetaRules
     // Season
     /// <summary>From the second miss on, every miss eases the target one place (or 4% of time).</summary>
     public const int EaseAfter = 1;
-    /// <summary>After this many finished misses Marl signs you through. The finale eases instead, down to last place.</summary>
+    /// <summary>After this many finished misses Marl signs you through. The finale eases instead.</summary>
     public const int VouchAfter = 3;
     public const float EaseTime = .04f;
+    /// <summary>Place needed in The Long Haul after 0, 1 and 2 misses. After that, reaching the sea is enough. One run takes six minutes, so it eases fast.</summary>
+    public static readonly int[] FinalePlaces = [1, 3, 5];
     public const int GridSlotSeven = 5;
 }
 

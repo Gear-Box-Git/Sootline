@@ -18,6 +18,8 @@ public abstract partial class Screen : Control
 {
     public ScreenHost H { get; internal set; } = null!;
     public Item? Focus { get; internal set; }
+    /// <summary>The fade now running. Coming back to a page that is still leaving must stop the old one, or it would hide the page again.</summary>
+    internal Tween? Fade;
     /// <summary>An overlay keeps the page below it visible.</summary>
     public virtual bool Overlay => false;
     public virtual Shade Shade => Shade.Left;
@@ -77,10 +79,10 @@ public abstract partial class Screen : Control
 /// <summary>Scrolls without the engine's bars. A thin mark shows where you are when there is more than fits.</summary>
 public partial class ScrollBox : ScrollContainer
 {
-    float _to = -1; int _hold = -1; Control? _bar;
+    float _to = -1; int _hold = -1;
     public ScrollBox(Control inside) { HorizontalScrollMode = ScrollMode.Disabled; VerticalScrollMode = ScrollMode.ShowNever; inside.SizeFlagsHorizontal = SizeFlags.ExpandFill; MouseFilter = MouseFilterEnum.Pass; AddChild(inside); }
     public ScrollBox() { }
-    public override void _Ready() { _bar = new Control { MouseFilter = MouseFilterEnum.Ignore, TopLevel = false }; GetVScrollBar().ValueChanged += _ => QueueRedraw(); Resized += QueueRedraw; }
+    public override void _Ready() { GetVScrollBar().ValueChanged += _ => QueueRedraw(); Resized += QueueRedraw; }
     public void Ensure(Control c, bool now)
     {
         float y = c.GlobalPosition.Y - GlobalPosition.Y + ScrollVertical, pad = 14, max = (float)(GetVScrollBar().MaxValue - Size.Y); float to = _to < 0 ? ScrollVertical : _to;

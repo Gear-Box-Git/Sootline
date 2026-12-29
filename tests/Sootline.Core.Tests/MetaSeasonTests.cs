@@ -35,8 +35,13 @@ public class MetaSeasonTests
     }
     [Fact] public void TargetsEaseAfterTheSecondMissAndThenMarlSigns()
     {
-        var c = new Campaign(new()); Go(c, 1, 1); Go(c, 2, 1, time: 1); var e = c.Event(3); Assert.Equal("First 5", c.TargetText(e, Road)); Assert.False(Go(c, 3, 8).Met); Assert.Equal("First 5", c.TargetText(e, Road)); Go(c, 3, 8); Assert.Equal("First 6", c.TargetText(e, Road)); Assert.Equal(EventState.Locked, c.State(4));
+        var c = new Campaign(new()); Go(c, 1, 1); Go(c, 2, 1, time: 1); var e = c.Event(3); Assert.Equal("5th or better", c.TargetText(e, Road)); Assert.False(Go(c, 3, 8).Met); Assert.Equal("5th or better", c.TargetText(e, Road)); Go(c, 3, 8); Assert.Equal("6th or better", c.TargetText(e, Road)); Assert.Equal(EventState.Locked, c.State(4));
         var r = Go(c, 3, 8); Assert.True(r.Vouched); Assert.Equal(EventState.Vouched, c.State(3)); Assert.Equal(EventState.Open, c.State(4)); Assert.True(Go(c, 3, 2).Met); Assert.Equal(EventState.Done, c.State(3));
+    }
+    [Fact] public void TheFinaleEasesFastAndThenOnlyAsksToArrive()
+    {
+        var e = SeasonPlan.Get(16); Assert.Equal([1, 3, 5, 8, 8], Enumerable.Range(0, 5).Select(m => SeasonPlan.NeededPlace(e, m)));
+        var c = new Campaign(new()); c.Data.Events["16"] = new() { Misses = 3 }; Assert.Equal("Reach the sea", c.TargetText(e, Road)); c.Data.Events["16"].Misses = 1; Assert.Equal("3rd or better", c.TargetText(e, Road));
     }
     [Fact] public void LockedEventsAndDoubleRecordingAreRefused()
     {

@@ -56,7 +56,7 @@ public static class Balance
         for (int i = 0; i < ev.Length; i++)
         {
             var e = ev[i]; if (e.Number != i + 1) bad.Add($"event {i + 1} is misnumbered"); if (!SeasonPlan.CourseIds.Contains(e.CourseId)) bad.Add($"event {e.Number} has an unknown course");
-            if (i > 0 && (e.Act < ev[i - 1].Act || e.Class < ev[i - 1].Class)) bad.Add($"event {e.Number} steps back in act or class"); if (e.Lessons.Length > 2) bad.Add($"event {e.Number} teaches too much");
+            if (i > 0 && (e.Act < ev[i - 1].Act || e.Class < ev[i - 1].Class)) bad.Add($"event {e.Number} steps back in act or class"); if (e.Lessons.Length > (i == 0 ? 3 : 2)) bad.Add($"event {e.Number} teaches too much");
             foreach (var l in e.Lessons) if (!taught.Add(l.Skill)) bad.Add($"{l.Skill} is taught twice");
         }
         foreach (var s in Enum.GetValues<Skill>()) if (s != Skill.Duel && !taught.Contains(s)) bad.Add($"{s} is never taught");

@@ -21,6 +21,7 @@ public static partial class Lines
     };
     static readonly (Skill, string)[] MarlLessons =
     [
+        (Skill.Throttle, "Right. Foot down, hands loose. Nobody is chasing you yet."),
         (Skill.Steer, "Small hands on the wheel. She turns before you think she will."),
         (Skill.AirBrake, "Tight bend? Lean on one air brake. Let it bite, then let it go."),
         (Skill.Turbo, "Turbo is for straights. Spend it all, the tank fills each lap."),

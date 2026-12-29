@@ -10,6 +10,10 @@ public partial class ScreenHost : CanvasLayer
     readonly List<Screen> _stack = []; readonly Control _pages = Full(), _over = Full(); HintBar _hints = null!; ShadeView _shade = null!; Toaster _toast = null!;
     public Screen? Top => _stack.Count > 0 ? _stack[^1] : null;
     public int Depth => _stack.Count;
+    /// <summary>Pages under the first one that have not been shown yet.</summary>
+    internal int Waiting => _stack.Count(s => s.GetParent() == null);
+    /// <summary>Pages that have left the stack, or are covered by a full page, and are still to be seen.</summary>
+    internal int Ghosts { get { int from = _stack.FindLastIndex(s => !s.Overlay); return _pages.GetChildren().OfType<Screen>().Count(s => s.Visible && !(_stack.IndexOf(s) is var i && i >= from && i >= 0)); } }
     /// <summary>While true no page gets input. Used during fades and races.</summary>
     public bool Frozen;
     /// <summary>Which player steers. -1 is anyone.</summary>
@@ -18,6 +22,8 @@ public partial class ScreenHost : CanvasLayer
     static Control Full() { var c = new Control { MouseFilter = Control.MouseFilterEnum.Ignore }; c.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect); return c; }
     public ScreenHost() { Layer = 20; ProcessMode = ProcessModeEnum.Always; }
     public override void _Ready() { AddChild(_shade = new ShadeView()); AddChild(_pages); AddChild(_over); _over.AddChild(_hints = new HintBar(this)); _over.AddChild(_toast = new Toaster()); }
+
+    public override void _ExitTree() { foreach (var s in _stack) if (s.GetParent() == null) s.QueueFree(); _stack.Clear(); }
 
     // ---------------------------------------------------------------- the stack
     public void Go(Screen s)
@@ -40,11 +46,13 @@ public partial class ScreenHost : CanvasLayer
     void Enter(Screen s, int from)
     {
         s.Visible = true; if (s.GetParent() == null) _pages.AddChild(s); if (s.GetChildCount() == 0) s.Make(); else s.Rebuild(); s.Modulate = new(1, 1, 1, 0); s.Position = Vector2.Zero;
-        float slide = Settings.ReducedShake || s.Overlay ? 0 : 34 * from; s.OffsetLeft = s.OffsetRight = slide; var t = s.CreateTween().SetParallel().SetEase(Tween.EaseType.Out).SetTrans(Tween.TransitionType.Cubic); t.TweenProperty(s, "modulate:a", 1f, .16); t.TweenProperty(s, "offset_left", 0f, .24); t.TweenProperty(s, "offset_right", 0f, .24);
+        float slide = Settings.ReducedShake || s.Overlay ? 0 : 34 * from; s.OffsetLeft = s.OffsetRight = slide; s.Fade?.Kill(); var t = s.Fade = s.CreateTween().SetParallel().SetEase(Tween.EaseType.Out).SetTrans(Tween.TransitionType.Cubic); t.TweenProperty(s, "modulate:a", 1f, .16); t.TweenProperty(s, "offset_left", 0f, .24); t.TweenProperty(s, "offset_right", 0f, .24);
     }
     static void Leave(Screen s, bool gone)
     {
-        if (gone) s.Closed(); if (s.GetParent() == null) return; var t = s.CreateTween(); t.TweenProperty(s, "modulate:a", 0f, .09); t.TweenCallback(Callable.From(() => { if (gone) s.QueueFree(); else if (s.Modulate.A < .01f) s.Visible = false; }));
+        // A page under the first one may never have been shown.
+        if (gone) s.Closed(); if (s.GetParent() == null) { if (gone) s.Free(); return; }
+        s.Fade?.Kill(); var t = s.Fade = s.CreateTween(); t.TweenProperty(s, "modulate:a", 0f, .09); t.TweenCallback(Callable.From(() => { if (gone) s.QueueFree(); else s.Visible = false; }));
     }
     internal void Refresh() { _shade.Want = Top?.Shade ?? Shade.None; _hints.QueueRedraw(); Changed?.Invoke(); }
     /// <summary>Hides the pages and hints, for a race or a clean picture.</summary>
@@ -54,7 +62,7 @@ public partial class ScreenHost : CanvasLayer
     /// <summary>A question with a few answers. The first is the safe one. Back picks it.</summary>
     public void Ask(string title, string text, params (string label, Action? act)[] answers) => Go(new AskScreen(title, text, answers));
     /// <summary>Redraws every page, after text size or colours changed.</summary>
-    public void Restyle() { foreach (var s in _stack) if (s.Visible) s.Rebuild(); _hints.QueueRedraw(); }
+    public void Restyle() { foreach (var s in _stack) if (s.Visible && s.GetParent() != null) s.Rebuild(); _hints.QueueRedraw(); }
 
     // ---------------------------------------------------------------- input
     bool _mouse = true;

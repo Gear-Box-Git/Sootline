@@ -29,12 +29,12 @@ public partial class Front : Node
     /// <summary>Loads everything the menus need. Called behind the boot title.</summary>
     public IEnumerable<string> LoadAll()
     {
-        yield return "sound"; Sound.Init(); yield return "craft"; CraftVisual.Preload(); yield return "courses"; foreach (var id in CourseLibrary.Ids) CourseLibrary.Get(id); yield return "yard"; Yard = new YardScene { Name = "Yard" }; Stage.Show(Yard, true, true); yield return "saves"; OpenSlot(Slot); LoadCrews();
+        yield return "sound"; Sound.Init(); yield return "craft"; CraftVisual.Preload(); yield return "courses"; foreach (var id in CourseLibrary.Ids) CourseLibrary.Get(id); yield return "yard"; Yard = new YardScene { Name = "Yard" }; Stage.Home = Yard; Stage.Show(Yard, true); yield return "saves"; OpenSlot(Slot); LoadCrews();
     }
-    public void ShowYard(YardShot shot, bool cut = false) { if (Stage.Scene != Yard) { Stage.Show(Yard, false); cut = true; } if (shot is not (YardShot.Crew or YardShot.Join)) Yard.ClearGuests(); Yard.Go(shot, cut); }
+    public void ShowYard(YardShot shot, bool cut = false) { if (Stage.Scene != Yard) { Stage.Show(Yard); cut = true; } if (shot is not (YardShot.Crew or YardShot.Join)) Yard.ClearGuests(); Yard.Go(shot, cut); }
 
     /// <summary>Puts a real course behind the page. Asking for the same one again only moves the camera.</summary>
-    public void ShowPlace(string course, PlaceShot shot, (string id, CraftLook look)[] craft, float at = 0) { if (Stage.Scene is PlaceScene p && p.CourseId == course) p.Aim(shot, craft, at); else Stage.Show(new PlaceScene(course, shot, craft, at) { Name = "Place" }, Stage.Scene == Yard); }
+    public void ShowPlace(string course, PlaceShot shot, (string id, CraftLook look)[] craft, float at = 0) { if (Stage.Scene is PlaceScene p && p.CourseId == course) p.Aim(shot, craft, at); else Stage.Show(new PlaceScene(course, shot, craft, at) { Name = "Place" }); }
 
     // ---------------------------------------------------------------- saves
     /// <summary>Opens a solo save. Returns false if it must not be touched.</summary>
@@ -83,7 +83,8 @@ public partial class Front : Node
     }
     /// <summary>Tests skip the short minimum time on the loading page.</summary>
     public bool Quick;
-    async Task Frame(int n = 1) { for (int i = 0; i < n; i++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); }
+    /// <summary>Once the game is closing there is no next frame, so whoever waits here simply stops.</summary>
+    async Task Frame(int n = 1) { for (int i = 0; i < n; i++) if (!IsInsideTree()) await new TaskCompletionSource().Task; else await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); }
     static string Laps(RaceConfig c) { int n = c.Laps > 0 ? c.Laps : c.Course.Laps; return !c.Course.Main.Closed ? "One run" : n == 1 ? "1 lap" : $"{n} laps"; }
     public static string Describe(RaceMode m, SpeedClass c, Course k, int laps) => $"{Words.Mode(m)}, {Words.Class(c)} class, {(k.Main.Closed ? laps > 0 ? laps : k.Laps : 1) switch { 1 => k.Main.Closed ? "1 lap" : "one run", var n => $"{n} laps" }}";
 
