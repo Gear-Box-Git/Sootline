@@ -96,9 +96,9 @@ public sealed class SeasonDesk : IRaceDesk
     void Arrive(int craft)
     {
         string id = _v.Sim.Craft[craft].PilotId, name = Pilots.Get(id).Short; bool ally = ScoreOf(craft) < 0;
-        _hud.Splash(_meet?.Title ?? name, ally ? "Run the last stretch together" : $"{name} only wants you", 3.2f); Sound.RivalSting(id); Sound.Duck(6, 1.2f);
+        _hud.Splash(_meet?.Title ?? name, "", 2.6f); Sound.RivalSting(id); Sound.Duck(6, 1.2f);
         _shown[craft] = 0; _hud.SetTag(craft, ally ? $"{name}, ally" : name, ally ? Ui.Ally : Ui.Red); _shown[craft] = ScoreOf(craft);
-        if (_lines.Pick(id, ally ? Moment.FinalAlly : Moment.FinalEnemy) is { } l) _air.Say(l.Speaker, l.Text, ally ? -3 : 5, true);
+        if (_lines.Pick(id, ally ? Moment.FinalAlly : Moment.FinalEnemy) is { } l) _air.Say(l.Speaker, l.Text, ally ? -3 : 5, true, true);
         _glance = new Glance(_v.Visuals[craft]); _pane.CameraPass = _glance.Pass;
     }
 }

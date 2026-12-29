@@ -39,8 +39,10 @@ public partial class HudCentre : Control
         if (Faces.TryGetValue(id, out var t)) return t;
         string p = $"res://assets/textures/portraits/{id}.png"; return Faces[id] = ResourceLoader.Exists(p) ? GD.Load<Texture2D>(p) : null;
     }
-    public void Radio(string id, string line, bool hostile)
+    /// <summary>cut drops the card that is up and any behind it.</summary>
+    public void Radio(string id, string line, bool hostile, bool cut = false)
     {
+        if (cut) { _queue.Clear(); _card = null; }
         // Three waiting is already a minute of talk; the oldest unheard line gives way.
         while (_queue.Count >= 3) _queue.Dequeue();
         _queue.Enqueue((new Card(Pilots.Get(id).Name, $"“{line}”", hostile, Face(id), 2.4f + line.Length * .055f), _t));

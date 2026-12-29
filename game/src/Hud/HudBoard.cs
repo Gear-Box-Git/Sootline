@@ -44,6 +44,8 @@ public partial class HudBoard : Control
         float wg = _goal == "" ? 0 : Ui.Width(Ui.Text, "Goal", text) + text * .6f + Ui.Width(Ui.Stencil, _goal, head), wb = _bonus == "" ? 0 : Ui.Width(Ui.Text, "Bonus", text) + text * .6f + Ui.Width(Ui.Text, _bonus, text) + (_progress == "" ? 0 : text * .8f + Ui.Width(Ui.Stencil, _progress, head));
         float h = pad * 1.4f + (_goal == "" ? 0 : head * 1.25f) + (_bonus == "" ? 0 : head * 1.25f), w = Mathf.Max(wg, wb) + pad * 2 + 7;
         var r = new Rect2(s.Position.X - (1 - a) * 30, s.Position.Y + (_h.Sim.Craft.Length > 1 ? Ui.PxBig(_h.M.Place) * .95f : 0), w, h);
+        // A wide card would slide under the radio card in the middle, so it starts below that one.
+        float radio = Mathf.Min(_h.M.RadioW, Size.X - 60); if (_h.Panes == 1 && r.End.X > (Size.X - radio) * .5f - 8) r.Position = new(r.Position.X, Mathf.Max(r.Position.Y, s.Position.Y + _h.M.RadioH + 22));
         Ui.Plate(this, r, Ui.PanelColor with { A = .88f * a }); DrawRect(new(r.Position, new(7, h)), Ui.Amber with { A = a });
         float x = r.Position.X + 7 + pad, y = r.Position.Y + pad * .7f + head * .95f;
         if (_goal != "") { float l = Ui.Width(Ui.Text, "Goal", text) + text * .6f; Ui.Write(this, Ui.Text, "Goal", new(x, y), text, Ui.Ash with { A = a }, 0); Ui.Write(this, Ui.Stencil, _goal, new(x + l, y), head, Ui.Bone with { A = a }, 0); y += head * 1.25f; }

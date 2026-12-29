@@ -48,7 +48,7 @@ public partial class Hud : Control
 
     // ---------------------------------------------------------------- for the race, the grudge book and the tutorial
     /// <summary>Queues a radio card. hostile picks the red, toothed edge; otherwise green and smooth.</summary>
-    public void ShowRadio(string pilotId, string line, bool hostile) => _centre.Radio(pilotId, line, hostile);
+    public void ShowRadio(string pilotId, string line, bool hostile, bool cut = false) => _centre.Radio(pilotId, line, hostile, cut);
     /// <summary>Teaching prompt. Actions in braces become the player's own button: "Hold {accelerate} to go". An empty text clears it.</summary>
     public void ShowPrompt(string text, float seconds = 6) => _centre.Prompt(text, seconds);
     /// <summary>Hangs a tag over a craft for this player only. An empty text removes it.</summary>

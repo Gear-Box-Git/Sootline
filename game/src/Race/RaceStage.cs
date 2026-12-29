@@ -6,7 +6,7 @@ namespace Sootline.Game;
 /// <summary>
 /// Developer switches for hosted races. The computer drives.
 /// --mode race|duel|elimination|teams|timeattack|practice|party|partyduel|season N|seasonduel, with --race, --class, --players, --laps, --seed.
-/// --shot file.png with --at seconds, --frames, --every. Also --intro s (fly-by at s), --pause (menu open), --again (restart first).
+/// --shot file.png with --at seconds, --frames, --every. Also --intro s (fly-by at s), --pause (menu open), --again (restart first), --fastghost (a ghost one class up, to see it from behind).
 /// --soak N runs N races to the end and prints what each leaves behind. --rush K runs K ticks per frame, --restarts K restarts each race K times.
 /// </summary>
 public partial class RaceStage(LaunchArgs args) : Node
@@ -38,7 +38,7 @@ public partial class RaceStage(LaunchArgs args) : Node
             case "teams": return Plain(Modes.Quick(course, cls, RaceMode.Teams, Party[..players], seed, 8, laps));
             case "duel": return Plain(Modes.Duel(course, cls, "seven", "vex", players > 1, seed));
             case "practice": return Plain(Modes.Practice(course, cls, new CraftStats()));
-            case "timeattack": { var cfg = Modes.TimeTrial(course, cls); return Plain(cfg, [Record(cfg)], true); }
+            case "timeattack": { var cfg = Modes.TimeTrial(course, cls); return Plain(cfg, [Record(args.Has("fastghost") ? Modes.TimeTrial(course, cls + 1) : cfg)], true); }
             case "party": case "partyduel": return Night(mode == "partyduel", course, cls, Math.Clamp(players < 2 ? 4 : players, 2, 4), seed, laps, intro);
             case "season": case "seasonduel": return Season(words.Length > 1 ? int.Parse(words[1]) : 3, mode == "seasonduel", seed, intro);
             default: throw new ArgumentException("Unknown mode " + mode);
@@ -92,7 +92,8 @@ public partial class RaceStage(LaunchArgs args) : Node
         {
             if (args.Has("again")) { v.FastForward(at); v.Advance(.5f); h.Restart(); }
             v.FastForward(Mathf.Max(0, at - 1.5f)); v.Advance(Mathf.Min(at, 1.5f));
-            if (args.Has("pause")) { h.Pause(); v.Refresh(); }
+            // Light and air are worked out on drawn frames, so a few must pass before the world stops.
+            if (args.Has("pause")) { for (int i = 0; i < 5; i++) await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw); h.Pause(); v.Refresh(); }
         }
         for (int n = 0; n < frames; n++)
         {
@@ -100,7 +101,7 @@ public partial class RaceStage(LaunchArgs args) : Node
             for (int i = 0; i < (n == 0 ? 8 : 3); i++) await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
             GetViewport().GetTexture().GetImage().SavePng(frames == 1 ? path : path.Replace(".png", $"_{n}.png"));
         }
-        Say($"clock {v.Sim.Clock:0.00}, places {string.Join(" ", v.Sim.Order.Select(i => v.Sim.Craft[i].PilotId))}"); GetTree().Quit();
+        Say($"clock {v.Sim.Clock:0.00}, places {string.Join(" ", v.Sim.Order.Select(i => v.Sim.Craft[i].PilotId))}"); await Leave();
     }
 
     // ---------------------------------------------------------------- soak
@@ -112,6 +113,11 @@ public partial class RaceStage(LaunchArgs args) : Node
     }
     bool _was; System.Threading.Tasks.TaskCompletionSource? _ended;
     async System.Threading.Tasks.Task Frames(int n) { for (int i = 0; i < n; i++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); }
+    /// <summary>The sound server lets go of a playing stream a few frames after it is told to stop. Quitting sooner reports it as leaked.</summary>
+    async System.Threading.Tasks.Task Leave()
+    {
+        foreach (var c in GetChildren()) c.QueueFree(); GetTree().Root.GetNodeOrNull("Sound")?.QueueFree(); await ToSignal(GetTree().CreateTimer(.4), SceneTreeTimer.SignalName.Timeout); GetTree().Quit();
+    }
     static double Mon(Performance.Monitor m) => Performance.GetMonitor(m);
     async void Soak()
     {
@@ -133,6 +139,6 @@ public partial class RaceStage(LaunchArgs args) : Node
             }
         }
         catch (Exception e) { GD.PushError(e.ToString()); GetTree().Quit(1); return; }
-        GetTree().Quit();
+        await Leave();
     }
 }
