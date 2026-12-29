@@ -63,6 +63,7 @@ public partial class WorldBench(LaunchArgs args) : Node
             foreach (var n in args.Get("without", "").Split(',')) { var l = _all.Where(g => g.Visible && (ShaderOf(g.MaterialOverride) == n || g is MeshInstance3D { Mesh: { } m } && Enumerable.Range(0, m.GetSurfaceCount()).Any(i => ShaderOf(m.SurfaceGetMaterial(i)) == n))).ToArray(); foreach (var g in l) g.Visible = false; if (n == "ssr") WorldEnv.Current!.Each((e, _, _) => e.SsrEnabled = false); await Draw(3); GetViewport().GetTexture().GetImage().SavePng(args.Get("shot", "bench.png").Replace(".png", $"_{n}.png")); foreach (var g in l) g.Visible = true; if (n == "ssr") WorldEnv.Current!.Each((e, _, _) => e.SsrEnabled = true); GD.Print($"STATS without {n}: {l.Length} hidden"); }
             return;
         }
+        if (args.Has("ssr")) WorldEnv.Current!.Each((e, _, _) => { e.SsrEnabled = true; e.SsrMaxSteps = 32; }); // the look before M2, for comparison
         await Draw(20); double full = await Cost(4, 3); var env = WorldEnv.Current!; GD.Print($"STATS bench {args.Get("race", "stacks1")} at {at}, {players} views of {_v.Panes[0].View.Size}, quality {Settings.Quality}: {full:0} ms of processor time");
         async Task Try(string name, Action on, Action off)
         { double b = await Cost(); on(); double a = await Cost(); off(); b = Math.Min(b, await Cost()); double save = b - a; GD.Print($"STATS   {name,-22} {save,7:0} ms {save / full * 100,6:0.0} %"); }
