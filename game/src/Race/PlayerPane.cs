@@ -24,6 +24,7 @@ public partial class PlayerPane : SubViewportContainer
             root.AddChild(p); p.AddChild(p.View);
             p.View.World3D = race.World.GetWorld3D(); p.View.AudioListenerEnable3D = i == 0;
             p.View.AddChild(p.Camera); p.Camera.Setup(race.Visuals[c.Index]); p.Camera.Current = true;
+            WorldEnv.Attach(p.Camera, p.View, p, c);
             p.Hud = new Hud(race, c, who.Length); p.AddChild(p.Hud);
             return p;
         })];
