@@ -18,8 +18,9 @@ public partial class Walk(Front f, LaunchArgs args) : Node
     }
     async Task<bool> Until(Func<bool> ok, string what, float seconds = 60) { double t = _w.Elapsed.TotalSeconds; while (!ok()) { await Frames(1); if (_w.Elapsed.TotalSeconds - t > seconds) { _fail = $"waited for {what}, still at {At}"; return false; } } return true; }
     async Task Settle() { await Until(() => !f.Host.Frozen && f.Race == null && !f.Cover.IsQueuedForDeletion(), "a page", 400); await Frames(4); if (_seen.Add(At)) Say($"at {At}"); }
-    void Drive(RaceHost h) { _races++; h.View.AutoDrive = true; _ = Rush(h); }
-    async Task Rush(RaceHost h) { while (IsInstanceValid(h) && f.Race == h) { for (int i = 0; i < 6 && !h.View.Sim.Over; i++) h.View.FastForward(1); await Frames(1); } }
+    void Drive(RaceHost h) { _races++; _ = Rush(h); }
+    /// <summary>The host may build its world over a few frames, and may want a press after the flag.</summary>
+    async Task Rush(RaceHost h) { while (IsInstanceValid(h) && f.Race == h) { if (h.View is null) { await Frames(1); continue; } h.View.AutoDrive = true; if (h.View.Sim.Over) { await Frames(20); if (IsInstanceValid(h) && f.Race == h) await Tap(Act.Accept); continue; } for (int i = 0; i < 6 && !h.View.Sim.Over; i++) h.View.FastForward(1); await Frames(1); } }
     /// <summary>Moves the focus to an item by its key, with the arrow keys only.</summary>
     async Task<bool> To(string key) { for (int i = 0; i < 40; i++) { if (f.Host.Top?.Focus?.Key == key) return true; await Tap(Act.MenuDown); } _fail = $"cannot reach {key} on {At}"; return false; }
 
