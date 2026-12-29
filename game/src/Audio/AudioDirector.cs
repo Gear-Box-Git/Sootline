@@ -196,6 +196,8 @@ public partial class AudioDirector(RaceView race) : Node
                 break;
             case Ev.GateMissed: if (me != null) Own(me, Sfx.GateMiss); break;
             case Ev.GatePassed: if (me != null) Own(me, Sfx.GateOk, .8f, 1); break;
+            case Ev.WallSlam: Either(Sfx.WallBig, e.A, e.B, pos, 1, .7f, 30, 3, .82f); if (them != null) Sound.Duck(5, .25f); break; // lower than a plain wall hit: two weights, not one
+            case Ev.Arrived: break; // silence: the race desk plays the rival's own sting
             case Ev.Eliminated: Shot(Sfx.Out, me != null ? 1 : .8f, me?.Shift ?? 0, 3); if (me != null) { Sound.Duck(8, 1); Home(); } break;
             default: GD.PushWarning("No sound decision for " + e.Kind); break;
         }
@@ -240,7 +242,7 @@ public partial class AudioDirector(RaceView race) : Node
             m.Rev = Mathf.MoveToward(m.Rev, 0, dt * 1.1f); m.Rpm = Mathf.Lerp(m.Rpm, dead ? 0 : Math.Max(r, m.Rev) + (c.Airborne ? .07f : 0) + (c.TurboOn ? .09f : 0) + (c.State == CraftState.Spinning ? .25f * MathF.Sin(_now * 9) : 0), k);
             m.Load = Mathf.Lerp(m.Load, dead ? 0 : c.TurboOn ? 1.25f : .4f + .6f * Math.Max(c.Input.Accel, m.Rev), k);
             int rank = 0; if (own == null) for (int j = 0; j < craft.Length; j++) if (j != i && EarOf(j) == null && (_near[j] < _near[i] || (_near[j] == _near[i] && j < i))) rank++;
-            float g = own != null ? .6f * _split : rank < Heard ? .62f * Fall(_near[i], 15) * (rank < 3 ? 1 : .7f) : 0; if (c.State == CraftState.Eliminated) g = 0;
+            float g = own != null ? .6f * _split : rank < Heard ? .62f * Fall(_near[i], 15) * (rank < 3 ? 1 : .7f) : 0; if (c.State is CraftState.Eliminated or CraftState.Waiting) g = 0;
             float rp = m.Rpm, pitch = (.42f + .58f * MathF.Pow(Math.Max(rp, 0), .85f)) * (own == null ? Doppler(pos, c.Vel.G(), e) : 1); m.Pitch = Mathf.Lerp(m.Pitch, pitch, 1 - MathF.Exp(-14 * dt));
             float pan = own != null ? own.Shift - c.Steer * .08f : PanOf(e, pos);
             Feed(m.P[0], g * (1.05f - .45f * Math.Min(rp, 1)) * (.6f + .4f * m.Load), m.Pitch, pan);

@@ -38,19 +38,32 @@ public sealed partial class RaceSim
         if (Course.Water != null) Water = new WaterField(Course.Water);
         PadTimers = new float[Course.Pads.Length];
         Craft = new Craft[cfg.Entrants.Length]; Order = new int[Craft.Length];
-        for (int i = 0; i < Craft.Length; i++)
+        for (int i = 0; i < Craft.Length; i++) { Craft[i] = OnGrid(i); Order[i] = i; }
+    }
+    /// <summary>A craft in its grid slot, ready to go.</summary>
+    Craft OnGrid(int i)
+    {
+        var e = Config.Entrants[i]; var g = Course.GridSlot(i);
+        var c = new Craft
         {
-            var e = cfg.Entrants[i]; var g = Course.GridSlot(i);
-            Craft[i] = new Craft
-            {
-                Index = i, PilotId = e.PilotId, Stats = e.Stats, Player = e.Player, Team = e.Team, HasMast = e.HasMast && Course.HasStorm,
-                Pos = g.pos, Fwd = g.fwd, Up = Course.Main.At(g.s).Up, S = g.s, Lat = g.lat,
-                Progress = Course.Main.Closed ? g.s - Course.LapLength : g.s - StartLine
-            };
-            Craft[i].TurboTank = Craft[i].TurboCapacity * (e.FullTurboStart ? 1f : .5f);
-            Craft[i].Hull = Craft[i].HullCapacity; Craft[i].ShieldTank = Craft[i].ShieldCapacity;
-            Order[i] = i; Craft[i].Place = i + 1;
-        }
+            Index = i, PilotId = e.PilotId, Stats = e.Stats, Player = e.Player, Team = e.Team, HasMast = e.HasMast && Course.HasStorm,
+            Pos = g.pos, Fwd = g.fwd, Up = Course.Main.At(g.s).Up, S = g.s, Lat = g.lat,
+            Progress = Course.Main.Closed ? g.s - Course.LapLength : g.s - StartLine, Place = i + 1
+        };
+        c.TurboTank = c.TurboCapacity * (e.FullTurboStart ? 1f : .5f); c.Hull = c.HullCapacity; c.ShieldTank = c.ShieldCapacity;
+        if (Config.Wait?.Craft == i) c.State = CraftState.Waiting;
+        return c;
+    }
+    /// <summary>
+    /// Back to the grid with the same objects, so everything that watches this race can stay attached. The result is
+    /// the same as a new RaceSim with the same config.
+    /// </summary>
+    public void Restart()
+    {
+        Rng.Reset(Config.Seed); Water?.Reset(); Rockets.Clear(); Events.Clear(); Array.Clear(PadTimers);
+        Time = 0; Over = false; LeaderLap = 1; _finished = _nextRocket = 0; _overTimer = -1; _elimLap = 1; _grace = _sinceWinner = 0;
+        _strikeWait = FirstStrike; _strikeTarget = -1; _strikeWarn = 0;
+        for (int i = 0; i < Craft.Length; i++) { Craft[i].ResetTo(OnGrid(i)); Order[i] = i; }
     }
     /// <summary>Open courses start this far in, so the grid has road under it.</summary>
     public float StartLine => Course.Main.Closed ? 0 : 90f;
@@ -77,6 +90,7 @@ public sealed partial class RaceSim
             if (Config.Weapons) { foreach (var c in Craft) Combat(c, dt); StepRockets(dt); }
             if (Course.HasStorm && Config.Weapons) StepStorm(dt);
         }
+        if (Started && Config.Wait is { } w && Craft[w.Craft].State == CraftState.Waiting) StepWait(w);
         Rank();
         if (Mode == RaceMode.Elimination) StepElimination();
         CheckOver(dt);
@@ -86,7 +100,7 @@ public sealed partial class RaceSim
     // ---------------------------------------------------------------- movement
     void StepCraft(Craft c, float dt)
     {
-        if (c.State == CraftState.Eliminated) return;
+        if (c.State is CraftState.Eliminated or CraftState.Waiting) return;
         c.StateTime += dt;
         var inp = c.Input;
         if (c.State == CraftState.Wrecked)
@@ -398,12 +412,39 @@ public sealed partial class RaceSim
         Emit(why, c.Index, pos: c.Pos);
     }
 
+    /// <summary>Lets the craft that was held back join in once its quarry has come far enough. It takes the emptiest stretch near the lead asked for.</summary>
+    void StepWait(HoldBack w)
+    {
+        var q = Craft[w.Quarry]; if (q.Finished || q.Progress < w.AppearAt * _raceLength) return;
+        var c = Craft[w.Craft]; float from = MathX.Wrap((float)q.Progress + StartLine, Course.LapLength), best = -1; TrackFrame at = default;
+        for (int k = 0; k < 5 && best < 14; k++)
+            for (int j = 0; j < 5; j++)
+            {
+                float s = from + w.Lead + k * 12; s = Course.Main.Closed ? MathX.Wrap(s, Course.LapLength) : MathF.Min(s, StartLine + _raceLength - 60);
+                var f = Course.Main.At(s); if (f.Kind == SurfaceKind.Gap) continue;
+                // Middle first, then further out on either side.
+                float lat = (j + 1) / 2 * (j % 2 == 0 ? -1 : 1) * MathF.Min(6, f.Half * .3f), room = 999; var p = f.Pos + f.Right * lat;
+                foreach (var o in Craft) if (o.State is not (CraftState.Waiting or CraftState.Eliminated)) room = MathF.Min(room, Vector3.Distance(o.Pos, p));
+                foreach (var o in Course.Obstacles) room = MathF.Min(room, Vector2.Distance(new(o.Pos.X, o.Pos.Z), new(p.X, p.Z)) - o.Radius);
+                if (room > best + .1f) { best = room; at = f; c.S = s; c.Lat = lat; c.Pos = p + f.Up * Tuning.HoverHeight; }
+            }
+        if (best < 0) return; // Only road over a jump ahead: try again next tick.
+        if (at.Kind == SurfaceKind.Water && Water != null) c.Pos.Y = Water.Height(c.Pos.X, c.Pos.Z, Time) + Tuning.HoverHeight;
+        c.State = CraftState.Racing; c.StateTime = 0; c.RouteId = 0; c.Fwd = at.Fwd; c.Up = at.Up; c.Vel = at.Fwd * TopSpeed * .92f; c.Speed = c.ForwardSpeed = TopSpeed * .92f;
+        double gone = Course.Main.Closed ? q.Progress + MathX.LoopDelta(from, c.S, Course.LapLength) : c.S - StartLine;
+        c.Progress = gone; c.Lap = Course.Main.Closed ? (int)(gone / Course.LapLength) + 1 : 1; c.Quarter = Course.Main.Closed ? 0 : (int)(gone / (_raceLength / 4));
+        c.LapStart = Clock; c.Protect = Tuning.ProtectTime; c.TurboTank = c.TurboCapacity;
+        for (int i = 0; i < Course.Gates.Length; i++) if (Course.Gates[i].S > c.S) { c.NextGate = i; break; }
+        for (int i = 0; i < w.Shots; i++) c.TryLoad(i == 0 ? PadKind.Hound : PadKind.Slug);
+        Emit(Ev.Arrived, c.Index, w.Quarry, pos: c.Pos);
+    }
+
     void Collide()
     {
         for (int i = 0; i < Craft.Length; i++) for (int j = i + 1; j < Craft.Length; j++)
             {
                 Craft a = Craft[i], b = Craft[j];
-                if (a.Finished || b.Finished || a.State is CraftState.Eliminated or CraftState.Wrecked || b.State is CraftState.Eliminated or CraftState.Wrecked) continue;
+                if (a.Finished || b.Finished || a.State is CraftState.Eliminated or CraftState.Wrecked or CraftState.Waiting || b.State is CraftState.Eliminated or CraftState.Wrecked or CraftState.Waiting) continue;
                 var d = b.Pos - a.Pos; float rr = Tuning.CraftRadius * 2, l2 = d.LengthSquared();
                 if (l2 > rr * rr || l2 < 1e-6f) continue;
                 float l = MathF.Sqrt(l2); var n = d / l; float pen = rr - l;

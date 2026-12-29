@@ -9,6 +9,7 @@ public partial class Main : Node
     public override void _Ready()
     {
         _args = new LaunchArgs(OS.GetCmdlineUserArgs());
+        if (RaceStage.Wants(_args)) { AddChild(new RaceStage(_args)); return; }
         int players = (int)_args.Num("players", 1);
         string[] pilots = ["seven", "vex", "doc", "hob", "silas", "latch", "quill", "nan"];
         string demo = _args.Get("fxdemo", "");

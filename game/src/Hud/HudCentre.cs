@@ -39,8 +39,10 @@ public partial class HudCentre : Control
         if (Faces.TryGetValue(id, out var t)) return t;
         string p = $"res://assets/textures/portraits/{id}.png"; return Faces[id] = ResourceLoader.Exists(p) ? GD.Load<Texture2D>(p) : null;
     }
-    public void Radio(string id, string line, bool hostile)
+    /// <summary>cut drops the card that is up and any behind it.</summary>
+    public void Radio(string id, string line, bool hostile, bool cut = false)
     {
+        if (cut) { _queue.Clear(); _card = null; }
         // Three waiting is already a minute of talk; the oldest unheard line gives way.
         while (_queue.Count >= 3) _queue.Dequeue();
         _queue.Enqueue((new Card(Pilots.Get(id).Name, $"“{line}”", hostile, Face(id), 2.4f + line.Length * .055f), _t));
@@ -69,8 +71,15 @@ public partial class HudCentre : Control
         foreach (Match m in Braces().Matches(_prompt))
         {
             if (m.Index > at) _bits.Add(new(_prompt[at..m.Index], false)); at = m.Index + m.Length;
-            string w = m.Groups[1].Value;
-            _bits.Add(Enum.TryParse<Act>(w, true, out var a) ? new(PlayerInput.Glyph(Math.Max(0, _h.Me.Player), a), true) : new(w, false));
+            string w = m.Groups[1].Value; int who = Math.Max(0, _h.Me.Player);
+            if (w == "steer")
+            {
+                // One stick, or two keys.
+                string l = PlayerInput.Glyph(who, Act.SteerLeft), r = PlayerInput.Glyph(who, Act.SteerRight);
+                if (l.EndsWith(" left") && r == l[..^5] + " right") _bits.Add(new(l[..^5].ToLowerInvariant(), true)); else { _bits.Add(new(l, true)); _bits.Add(new(" and ", false)); _bits.Add(new(r, true)); }
+                continue;
+            }
+            _bits.Add(Enum.TryParse<Act>(w, true, out var a) ? new(PlayerInput.Glyph(who, a), true) : new(w, false));
         }
         if (at < _prompt.Length) _bits.Add(new(_prompt[at..], false));
     }
@@ -217,7 +226,7 @@ public partial class HudCentre : Control
 
     void DrawNotes(float under)
     {
-        var s = _h.Safe; int who = Ui.Px(M.Name * 1.25f), why = Ui.Px(M.Name * 1.12f); float h = who * 1.9f, y = s.Position.Y + M.Lap * Settings.TextScale * 2.9f, edge = 7; if (_h.Panes == 2) y = Mathf.Max(y, under);
+        var s = _h.Safe; int who = Ui.Px(M.Name * 1.25f), why = Ui.Px(M.Name * 1.12f); float h = who * 1.9f, y = s.Position.Y + M.Lap * Settings.TextScale * 2.9f + _h.BoardHeight, edge = 7; if (_h.Panes == 2) y = Mathf.Max(y, under);
         foreach (var n in _notes)
         {
             if (n.Age >= NoteLife) continue;

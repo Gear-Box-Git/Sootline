@@ -65,9 +65,11 @@ public sealed class PartySession
         if (Table.Entries.Count > 0) { var pos = Table.Table().ToDictionary(r => r.Id, r => r.Place); _order = [.. _order.OrderByDescending(id => pos.GetValueOrDefault(id, 99))]; }
         var grid = _order.Select((id, i) => { var e = Enter(id, _fullTurbo.Contains(id)); return mode != RaceMode.Teams ? e : new Entrant { PilotId = e.PilotId, Player = e.Player, Stats = e.Stats, FullTurboStart = e.FullTurboStart, Team = i % 4 }; }).ToArray();
         _cfg = new() { Course = course, Class = cls, Mode = mode, Laps = laps > 0 ? laps : mode == RaceMode.Elimination ? 5 : 0, Entrants = grid, Seed = _seed };
-        Live = new PartyGrudges(_book, [.. _order.Select((id, i) => new PartyRacer(id, NameOf(id), SeatOf(id) >= 0, grid[i].Team))], mode);
-        return _cfg;
+        Live = NewLive(_cfg); return _cfg;
     }
+    PartyGrudges NewLive(RaceConfig cfg) => new(_book, [.. _order.Select((id, i) => new PartyRacer(id, NameOf(id), SeatOf(id) >= 0, cfg.Entrants[i].Team))], cfg.Mode);
+    /// <summary>Same grid again: marks and points of the race given up are forgotten. Live is a new object afterwards.</summary>
+    public void RestartRace() { if (Live != null) Live = NewLive(_cfg!); }
     /// <summary>Adds the race to the table and works out who must settle it. A race given up needs no call.</summary>
     public PendingPartyDuel? FinishRace(IReadOnlyList<ResultRow> rows)
     {

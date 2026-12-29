@@ -26,6 +26,14 @@ public sealed class RaceConfig
     public bool Weapons { get; init; } = true;
     public ulong Seed { get; init; } = 1;
     public float Countdown { get; init; } = 3.6f;
+    /// <summary>Someone who joins late in the race, or null. Used by The Long Haul.</summary>
+    public HoldBack? Wait { get; init; }
 }
+
+/// <summary>
+/// Craft waits off the course until Quarry has covered AppearAt (0 to 1) of the race. It then joins Lead metres ahead with Shots loaded
+/// and from that tick on races under the same rules as everyone. Grudge is the score its driver holds against the quarry.
+/// </summary>
+public sealed record HoldBack(int Craft, int Quarry, float AppearAt, float Lead, int Shots, int Grudge);
 
 public sealed record ResultRow(int Craft, string PilotId, int Player, int Place, float Time, float BestLap, int Points, bool DoubledByCharge, bool Finished, int HitsLanded, int Wrecks);

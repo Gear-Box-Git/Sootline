@@ -11,6 +11,8 @@ public partial class CraftVisual : Node3D
     public Transform3D Shown { get; private set; }
     public string PilotId { get; private set; } = "seven";
     public CraftLook Look { get; private set; } = null!;
+    /// <summary>The look it was made with, before any scars.</summary>
+    public CraftLook Fresh { get; private set; } = null!;
     /// <summary>Tip of the coil mast in craft space, where storm charges land.</summary>
     public Vector3 MastTip { get; private set; } = new(0, 2.4f, 1);
     /// <summary>Burner exits in craft space: main, second, pod. X..Z is the centre, W the radius.</summary>
@@ -85,7 +87,7 @@ public partial class CraftVisual : Node3D
 
     void Build(string id, CraftLook look, bool display)
     {
-        PilotId = id; AddChild(_model = Load(id).Instantiate<Node3D>());
+        PilotId = id; Fresh = look; AddChild(_model = Load(id).Instantiate<Node3D>());
         _paint = PaintFor(id, look); _flame = new ShaderMaterial { Shader = _flameShader }; _flame.SetShaderParameter("colour", new Color(Pilots.Get(id).Flame));
         if (display && _model.GetNodeOrNull("LOD1") is { } l) { _model.RemoveChild(l); l.Free(); }
         Dress(_model, _paint, display ? 0 : Settings.Quality switch { 0 => 24, 1 => 38, _ => 55 });
@@ -197,7 +199,7 @@ public partial class CraftVisual : Node3D
 
         Flaps(Math.Max(c.Input.AirLeft, Math.Max(brake * .7f, hop)), Math.Max(c.Input.AirRight, Math.Max(brake * .7f, hop)), dt); Spin(_throttle + _turbo, dt);
         if (_glow != null) _glow.LightEnergy = (_throttle * 1.3f + _turbo * 1.6f) * (.92f + .08f * Mathf.Sin(_t * 53));
-        Visible = c.State != CraftState.Eliminated;
+        Visible = c.State is not (CraftState.Eliminated or CraftState.Waiting);
     }
     void Flaps(float l, float r, float dt)
     {

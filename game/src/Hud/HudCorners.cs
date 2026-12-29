@@ -60,7 +60,7 @@ public partial class HudCorners : Control
     {
         if (_h.Panes < 2 || _h.Me.Player < 0) return;
         // Flush to the corner of the pane, so it reads as part of the frame.
-        int size = Ui.Px(_h.M.Tag); var c = Ui.PlayerColour(_h.Me.Player); string s = Ui.PlayerName(_h.Me.Player);
+        int size = Ui.Px(_h.M.Tag); var c = Ui.PlayerColour(_h.Me.Player); string s = _h.Names[_h.Me.Index];
         var r = new Rect2(0, 0, Ui.Width(Ui.Text, s, size) + size * 1.2f, TabH);
         b.DrawRect(r, c); Ui.WriteMid(b, Ui.Text, s, r.GetCenter(), size, Ui.On(c), 0);
     }
@@ -87,7 +87,7 @@ public partial class HudCorners : Control
         Ui.Write(b, Ui.Text, _lapText, new(s.End.X - Ui.Width(Ui.Text, _lapText, size), y), size, Ui.Bone);
         Span<char> buf = stackalloc char[16]; var me = _h.Me;
         Ui.Figures(b, Ui.Text, Ui.Clock(buf, me.Finished ? me.FinishTime : _h.Sim.Clock), new(s.End.X, y + size * 1.32f), 1, size, Ui.Bone);
-        if (_h.Sim.Config.Mode is RaceMode.TimeAttack or RaceMode.Practice && float.IsFinite(me.BestLap))
+        if (_h.ShowsBest)
         {
             int sm = Ui.Px(_h.M.Lap * .8f); float w = Ui.Figures(b, Ui.Text, Ui.Clock(buf, me.BestLap, 2), new(s.End.X, y + size * 2.55f), 1, sm, Ui.Lamp);
             Ui.Write(b, Ui.Text, "Best", new(s.End.X - w - sm * .4f - Ui.Width(Ui.Text, "Best", sm), y + size * 2.55f), sm, Ui.Ash);

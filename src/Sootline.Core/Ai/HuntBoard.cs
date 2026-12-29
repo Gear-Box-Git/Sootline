@@ -70,7 +70,7 @@ public sealed class HuntBoard
             var smp = _sim.Course.Routes[c.RouteId].Samples; int k = Math.Clamp((int)(c.S / _sim.Course.Routes[c.RouteId].SampleStep), 0, smp.Length - 1);
             s.LatSpeed = Vector3.Dot(c.Vel, smp[k].Right);
             s.Shield = c.ShieldUp; s.Charged = c.Charged; s.Airborne = c.Airborne;
-            s.Down = c.State is CraftState.Wrecked or CraftState.Spinning; s.Out = c.State is CraftState.Finished or CraftState.Eliminated;
+            s.Down = c.State is CraftState.Wrecked or CraftState.Spinning; s.Out = c.State is CraftState.Finished or CraftState.Eliminated or CraftState.Waiting;
             s.Shaken = c.HitSlow > 0 || c.Protect > 0;
         }
     }

@@ -88,7 +88,7 @@ public partial class WaterView : Node3D
         _lastTime = _sim.Time;
         foreach (var c in _sim.Craft)
         {
-            if (c.Airborne || c.State == CraftState.Eliminated) continue;
+            if (c.Airborne || c.State is CraftState.Eliminated or CraftState.Waiting) continue;
             // A wake reaches 20 m plus the border texel.
             int x0 = At(c.Pos.X - _w.Origin.X - 28), x1 = At(c.Pos.X - _w.Origin.X + 28), z0 = At(c.Pos.Z - _w.Origin.Y - 28), z1 = At(c.Pos.Z - _w.Origin.Y + 28);
             for (int z = z0; z <= z1; z++) for (int x = x0; x <= x1; x++) _dirty[z * Side + x] = true;

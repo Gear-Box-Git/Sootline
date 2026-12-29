@@ -22,6 +22,13 @@ public sealed class Ghost
         int from = k * MarkEvery, to = Math.Min(from + MarkEvery, Samples.Length - 1);
         return MathF.Max(0, from + (clock - Marks[k]) / (Marks[k + 1] - Marks[k]) * (to - from));
     }
+    /// <summary>Race clock at a sample index, the other way round.</summary>
+    public float ClockAt(float index)
+    {
+        if (Marks.Length < 2) return index * SampleTime;
+        int k = Math.Clamp((int)index / MarkEvery, 0, Marks.Length - 2), from = k * MarkEvery, to = Math.Min(from + MarkEvery, Samples.Length - 1);
+        return Marks[k] + (index - from) / Math.Max(1, to - from) * (Marks[k + 1] - Marks[k]);
+    }
     public int Count => Samples.Length;
     /// <summary>False once the course has been reshaped, or for another course, class or lap count.</summary>
     public bool Fits(Course c, SpeedClass cls, int laps) => c.Id == CourseId && cls == Class && laps == Laps && MathF.Abs(c.LapLength - LapLength) < 1;
@@ -90,6 +97,40 @@ public sealed class Ghost
         float x = a / (float)q, z = b / (float)q, y = 1 - MathF.Abs(x) - MathF.Abs(z);
         if (y < 0) { float ox = x; x = (1 - MathF.Abs(z)) * (ox >= 0 ? 1 : -1); z = (1 - MathF.Abs(ox)) * (z >= 0 ? 1 : -1); }
         return MathX.SafeNormalize(new(x, y, z), Vector3.UnitY);
+    }
+}
+
+/// <summary>How far round a ghost was at each moment, so a live run can be compared with it at the same spot on the road.</summary>
+public sealed class GhostPace
+{
+    readonly Ghost _g; readonly double[] _far;
+    public GhostPace(Ghost ghost, Course course)
+    {
+        _g = ghost; _far = new double[ghost.Count]; var main = course.Main; float s = course.GridSlot(0).s; double far = main.Closed ? s - main.Length : s - 90;
+        for (int i = 0; i < _far.Length; i++)
+        {
+            float now = On(course, ghost.Samples[i].Pos, s); far += main.Closed ? MathX.LoopDelta(s, now, main.Length) : now - s; s = now;
+            _far[i] = i > 0 ? Math.Max(_far[i - 1], far) : far; // rescues step back; the comparison should not
+        }
+    }
+    /// <summary>Main-road distance of a point the way the race counts it: along a side road while the craft is on one.</summary>
+    static float On(Course course, Vector3 p, float hint)
+    {
+        var main = course.Main; float s = main.Project(p, hint); var f = main.At(s); if (MathF.Abs(Vector3.Dot(p - f.Pos, f.Right)) < f.Half - Tuning.CraftRadius * .5f && MathF.Abs(Vector3.Dot(p - f.Pos, f.Up)) < 6) return s;
+        foreach (var r in course.Routes)
+        {
+            float rel = main.Closed ? MathX.LoopDelta(r.MainStart, hint, main.Length) : hint - r.MainStart; if (r.IsMain || rel < -20 || rel > r.MainEnd - r.MainStart + 20) continue;
+            float b = r.Project(p, r.FromMain(r.MainStart + rel)); if (b <= 0 || b >= r.Length) continue;
+            var g = r.At(b); if (MathF.Abs(Vector3.Dot(p - g.Pos, g.Right)) < g.Half + 1) return r.ToMain(b);
+        }
+        return s;
+    }
+    /// <summary>Race clock at which the ghost had come this far (Craft.Progress), or its finishing time beyond the end.</summary>
+    public float ClockAt(double progress)
+    {
+        int n = _far.Length; if (n == 0 || progress >= _far[n - 1]) return _g.Time;
+        int lo = 0, hi = n - 1; while (hi - lo > 1) { int m = (lo + hi) / 2; if (_far[m] <= progress) lo = m; else hi = m; }
+        double span = _far[hi] - _far[lo]; return _g.ClockAt(lo + (span > 1e-6 ? (float)Math.Clamp((progress - _far[lo]) / span, 0, 1) : 0));
     }
 }
 

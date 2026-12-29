@@ -175,6 +175,14 @@ public partial class FxDirector : Node3D
     void Pool(Vector3 p, Vector3 up, float size, Color c, float height)
     { var b = BasisUp(up); _decal.Add(new(new Basis(b.X * 2 * size, b.Y * 5, b.Z * 2 * size), p), c, new(1, 0, 0, height)); }
 
+    /// <summary>Draws one invisible instance of every effect in front of a camera, so the driver has compiled them all before the race. Call after Present.</summary>
+    public void Warm(Camera3D cam)
+    {
+        var at = cam.GlobalTransform * new Transform3D(Basis.Identity.Scaled(Vector3.One * .01f), new(0, 0, -6));
+        foreach (var b in _all) { FxBatch.Write(b.Next(_now + .1f), at, new(0, 0, 0, 0), default); b.Flush(_now); b.Material.SetShaderParameter(NowName, _now); }
+        foreach (ref var l in _lights.AsSpan()) { l.Node.Visible = true; l.Node.LightEnergy = .001f; l.Node.GlobalPosition = at.Origin; }
+    }
+
     /// <summary>Skips emission nobody can see.</summary>
     bool Near(Vector3 p, float d = 420)
     {

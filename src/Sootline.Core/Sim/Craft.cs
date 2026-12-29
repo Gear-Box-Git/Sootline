@@ -1,4 +1,5 @@
 using System.Numerics;
+using System.Reflection;
 namespace Sootline.Core;
 
 /// <summary>One tick of pilot intent. Players and rivals both drive only through this.</summary>
@@ -10,7 +11,9 @@ public struct CraftInput
     public bool Turbo, Fire, Shield, Slam, LookBack;
 }
 
-public enum CraftState : byte { Racing, Spinning, Wrecked, Resetting, Finished, Eliminated }
+public enum CraftState : byte { Racing, Spinning, Wrecked, Resetting, Finished, Eliminated,
+    /// <summary>Held back by RaceConfig.Wait: not on the course, cannot touch or be touched.</summary>
+    Waiting }
 
 /// <summary>Full simulation state of one craft. Presentation reads it and never writes it.</summary>
 public sealed class Craft
@@ -73,6 +76,8 @@ public sealed class Craft
     public bool TryLoad(PadKind k) { if (ShotCount >= Tuning.MaxShots) return false; _shots[ShotCount++] = k; return true; }
     public PadKind TakeShot() { var k = _shots[0]; for (int i = 1; i < ShotCount; i++) _shots[i - 1] = _shots[i]; ShotCount--; return k; }
     public void DropShots() => ShotCount = 0;
+    /// <summary>Takes over every changing value of a newly made craft, so nothing can be forgotten when a field is added. Restart only: it is slow.</summary>
+    internal void ResetTo(Craft fresh) { foreach (var f in typeof(Craft).GetFields(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic)) f.SetValue(this, f.GetValue(fresh)); }
     internal bool FireEdge() { bool e = Input.Fire && !_firePrev; _firePrev = Input.Fire; return e; }
     internal bool SlamEdge() { bool e = Input.Slam && !_slamPrev; _slamPrev = Input.Slam; return e; }
 }

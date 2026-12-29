@@ -32,6 +32,9 @@ public sealed class WaterField
         Cell = spec.Size / N; Origin = spec.Centre - new Vector2(spec.Size * .5f); BaseY = spec.BaseY; _swellBase = Tuning.SwellBase * spec.Swell; SwellAmp = _swellBase;
     }
 
+    /// <summary>Smooth sea again, as if newly made.</summary>
+    public void Reset() { Array.Clear(Total); Array.Clear(Foam); Array.Clear(_fresh); Array.Clear(_keep); Array.Clear(_deep); Walls.Clear(); _slice = 0; SwellAmp = _swellBase; SwellLevel = 0; }
+
     /// <summary>Label for the HUD: 0 calm, 1 building, 2 heavy.</summary>
     public int SwellLevel { get; private set; }
     public void SetLeaderLap(int lap) { SwellAmp = _swellBase * (1f + Tuning.SwellPerLap * Math.Clamp(lap - 1, 0, 3)); SwellLevel = Math.Clamp(lap - 1, 0, 2); }
