@@ -85,7 +85,7 @@ public partial class WorldEnv(WorldContext c) : Node3D
         {
             v.Port.Msaa3D = q == 2 && n <= 2 ? Viewport.Msaa.Msaa2X : Viewport.Msaa.Disabled; v.Port.ScreenSpaceAA = q == 0 ? Viewport.ScreenSpaceAAEnum.Disabled : Viewport.ScreenSpaceAAEnum.Fxaa;
             v.Port.PositionalShadowAtlasSize = 0; Size(v);
-            v.Env.SsrEnabled = q == 2 && n == 1; v.Env.SsrMaxSteps = 32; v.Env.SsrFadeIn = .1f; v.Env.SsrFadeOut = 1.2f;
+            // No screen-space reflections. The road and the sea paint their own, and side by side nobody could tell, at over a quarter of the frame.
             if (v.Lens is { } l) { l.SetShaderParameter("taps", q == 0 ? 6 : shared ? 7 : n == 2 ? 11 : 14); l.SetShaderParameter("aspect", n == 2 ? .89f : 1.78f); }
         }
         _sun.ShadowEnabled = q > 0; RenderingServer.DirectionalShadowAtlasSetSize(q == 2 ? 2048 : 1024, true);

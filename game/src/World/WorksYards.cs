@@ -14,7 +14,7 @@ public static class WorksYards
     static readonly Color[] Drum = [new(.24f, .16f, .09f), Green, Rust, Pale];
 
     /// <summary>How closely each course is built up. The Coil is nearly walled in, Long Acre keeps its sky.</summary>
-    static float Fill(Course c) => c.Id switch { "works2" => .92f, "works3" => .66f, "works1" => .55f, _ => .6f };
+    static float Fill(Course c) => c.Id switch { "works2" => .92f, "works3" => .66f, "works1" => .62f, _ => .6f };
 
     public static void Build(WorldContext c)
     {
@@ -26,9 +26,9 @@ public static class WorksYards
                     if (!r.Chance(fill)) { if (r.Chance(.55f)) Fence(c, route, at - len / 2, len, sg); continue; }
                     // The chord of a bend cuts in on one side, so long yards in tight bends stand further off.
                     float deep = r.Range(13, 20), bend = MathF.Abs(f.Curvature) * len * len / 8; bool done = false;
-                    for (int t = 0; t < 3 && !done; t++)
+                    for (int t = 0; t < 6 && !done; t++)
                     {
-                        float L = len * (1 - t * .27f), lat = sg * (f.Half + 3.4f + bend * (1 - t * .3f) + deep / 2); var p = f.Pos + f.Right * lat; var u = V2.Normalize(new(f.Fwd.X, f.Fwd.Z)); float g = c.Land.Height(p.X, p.Z), top = f.Pos.Y - .7f + f.Right.Y * lat * .5f; if (top - g > 34 || !c.Land.Dry(p.X, p.Z)) break; float lo = MathF.Min(g, top - 2) - 3;
+                        float cut = 1 - t % 3 * .27f, L = len * cut, lat = sg * (f.Half + 3.4f + bend * cut * cut + deep / 2 + (t > 2 ? 7 : 0)); var p = f.Pos + f.Right * lat; var u = V2.Normalize(new(f.Fwd.X, f.Fwd.Z)); float g = c.Land.Height(p.X, p.Z), top = f.Pos.Y - .7f + f.Right.Y * lat * .5f; if (top - g > 34 || !c.Land.Dry(p.X, p.Z)) break; float lo = MathF.Min(g, top - 2) - 3;
                         if (!c.Roads.Clear(new(p.X, p.Z), u, L / 2, deep / 2, lo, top + 20, 1.6f) || !c.Roads.Claim(new(p.X, p.Z), u, L / 2, deep / 2)) continue;
                         var b = Upright(f); b = new Basis(b.Z * -sg, Vector3.Up, b.X * -sg); done = true; float pick = r.Next() * total; int k = 0; while (k < odds.Length - 1 && pick > odds[k]) pick -= odds[k++]; Yard(c, k, new(p.X, top, p.Z), b, L, deep, top - lo);
                     }

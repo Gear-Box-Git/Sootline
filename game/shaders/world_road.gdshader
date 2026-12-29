@@ -58,7 +58,7 @@ void fragment() {
 		float al = dot(d.xz, vh); if (al < 0.5) continue;
 		float az = (d.x * vh.y - d.z * vh.x) / al + wob.x * 1.2; float el2 = log(tanv * al / h) + wob.y * 1.5;
 		float wa = 0.017 + 0.9 / al + 0.02 * (1.0 - gloss); float we = mix(0.95, 0.45, pud);
-		streak += lc * L.w * exp(-az * az / (wa * wa) - el2 * el2 / (we * we)) * (0.40 + 0.6 * exp(-al / 90.0));
+		streak += lc * L.w * exp(-az * az / (wa * wa) - el2 * el2 / (we * we)) * (0.40 + 0.6 * exp(-al / 90.0)) * smoothstep(0.5, 5.0, al);
 	}
 	vec3 ep, es; float shade; craft_light(wp, N, vh, tanv, wob * vec2(1.4, 2.2), ep, es, shade);
 	refl *= mix(0.40, 0.95, pud * pud) * mix(1.0, 0.62, smoothstep(0.0, 0.5, zn.x));

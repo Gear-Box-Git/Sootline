@@ -72,6 +72,6 @@ void craft_light(vec3 p, vec3 n, vec2 vh, float tanv, vec2 wob, out vec3 pool, o
 		pool += hue.rgb * c.w * h / (q * 0.45 + 2.2) * exp(-q * 0.004);
 		float al = dot(e.xz, vh); if (al < 0.8) continue;
 		float az = (e.x * vh.y - e.z * vh.x) / al + wob.x, el = log(max(tanv * al / h, 1e-3)) + wob.y, wa = 0.012 + 1.5 / al;
-		streak += hue.rgb * c.w * exp(-az * az / (wa * wa) - el * el * 1.6) * (0.35 + 0.65 * exp(-al / 120.0)) * smoothstep(67600.0, 40000.0, far);
+		streak += hue.rgb * c.w * exp(-az * az / (wa * wa) - el * el * 1.6) * (0.35 + 0.65 * exp(-al / 120.0)) * smoothstep(67600.0, 40000.0, far) * smoothstep(0.8, 5.0, al); // eased in, or the wet ends in a hard bright disc at the driver's feet
 	}
 }
