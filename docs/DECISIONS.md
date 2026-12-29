@@ -105,3 +105,7 @@
 | 2026-12-29 | Good parts of acts 2 to 4 cost more, and the Collier twin-ring waits until act 4 | A clean driver had bought everything useful by event 12 and ended with 1,752 scrap. Purses did not change, so nobody has to grind. |
 | 2026-12-29 | A rival's skill in a duel is set by act and falls, `MetaRules.DuelSkill` | Their craft gains a part each act and the classes get faster. With the race skill an average player won 83% of early duels and 42% of late ones. |
 | 2026-12-29 | Rival skill from event 8 on is .03 to .16 lower | Rivals drive better lines now, so the same number had become harder. |
+| 2026-12-29 | A part's model is a numbered node in `seven.glb`, and `Outfit.Variants` holds the numbers | One place to look, and a test can check both ends |
+| 2026-12-29 | Whip, rod and ballast always show. The plain mast shows only where there are storms | A part you paid for must be seen |
+| 2026-12-29 | Borrowed engines burn our flame colour | You know a craft by its flame at a distance |
+| 2026-12-29 | Earned paints carry a pattern in the shader | Black, white and yellow pairs looked the same on the road |

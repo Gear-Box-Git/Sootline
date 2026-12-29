@@ -32,7 +32,7 @@ def fan(m, c, R, blades=11, hub=.2, twist=58, slot=BRIGHT, cap=BONE):
         V = [Q @ v + c for v in V]; F = [(k*4+j, k*4+(j+1) % 4, k*4+4+(j+1) % 4, k*4+4+j) for k in range(2) for j in range(4)] + [(8, 9, 10, 11), (0, 3, 2, 1)]
         m.add(V, F, slot, [0]*8+[.8, 0], smooth=20)
 
-def turbine(b, stat, fanname, c, R, L, nozzle="cone", rn=None, slots=(PAINT, STEEL), straps=3, blades=11, stators=0, cage=False, heatlen=.3, patches=(), rails=6, mark=None, strap_slot=STEEL, scoop=None, lip=RUBBER, seed=0, num=False, stripe=None):
+def turbine(b, stat, fanname, c, R, L, nozzle="cone", rn=None, slots=(PAINT, STEEL), straps=3, blades=11, stators=0, cage=False, heatlen=.3, patches=(), rails=6, mark=None, strap_slot=STEEL, scoop=None, lip=RUBBER, seed=0, num=False, stripe=None, fine=0.):
     """A full engine can: fat rubber lip, drum with panel breaks, fan with depth, burnt nozzle with vanes and a plug inside."""
     m = b[stat]; c = A(*c); cx = A(c[0], c[1], 0); zf, zr = c[2]-L/2, c[2]+L/2; rn = rn or R*.74; body, dark = slots; rng = np.random.default_rng(seed+5)
     zn = zr - L*heatlen; t = R*.09
@@ -47,6 +47,11 @@ def turbine(b, stat, fanname, c, R, L, nozzle="cone", rn=None, slots=(PAINT, STE
     outer += [(R*.985, zn-.05), (R*.95, zn-.04), (R*.95, zn)]
     sl = [dark, dark, dark, dark, body, body] + [body, body, BLACK, body] * 2 + [body, dark, dark]; we = [.7, .7, .3, .7, .4, 0] + [.7, 0, 0, .7]*2 + [.6, .4, .3]
     if stripe: sl[6+4] = stripe
+    if fine:   # more rings along the drum, so it can be dented
+        O, S_, W_ = [], [], []
+        for i, p in enumerate(outer):
+            q = outer[i+1] if i+1 < len(outer) else p; k = max(1, int((q[1]-p[1])/fine)); O += [(p[0]+(q[0]-p[0])*j/k, p[1]+(q[1]-p[1])*j/k) for j in range(k)]; S_ += [sl[i]]*k; W_ += [we[i]]*k
+        outer, sl, we = O, S_, W_
     # exhaust: outside, lip, deep inside with a hot throat
     d = R*.75
     noz = [(R*.93, zn), (R*.97, zn+.03), (R*.96, zn+.10), (rn*1.10, zr-.09), (rn*1.06, zr-.03), (rn*1.03, zr), (rn*.93, zr), (rn*.88, zr-.05), (rn*.80, zr-d*.5), (rn*.72, zr-d), (0, zr-d)]
@@ -101,7 +106,7 @@ def hoses(m, a, c, n=3, sag=.18, r=.03, spread=.1, slots=(RUBBER, STEEL, ACCENT)
     a, c = A(*a), A(*c); rng = np.random.default_rng(seed); d = c-a; s = unit(np.cross(d, (0, 1, 0)))
     for i in range(n):
         o = s*spread*(i-(n-1)/2); q = [a+o, a+o+d*.12+A(0, .10, 0), (a+c)/2+o*1.4+A(0, sag*(.8+rng.random()*.5), 0), c+o*.8-d*.12+A(0, .06, 0), c+o*.8]
-        tube(m, q, r*(.75+.4*rng.random()), slots[i % len(slots)], n=6, curve=4)
+        tube(m, q, r*(.75+.4*rng.random()), slots[i % len(slots)], n=6, curve=3)
         if not low():
             for p, t in ((q[0], q[1]-q[0]), (q[-1], q[-2]-q[-1])): t = unit(t); tube(m, [p-t*.02, p+t*.06], r*1.5, BRIGHT, n=6, curve=0)
 
@@ -128,7 +133,7 @@ def pod(b, stat, c, L=1.9, w=.24, h=.2, slot=PAINT, style=0, rn=.15, tip=.35, st
         patch(m, H.surf("T"), z0+L*.60, z0+L*.78, -.6, .7, STEEL, th=.012); patch(m, H.surf("R" if cx > 0 else "L"), z0+L*.55, z0+L*.75, .15, .85, BONE if seed % 2 else PRIMER, th=.012)
         for i in range(3): box(m, H.pt("T", z0+L*.30, -.5+i*.5, .008), (.03, .02, .14), BLACK, b=.004)
         box(m, (cx, cy-h-.03, c[2]+.15), (w*.7, .07, .5), STEEL, b=.015)
-    if mark: b.markers["Nozzle_Pod"] = (A(cx, cy, zr-.02), rn*.9)
+    if mark: b.markers["Nozzle_Pod" if mark is True else mark] = (A(cx, cy, zr-.02), rn*.9)
     return H
 
 def fin(m, base, h, chord, tipc, sweep, slot, lean=0, th=.09, top=None, num=False, rib=True, edge=None, notch=False):
@@ -143,7 +148,7 @@ def fin(m, base, h, chord, tipc, sweep, slot, lean=0, th=.09, top=None, num=Fals
         return f
     if rib:
         for s in (1, -1):
-            patch(m, surf(s), .12, .9, .03, .12, STEEL, th=.02, bolts=(5, 1), nb=1); box(m, surf(s)(.5, .70)[0], (.02, .025, tipc*.8 if h > .6 else tipc*.6), STEEL, b=.005, R=RZ(-lean))
+            patch(m, surf(s), .12, .9, .03, .12, STEEL, th=.02, bolts=(3, 1), nb=1); box(m, surf(s)(.5, .70)[0], (.02, .025, tipc*.8 if h > .6 else tipc*.6), STEEL, b=.005, R=RZ(-lean))
         for t in (.42, .86):
             for s in (1, -1):
                 for a in (.15, .5, .85): p, n = surf(s)(a, t); bolt(m, p, n, .016)
@@ -172,10 +177,10 @@ def pads(m, pts, r=.27, y=-.9, stem=.3, slot=RUBBER):
         return
     for x, z, *o in pts:
         rr = o[0] if o else r; Q = RX(90); inb = abs(x) < 1.2 and rr > .2; stem = .46 if inb else .3  # lathe Z -> -Y
-        if inb and not low(): s = 1 if x > 0 else -1; q = [(x, y+.40, z), (x*.75, y+.62, z)]; tube(m, [q[0], (x*.95, y+.52, z), q[1], (x*.45, y+.66, z)], .062, STEEL, n=8, curve=3); tube(m, [(x, y+.16, z+.05), (x*.6, y+.60, z+.34)], .026, BRIGHT, n=6, curve=0)
-        lathe(m, [(rr*.35, -stem), (rr*.42, -stem), (rr*.5, -.17), (rr*.86, -.13), (rr*1.0, -.02), (rr*1.0, 0), (rr*.92, .012), (rr*.72, .0), (rr*.6, -.05), (0, -.05), (0, -stem)], (x, y, z), [STEEL, STEEL, STEEL, slot, slot, slot, G_PAD, G_PAD, BLACK, BLACK, STEEL], n=16, R=Q, wear=[0, .3, .6, .2, .7, .5, 0, 0, 0, 0, 0], smooth=40)
+        if inb and not low(): s = 1 if x > 0 else -1; q = [(x, y+.40, z), (x*.75, y+.62, z)]; tube(m, [q[0], (x*.95, y+.52, z), q[1], (x*.45, y+.66, z)], .062, STEEL, n=7, curve=2); tube(m, [(x, y+.16, z+.05), (x*.6, y+.60, z+.34)], .026, BRIGHT, n=5, curve=0)
+        lathe(m, [(rr*.35, -stem), (rr*.42, -stem), (rr*.5, -.17), (rr*.86, -.13), (rr*1.0, -.02), (rr*1.0, 0), (rr*.92, .012), (rr*.72, .0), (rr*.6, -.05), (0, -.05), (0, -stem)], (x, y, z), [STEEL, STEEL, STEEL, slot, slot, slot, G_PAD, G_PAD, BLACK, BLACK, STEEL], n=14, R=Q, wear=[0, .3, .6, .2, .7, .5, 0, 0, 0, 0, 0], smooth=40)
         if low(): continue
-        for k in range(6): a = k*TAU/6; bolt(m, A(x+rr*.68*math.cos(a), y+.15, z+rr*.68*math.sin(a)), A(math.cos(a)*.3, 1, math.sin(a)*.3), .015)
+        for k in range(4): a = (k+.5)*TAU/4; bolt(m, A(x+rr*.68*math.cos(a), y+.15, z+rr*.68*math.sin(a)), A(math.cos(a)*.3, 1, math.sin(a)*.3), .015)
 
 def aerial(m, base, h=1.1, lean=.18, flag=None):
     b = A(*base); tube(m, [b, b+A(0, .10, 0)], .028, RUBBER, n=6, curve=0); P = [b+A(0, .08, 0), b+A(0, h*.5, lean*.35), b+A(0, h, lean)]; tube(m, P, lambda t: .013-.006*t, STEEL, n=4, curve=3)

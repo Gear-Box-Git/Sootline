@@ -2,7 +2,7 @@ using Godot;
 using Sootline.Core;
 namespace Sootline.Game;
 
-public enum YardShot : byte { Title, Hub, Part, Shop, Paint, Board, Crew, Bench, Door, Join }
+public enum YardShot : byte { Title, Hub, Part, Shop, Paint, Board, Crew, Bench, Door, Join, ShopRight }
 
 /// <summary>
 /// Yard 9 in 3D: the shed, the street in front of it and Seven's craft on blocks. Every menu plays in front of it; the camera moves between fixed places.
@@ -65,7 +65,7 @@ public partial class YardScene : Node3D, IStageScene
     /// <summary>Welds for a while at a place on the craft. slot picks the place.</summary>
     public void Weld(PartSlot slot, float seconds, bool sound = true)
     {
-        _weldAt = CraftAt + slot switch { PartSlot.Main => new(-1.75f, .15f, -.05f), PartSlot.Second => new(1.3f, .2f, .5f), PartSlot.Pod => new(-2.2f, .05f, -.2f), PartSlot.Nose => new(-.42f, .1f, -1.5f), PartSlot.Wing => new(-.75f, -.25f, -2.6f), PartSlot.Fin => new(.15f, .75f, 1.1f), PartSlot.Coil => new(-.45f, .55f, .5f), PartSlot.Rack => new(-.6f, .1f, -.6f), _ => new(-.2f, .9f, 1f) };
+        _weldAt = CraftAt + slot switch { PartSlot.Main => new(-1.75f, .15f, -.05f), PartSlot.Second => new(1.3f, .2f, .5f), PartSlot.Pod => new(-2.2f, .05f, -.2f), PartSlot.Nose => new(-.42f, .1f, -1.5f), PartSlot.Wing => new(-.75f, -.25f, -2.6f), PartSlot.Fin => new(.15f, .75f, 1.1f), PartSlot.Coil => new(-.30f, .65f, 1.5f), PartSlot.Rack => new(.80f, .68f, -.5f), _ => new(-.2f, .9f, 1f) };
         _weld = Math.Max(_weld, seconds); _arc.Position = _weldAt + new Vector3(-.25f, .15f, -.25f); _sparks.Position = _weldAt; _spot.Position = _weldAt + new Vector3(-.05f, 0, -.05f); if (sound) Sound.Ui("weld");
     }
     public bool Welding => _weld > 0;
@@ -75,32 +75,7 @@ public partial class YardScene : Node3D, IStageScene
     public void Hang(string? partId)
     {
         Hanging = partId; _piece?.QueueFree(); _piece = null; _drop = _dropTo = 0; _landed = null; _hanger.Position = HookAt; _hanger.Visible = partId != null; if (partId == null) return;
-        var p = PartList.Get(partId); _load.AddChild(_piece = PieceFor(p)); _piece.RotationDegrees = p.Slot == PartSlot.Main ? new(4, 62, 0) : new(0, 40, 6);
-    }
-    /// <summary>Model for a part: a real engine or panel where the craft art has one, else a bench-made stand-in.</summary>
-    static Node3D PieceFor(Part p)
-    {
-        string who = p.Signature ?? MetaRules.Seven; var n = Outfit.Variants(p);
-        switch (p.Slot)
-        {
-            case PartSlot.Main: return CraftVisual.CreateEngine(who);
-            case PartSlot.Nose: return CraftVisual.CreatePiece(MetaRules.Seven, "Nose_" + n)!;
-            case PartSlot.Wing: return CraftVisual.CreatePiece(MetaRules.Seven, "Wing_" + n, p.Signature == null ? null : CraftLook.Default(who))!;
-            case PartSlot.Fin: return CraftVisual.CreatePiece(MetaRules.Seven, "Fin_" + n)!;
-            case PartSlot.Pod: return CraftVisual.CreatePiece(MetaRules.Seven, "Pod_" + n, p.Signature == null ? null : CraftLook.Default(who))!;
-            case PartSlot.Mast: if (CraftVisual.CreatePiece(who, "Mast") is { } m) return m; break;
-            case PartSlot.Second: { var e = CraftVisual.CreateEngine(who); e.Scale = Vector3.One * .68f; return e; }
-        }
-        // Coils and racks sit inside the hull, so nobody has modelled them on a craft.
-        var o = new Node3D(); var pilot = Pilots.Get(who); StandardMaterial3D Mt(string c, float metal = .1f, float rough = .6f) => new() { AlbedoColor = new(c), Metallic = metal, Roughness = rough };
-        void Put(Mesh mesh, Vector3 at, Material mt, Vector3 rot = default) => o.AddChild(new MeshInstance3D { Mesh = mesh, Position = at, RotationDegrees = rot, MaterialOverride = mt });
-        if (p.Slot == PartSlot.Coil) { for (int i = 0; i < 6; i++) Put(new TorusMesh { InnerRadius = .30f, OuterRadius = .43f, Rings = 32, RingSegments = 12 }, new(0, -.40f + i * .16f, 0), Mt("a8562a", .75f, .35f)); foreach (int s in new[] { -1, 1 }) Put(new CylinderMesh { TopRadius = .52f, BottomRadius = .52f, Height = .08f }, new(0, s * .54f, 0), Mt(pilot.Paint)); Put(new CylinderMesh { TopRadius = .22f, BottomRadius = .22f, Height = 1.2f }, default, Mt("2a2622", .5f)); }
-        else
-        {
-            Put(new BoxMesh { Size = new(1.0f, .10f, 1.3f) }, new(0, -.32f, 0), Mt(pilot.Paint)); foreach (int s in new[] { -1, 1 }) { Put(new BoxMesh { Size = new(.07f, .62f, 1.3f) }, new(s * .5f, 0, 0), Mt(pilot.Paint)); Put(new BoxMesh { Size = new(1.0f, .08f, .08f) }, new(0, .1f, s * .6f), Mt(pilot.Trim)); }
-            for (int i = 0; i < 3; i++) { Put(new CylinderMesh { TopRadius = .12f, BottomRadius = .12f, Height = 1.2f }, new(-.3f + i * .3f, -.12f, 0), Mt("d9cfbb"), new(90, 0, 0)); Put(new CylinderMesh { TopRadius = 0, BottomRadius = .12f, Height = .26f }, new(-.3f + i * .3f, -.12f, -.73f), Mt("a5311c"), new(-90, 0, 0)); }
-        }
-        return o;
+        var p = PartList.Get(partId); _load.AddChild(_piece = CraftVisual.CreatePart(p)); _piece.RotationDegrees = p.Slot == PartSlot.Main ? new(4, 62, 0) : new(0, 40, 6);
     }
     /// <summary>Lowers the hanging part onto the craft, then calls back.</summary>
     public void Lower(Action done) { if (Hanging == null) { done(); return; } _dropTo = 1; _landed = done; Sound.Ui("fit"); }
@@ -126,9 +101,11 @@ public partial class YardScene : Node3D, IStageScene
     static (Vector3 at, Vector3 to, float fov) Place(YardShot s) => s switch
     {
         YardShot.Title => (new(-6.4f, 1.55f, -20.5f), new(.1f, 3.3f, -6f), 48), YardShot.Hub => (new(-5.9f, 2.15f, -5.9f), new(-.35f, 1.95f, .2f), 48), YardShot.Part => (new(-5.6f, 1.9f, -5.2f), new(-.9f, 2.55f, .6f), 50),
-        YardShot.Shop => (new(-6.4f, 2.7f, -3.6f), new(-.1f, 1.6f, .1f), 44), YardShot.Paint => (new(-7.4f, 2.0f, -1.6f), new(.2f, 1.5f, -.2f), 40), YardShot.Board => (new(3.4f, 1.9f, -4.4f), new(-1.4f, 2.3f, 6f), 46),
+        YardShot.Shop => (new(-6.4f, 2.7f, -3.6f), new(-.1f, 1.6f, .1f), 44), YardShot.ShopRight => (new(4.9f, 3.1f, -5.6f), new(2.1f, 1.45f, .1f), 46), YardShot.Paint => (new(-7.4f, 2.0f, -1.6f), new(.2f, 1.5f, -.2f), 40), YardShot.Board => (new(3.4f, 1.9f, -4.4f), new(-1.4f, 2.3f, 6f), 46),
         YardShot.Crew => (new(0, 2.5f, -27.5f), new(0, 1.95f, -12f), 42), YardShot.Join => (new(0, 3.2f, -29.5f), new(0, -.26f, -15.2f), 42), YardShot.Bench => (new(-6.9f, 1.75f, .4f), new(-10.6f, 1.45f, 3.3f), 46), _ => (new(1.9f, 1.95f, 7.4f), new(-1.1f, 1.8f, -8f), 50),
     };
+    /// <summary>Walks round to the side of the craft where a part sits.</summary>
+    public void Face(PartSlot s) => Go(s is PartSlot.Second or PartSlot.Rack ? YardShot.ShopRight : YardShot.Shop, seconds: .8f);
     public void Go(YardShot s, bool cut = false, float seconds = 1.15f)
     {
         if (!cut && s == _shot) return; bool street(YardShot x) => x is YardShot.Title or YardShot.Crew or YardShot.Join;

@@ -1,11 +1,12 @@
 """Builds the eight haulers. Run: /opt/tools/bvenv/bin/python -I tools/art/craft.py [pilotId ...]
 
-Each .glb holds named nodes: Hull, Engine_Main (+ Fan_Main), Fan_Second, Fan_Pod, Flap_L, Flap_R, Mast, Skids, LOD1 and the empties
-Nozzle_Main, Nozzle_Second, Nozzle_Pod, Mast_Tip (scale = radius). Seven also has Nose_/Fin_/Pod_/Wing_ 0..2 for the workshop.
+Each .glb holds named nodes: Hull, Engine_Main (+ Fan_Main), Fan_Second, Flap_L, Flap_R, Mast, Skids, a coarse Far_<name> of each, and the empties
+Nozzle_Main, Nozzle_Second, Nozzle_Pod, Mast_Tip (scale = radius). Seven also has every workshop part as <family>_<number>: see craft_fit.py.
 """
-import os, sys, time
+import os, re, sys, time
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE)
 from craft_parts import *
+from craft_fit import fit_seven
 OUT = os.path.join(HERE, "..", "..", "game", "assets", "models", "craft")
 
 def mount(m, x0, x1, y0, y1, zs, th=.16):
@@ -34,21 +35,25 @@ def seven(b):
     patch(b["Nose_0"], n0.surf("R"), -1.25, -.86, .1, .85, BONE); patch(b["Nose_0"], n0.surf("T"), -2.35, -1.95, -.2, .8, PRIMER); patch(b["Nose_0"], n0.surf("L"), -1.9, -1.45, .15, .8, STEEL); headlamps(b["Nose_0"], n0, -2.62)
     n1 = Hull([(-2.55, 0, .44, .40, -.33, .10, .05, .07, 0), (-2.42, 0, .50, .45, -.36, .15, .06, .09, .01), (-1.5, 0, .53, .45, -.36, .24, .06, .10, .02), J]).build(b["Nose_1"], grooves=(-2.1, -1.3), rings=10, cap1=False)
     m = b["Nose_1"]; headlamps(m, n1, -2.30, r=.07); patch(m, n1.surf("T"), -1.95, -1.4, -.85, .85, STEEL, bolts=(3, 4)); patch(m, n1.surf("R"), -1.2, -.85, .1, .85, BONE)
-    for y in (-.28, -.06, .13): tube(m, [(-.62, y, -2.30), (-.52, y, -2.72), (0, y, -2.82), (.52, y, -2.72), (.62, y, -2.30)], .045, STEEL, n=8, curve=4)
-    for x in (-.45, 0, .45): box(m, (x, -.07, -2.75+abs(x)*.12), (.07, .56, .06), HAZARD, b=.012)
+    for q in (-1, 1):  # two blades meeting in a prow
+        U = unit(A(q*.94, 0, .46)); O = A(0, -.12, -3.22); W = unit(A(0, 1, -.16)); plate(m, [(0, -.42), (1.08, -.42), (1.18, -.02), (1.06, .30), (0, .56)], O, U, W, .07, BRIGHT, b=.018, edge=HAZARD); N = np.cross(U, W); N = N if N[2] < 0 else -N; Rb = np.stack([U, W, np.cross(U, W)], 1)
+        for i in range(3): p = O+U*(.18+i*.34)+N*.045; box(m, p+W*-.27, (.21, .22, .018), HAZARD, b=.005, R=Rb)
+        for x in (.30, .72): box(m, O+U*x+N*.05+W*.12, (.05, .56, .035), STEEL, b=.008, R=Rb)
+        for y in (-.22, .06): tube(m, [(q*.30, y, -2.42), (q*.62, y, -2.90)], .05, STEEL, n=8, curve=0)
     n2 = Hull([(-3.45, 0, .06, .05, -.24, -.16, .02, .02, 0), (-3.2, 0, .13, .10, -.28, -.10, .04, .04, .01), (-2.2, 0, .30, .24, -.34, .08, .06, .08, .03), (-1.3, 0, .45, .36, -.35, .22, .06, .10, .03), J]).build(b["Nose_2"], grooves=(-2.9, -2.0, -1.2), rings=14, cap1=False)
     m = b["Nose_2"]; headlamps(m, n2, -2.0, ts=(-.8, .8), r=.045); patch(m, n2.surf("T"), -1.8, -1.35, -.5, .5, BONE); tube(m, [(0, -.2, -3.4), (0, -.2, -3.85)], lambda t: .025-.012*t, BRIGHT, n=6, curve=0); plate(m, [(0, 0), (1.1, .30), (1.35, .30), (1.35, .1)], (0, .02, -2.9), A(0, 0, 1), A(0, 1, 0), .05, TRIM)
     canopy(h, [(-1.05, 0, .30, .26, .18, .24, .04, .04, 0), (-.72, 0, .39, .31, .22, .50, .05, .10, .02), (-.2, 0, .44, .34, .30, .86, .05, .14, .03), (.35, 0, .45, .35, .32, .97, .05, .14, .03), (.80, 0, .43, .33, .34, .92, .05, .13, .02), (1.0, 0, .38, .28, .34, .80, .05, .10, 0)], (-.12, .28), side="RL")
     hatch(h, body); louvres(h, body, 1.18, 1.72, 6, .55); transom(h, body)
     patch(h, body.surf("R"), .22, .52, .15, .85, BONE); patch(h, body.surf("R"), 1.05, 1.5, .1, .7, STEEL); patch(h, body.surf("L"), -.6, -.42, .1, .9, HAZARD, bolts=(2, 3))
     turbine(b, "Engine_Main", "Fan_Main", (-1.20, .12, .95), .62, 2.9, rn=.44, nozzle="cone", patches=((.40, .56, -35, 20, PRIMER), (.12, .30, 60, 105, TRIM), (.62, .70, -80, -20, BONE)), mark="Nozzle_Main", seed=1, stators=3, num=True)
-    turbine(b, "Hull", "Fan_Second", (1.04, .02, 1.25), .40, 2.35, rn=.30, straps=3, patches=((.40, .54, -30, 40, BONE), (.2, .32, 70, 130, PRIMER)), mark="Nozzle_Second", seed=2, slots=(STEEL, STEEL), stators=3, rails=8)
+    turbine(b, "Second_0", "Second_0/Fan", (1.04, .02, 1.25), .40, 2.35, rn=.30, straps=3, patches=((.40, .54, -30, 40, BONE), (.2, .32, 70, 130, PRIMER)), mark="Nozzle_Second", seed=2, slots=(STEEL, STEEL), stators=3, rails=8)
     mount(h, -.50, -.72, .02, .06, (.05, 1.35)); mount(h, .50, .74, .02, .02, (.65, 1.75)); hoses(h, (-.30, .46, 1.0), (-1.05, .70, .45), n=3, sag=.22, r=.034); hoses(h, (.36, .42, .72), (1.0, .42, .95), n=2, sag=.16, r=.03, seed=3)
     P0 = (-.52, -.18, -.62), (-.95, -.44, -.98), (-1.65, -.50, -.72), (-2.0, -.36, -.05); bent_pipe(h, P0, r=.08); tube(h, [(-.5, -.05, -.45), (-1.2, -.62, -.2), (-1.95, -.40, .35)], .035, STEEL, n=7)
     c = (-2.12, -.32, .42); pod(b, "Pod_0", c, L=2.0, w=.24, h=.21, style=0, seed=1); fin(b["Pod_0"], (-2.14, -.14, .55), .80, .62, .34, .42, BONE, lean=-10, th=.06)
-    pod(b, "Pod_1", c, L=2.0, w=.27, h=.25, style=1, mark=False); crate(b["Pod_1"], (-2.12, .03, .25), (.42, .22, .62), TRIM); fin(b["Pod_1"], (-2.12, -.10, .78), .45, .5, .4, .12, PAINT, lean=-24, th=.06)
+    pod(b, "Pod_1", c, L=2.0, w=.27, h=.25, style=1, mark=False); reserve(b["Pod_1"], (-2.12, .13, .36)); fin(b["Pod_1"], (-2.12, -.10, .78), .45, .5, .4, .12, PAINT, lean=-24, th=.06)
     pod(b, "Pod_2", c, L=2.0, w=.24, h=.2, style=2, mark=False); fin(b["Pod_2"], (-2.12, -.14, .35), 1.1, .5, .16, .85, TRIM, lean=-4, th=.05); plate(b["Pod_2"], [(0, 0), (.6, .0), (.75, -.42), (.5, -.42)], (-2.3, -.32, .3), A(0, 0, 1), A(1, .15, 0), .04, STEEL)
-    for i in range(3): pads(b[f"Pod_{i}"], [(-2.12, .4, .17)], y=-.80)
+    flares(b["Pod_2"], (-2.12, -.02, .62))
+    for i in range(5): pads(b[f"Pod_{i}"], [(-2.12, .4, .17)], y=-.80)
     fin(b["Fin_0"], (.37, .40, .95), 1.30, 1.05, .62, .82, PAINT, lean=7, th=.10)
     fin(b["Fin_1"], (.37, .40, .80), 1.62, .85, .34, 1.15, PAINT, lean=2, th=.08, edge=TRIM); fin(b["Fin_1"], (-.37, .40, 1.25), .7, .6, .25, .5, TRIM, lean=-18, th=.06)
     fin(b["Fin_2"], (.37, .40, 1.05), .85, 1.05, .80, .35, PAINT, lean=0, th=.12); plate(b["Fin_2"], [(-.95, .05), (.75, .05), (.75, .50), (-.95, .42)], (.2, 1.24, 1.42), A(1, 0, 0), A(0, 0, 1), .06, HAZARD); fin(b["Fin_2"], (-.42, .40, 1.1), .82, .6, .5, .35, STEEL, lean=0, th=.07)
@@ -56,9 +61,22 @@ def seven(b):
     m = b["Wing_1"]; front_wing(m, -2.55, -.36, -1.42, 1.05, chord=.62, sweep=.45, ends=(.6, .36), slot=TRIM, end_slot=PAINT); front_wing(m, -2.35, -.08, -.95, .95, chord=.26, sweep=.2, ends=(.3, .16), slot=STEEL, flap=False, notch=False)
     m = b["Wing_2"]; front_wing(m, -2.85, -.38, -1.0, 1.0, chord=.72, sweep=.0, ends=(.75, .24), slot=STEEL, end_slot=HAZARD, th=.07, flap=False)
     for x in (-.6, 0, .6): box(m, (x, -.35, -2.86), (.1, .1, .14), HAZARD, b=.02)
-    for i in range(3): pads(b[f"Wing_{i}"], [(-.42, -1.95), (.42, -1.95)])
+    for i in range(4): pads(b[f"Wing_{i}"], [(-.42, -1.95), (.42, -1.95)])
     pads(h, [(-.62, .55, .3), (.62, .55, .3), (-.9, 1.9, .27), (.8, 1.9, .24)]); aerial(h, (-.30, .84, .86), 1.15, .30)
-    flap(b, "Flap_L", (-1.20, .755, 1.05), .50, .52); flap(b, "Flap_R", (1.04, .44, 1.15), .36, .46); mast(b, (0, .80, .92), 1.15); skids(b, .72, -1.7, 1.9)
+    flap(b, "Flap_L", (-1.20, .755, 1.05), .50, .52); flap(b, "Flap_R", (1.04, .44, 1.15), .36, .46); mast(b, (0, .80, .92), 1.15); skids(b, .72, -1.7, 1.9); fit_seven(b, J, sides)
+
+def reserve(m, at, L=1.15, r=.23):
+    """A fat fuel drum strapped on top of the pod."""
+    lathe(m, [(0, -L/2), (r*.55, -L/2), (r*.92, -L/2+.09), (r, -L/2+.17), (r, -.10), (r, .10), (r, L/2-.17), (r*.92, L/2-.09), (r*.55, L/2), (0, L/2)], at, [BONE, BONE, BONE, BONE, HAZARD, BONE, BONE, BONE, BONE, BONE], n=24, wear=[.2, .5, .5, 0, .3, 0, .5, .5, .2, 0], smooth=50); x, y, z = at
+    for q in (-.30, .30): torus(m, (x, y, z+q), r+.008, .018, STEEL, axis=(0, 0, 1), n=24, k=5)
+    tube(m, [(x, y+r-.02, z-.18), (x, y+r+.07, z-.18)], .06, ACCENT, n=12, curve=0); tube(m, [(x, y+.05, z+L/2-.03), (x, y-.02, z+L/2+.16), (x+.02, y-.24, z+L/2+.18)], .03, RUBBER, n=7)
+
+def flares(m, at):
+    """A clutch of red flares, one already lit."""
+    x, y, z = at
+    for i, (dx, dy, h) in enumerate(((-.10, .0, .0), (.10, .0, .05), (0, .15, -.04), (-.19, .15, .08), (.19, .15, .02))):
+        c = A(x+dx, y+dy, z-h); lathe(m, [(0, -.42), (.052, -.42), (.075, -.40), (.075, .30), (.085, .31), (.085, .40), (.05, .41), (0, .41)], c, [BRIGHT, BRIGHT, ACCENT, STEEL, BONE, BONE, G_TAIL if i == 2 else BLACK, G_TAIL if i == 2 else BLACK], n=12, wear=[.4]*8)
+    for q in (-.16, .16): box(m, (x, y+.08, z+q), (.60, .035, .06), STEEL, b=.008); box(m, (x, y-.09, z+q), (.36, .10, .06), STEEL, b=.008)
 
 def hatch(m, H, z0=.98, z1=1.12):
     """Filler cap and pipework behind the canopy."""
@@ -212,30 +230,39 @@ def quill(b):
 def nan(b):
     """A trawler that learnt to fly: high prow, wheelhouse with a chimney, floats both sides, boom astern."""
     h = b["Hull"]; h.projs = [num_right(.55, .12, -1.15, .56), num_left(-.55, .12, -1.5, .56), num_rear(0, .12, 2.3, .66), num_nose(0, 1.2, -.0, .5)]
-    H = Hull([(-3.05, 0, .04, .08, .06, .50, .02, .03, 0), (-2.8, 0, .10, .24, -.14, .48, .04, .05, .0), (-2.1, 0, .24, .48, -.34, .40, .07, .07, .01), (-1.1, 0, .40, .62, -.42, .32, .08, .08, .02), (.4, 0, .46, .64, -.42, .30, .08, .08, .02), (1.8, 0, .46, .60, -.38, .32, .08, .08, .01), (2.3, 0, .40, .52, -.28, .34, .08, .08, 0)]).build(h, grooves=(-1.7, -.5, .7, 1.6), rings=12, side=.72)
+    H = Hull([(-3.05, 0, .04, .08, .06, .50, .02, .03, 0), (-2.8, 0, .10, .24, -.14, .48, .04, .05, .0), (-2.1, 0, .24, .48, -.34, .40, .07, .07, .01), (-1.1, 0, .40, .62, -.42, .32, .08, .08, .02), (.4, 0, .46, .64, -.42, .30, .08, .08, .02), (1.8, 0, .46, .60, -.38, .32, .08, .08, .01), (2.3, 0, .40, .52, -.28, .34, .08, .08, 0)]).build(h, grooves=(-1.7, -.5, .7, 1.6), rings=8, side=.72)
     for s in (-1, 1):  # gunwale rub rail and deck lip
         P = [H.surf("R" if s > 0 else "L")(z, .93, .03)[0] for z in np.linspace(-2.95, 2.2, 5 if low() else 8)]; tube(h, P, .045, TRIM, n=6, curve=0)
     for i in range(3): z = -2.3+i*.30; tube(h, [(-.30-.05*i, .42-.02*i, z), (.30+.05*i, .42-.02*i, z)], .03, STEEL, n=6, curve=0)
     W = Hull([(-.95, 0, .40, .36, .28, .80, .04, .05, 0), (-.82, 0, .46, .44, .28, 1.22, .04, .06, .01), (-.2, 0, .48, .46, .28, 1.30, .04, .06, .02), (.55, 0, .48, .44, .28, 1.28, .04, .06, .02), (.70, 0, .44, .40, .28, 1.18, .04, .06, 0)]).build(h, CANOPY, rings=7, side=.4, wear=.8, num=False)
     for s in "RL": patch(h, W.surf(s), -.62, .08, .52, .84, STEEL, th=.022, bolts=(4, 2), r=.012); patch(h, W.surf(s), -.55, .01, .58, .78, G_VISOR, th=.03, bolts=None, wear=0); patch(h, W.surf(s), .18, .52, .1, .85, TRIM, th=.02)
+    patch(h, W.surf("T"), -.80, -.70, -.9, .9, TRIM, th=.012, bolts=None)
+    for x, w, sl in ((-.205, .30, BLACK), (.205, .30, BLACK)):  # wheelhouse windows: dark panes in pale frames, a wiper on one
+        box(h, (x, .98, -.945), (w+.07, .32, .03), TRIM, b=.008, R=RX(-14)); box(h, (x, .98, -.957), (w, .25, .025), sl, b=.004, R=RX(-14))
+    tube(h, [(.30, .84, -1.00), (.12, 1.06, -.955)], .010, BRIGHT, n=4, curve=0); torus(h, (0, .60, -.985), .10, .022, BRIGHT, axis=(0, .2, 1), n=12, k=4)
     box(h, (0, 1.36, -.18), (1.16, .06, 1.75), TRIM, b=.02, num=False); box(h, (.22, 1.43, -.5), (.34, .10, .4), STEEL, b=.02); tube(h, [(-.25, 1.36, .35), (-.25, 1.95, .38)], .115, PAINT, n=14, curve=0); tube(h, [(-.25, 1.80, .372), (-.25, 1.90, .378)], .122, TRIM, n=14, curve=0); tube(h, [(-.25, 1.92, .38), (-.25, 2.02, .43)], .10, HEAT, n=14, curve=0, heat=(.6, 1))
     for x in (-.38, .38): tube(h, [(x, 1.44, -.98), (x, 1.44, -1.10)], .085, STEEL, n=12, curve=0); tube(h, [(x, 1.44, -1.08), (x, 1.44, -1.112)], .065, G_LAMP, n=12, curve=0)
-    torus(h, (-.515, .72, .36), .19, .055, TRIM, axis=(1, 0, 0), n=18, k=6); [torus(h, (-.515, .72, .36), .19, .062, ACCENT, axis=(1, 0, 0), n=3, k=6, arc=(a, a+.5)) for a in (0, TAU/4, TAU/2, TAU*.75)]
+    torus(h, (-.515, .72, .36), .19, .055, TRIM, axis=(1, 0, 0), n=16, k=5); [torus(h, (-.515, .72, .36), .19, .062, ACCENT, axis=(1, 0, 0), n=3, k=6, arc=(a, a+.5)) for a in (0, TAU/4, TAU/2, TAU*.75)]
     turbine(b, "Engine_Main", "Fan_Main", (-1.10, .30, 1.30), .55, 2.4, rn=.42, nozzle="bell", patches=((.40, .56, -10, 40, TRIM), (.40, .55, -90, -40, PRIMER)), mark="Nozzle_Main", seed=17, blades=7, slots=(PAINT, STEEL), stators=4, cage=True); turbine(b, "Hull", "Fan_Second", (1.02, .14, 1.50), .38, 1.9, rn=.29, nozzle="bell", mark="Nozzle_Second", seed=18, slots=(TRIM, STEEL), straps=2, blades=7); mount(h, -.55, -.68, .1, .2, (.8, 1.8)); mount(h, .55, .72, .08, .1, (1.1, 1.9))
     # floats
     for s, zc, L in ((-1, .10, 3.3), (1, .25, 2.9)):
-        F = Hull([(zc-L/2, s*1.92, .04, .07, -.44, -.26, .02, .02, 0), (zc-L/2+.35, s*1.92, .13, .19, -.66, -.27, .05, .05, .01), (zc, s*1.92, .19, .24, -.74, -.26, .06, .06, .02), (zc+L/2-.4, s*1.92, .17, .22, -.70, -.28, .06, .06, .01), (zc+L/2-.12, s*1.92, .11, .15, -.60, -.32, .05, .05, 0)]).build(h, TRIM if s < 0 else PAINT, rings=10, grooves=(zc-.5, zc+.45), side=None, num=False); patch(h, F.surf("T"), zc-.25, zc+.2, -.7, .7, STEEL); patch(h, F.surf("R" if s > 0 else "L"), zc-.3, zc+.25, .3, .9, HAZARD if s > 0 else PRIMER)
+        F = Hull([(zc-L/2, s*1.92, .04, .07, -.44, -.26, .02, .02, 0), (zc-L/2+.35, s*1.92, .13, .19, -.66, -.27, .05, .05, .01), (zc, s*1.92, .19, .24, -.74, -.26, .06, .06, .02), (zc+L/2-.4, s*1.92, .17, .22, -.70, -.28, .06, .06, .01), (zc+L/2-.12, s*1.92, .11, .15, -.60, -.32, .05, .05, 0)]).build(h, TRIM if s < 0 else PAINT, rings=5, grooves=(zc-.5, zc+.45), side=None, num=False); patch(h, F.surf("T"), zc-.25, zc+.2, -.7, .7, STEEL); patch(h, F.surf("R" if s > 0 else "L"), zc-.3, zc+.25, .3, .9, HAZARD if s > 0 else PRIMER)
         bent_pipe(h, [(s*.58, .16, -.85), (s*1.15, .30, -.95), (s*1.75, .10, -.8), (s*1.92, -.28, -.7)], r=.065); bent_pipe(h, [(s*.5, -.20, .62), (s*1.1, -.40, .60), (s*1.6, -.45, .60), (s*1.85, -.42, .62)], r=.06, collars=(1,))
     pod(b, "Hull", (1.92, -.06, 1.05), L=1.3, w=.18, h=.17, slot=TRIM, style=1, seed=8, stripe=False, rn=.13); fin(h, (1.92, .08, 1.0), .55, .5, .35, .2, PAINT, lean=6, th=.06); fin(h, (-1.92, -.28, 1.0), .6, .55, .35, .3, PAINT, lean=-6, th=.06)
     # boom, rudder, nets
     tube(h, [(.18, .30, 1.25), (.28, 1.75, 2.35)], .05, STEEL, n=8, curve=0); tube(h, [(.18, 1.05, .72), (.28, 1.72, 2.30)], .014, RUBBER, n=4, curve=0); tube(h, [(.28, 1.72, 2.36), (.28, 1.30, 2.40)], .012, RUBBER, n=4, curve=0); torus(h, (.28, 1.24, 2.40), .055, .016, BRIGHT, axis=(0, 0, 1), n=12, k=5, arc=(-2.4, 2.0)); fin(h, (-.12, .30, 1.70), .85, .62, .55, .22, TRIM, th=.09, edge=PAINT)
-    crate(h, (.02, .42, 1.12), (.52, .26, .46), BONE); [tube(h, [(-.42+.03*i, .33, .85+i*.10), (0, .60+.03*i, .85+i*.12), (.42, .33, .85+i*.11)], .035, [ACCENT, RUBBER, HAZARD][i % 3], n=6) for i in range(0 if low() else 5)]
+    crate(h, (.02, .42, 1.12), (.52, .26, .46), BONE); [tube(h, [(-.42+.03*i, .33, .85+i*.10), (0, .60+.03*i, .85+i*.12), (.42, .33, .85+i*.11)], .035, [ACCENT, RUBBER, HAZARD][i % 3], n=5, curve=4) for i in range(0 if low() else 4)]
     louvres(h, H, 1.78, 2.12, 4, .5); transom(h, H, w=1.0); hoses(h, (-.4, .34, 1.4), (-1.0, .84, 1.0), n=3, sag=.18); headlamps(h, H, -2.55, ts=(-.6, .6), r=.05); patch(h, H.surf("R"), -.35, .2, .12, .64, STEEL, bolts=(3, 2)); patch(h, H.surf("L"), .0, .45, .1, .64, PRIMER)
     pads(h, [(-.34, -1.5, .25), (.34, -1.5, .25), (-.5, 1.5, .28), (.5, 1.5, .28)]); aerial(h, (.40, 1.38, .5), 1.0, .3, flag=ACCENT); tube(h, [(-.45, 1.38, -.75), (-.45, 1.62, -.75)], .02, STEEL, n=5, curve=0)
     flap(b, "Flap_L", (-1.10, .865, 1.25), .46, .5); flap(b, "Flap_R", (1.02, .53, 1.4), .34, .44); mast(b, (0, .33, .92), 1.95, slot=TRIM); skids(b, .72, -1.7, 1.7)
 
 CRAFT = dict(seven=seven, vex=vex, doc=doc, hob=hob, silas=silas, latch=latch, quill=quill, nan=nan)
-VARIANTS = ("Nose_", "Fin_", "Pod_", "Wing_")
+ALT = re.compile(r"(Nose|Fin|Pod|Wing|Main|Second|Coil|Rack|Mast)_[1-9]")
+def alt(k): return ALT.match(k) is not None
+def stock(k):
+    """Pieces that make way when k is fitted."""
+    f = ALT.match(k); return () if f is None or f[1] == "Mast" else ("Engine_Main", "Fan_Main") if f[1] == "Main" else (f[1]+"_0", f[1]+"_0/Fan")
+def owner(k): return dict(Fan_Main="Engine_Main", Fan_Second="Hull", Flap_L="Hull", Flap_R="Hull").get(k, k.split("/")[0])
 
 def merge(name, parts):
     m = Part(name)
@@ -246,22 +273,28 @@ def make(pid):
     t0 = time.time(); rays = sphere_rays(26); Detail.lod = 0; b = Build(); CRAFT[pid](b); ps = {k: p.finish() for k, p in b.parts.items()}
     for k, v in b.pivots.items(): ps[k].pivot = v
     b.pivots["Engine_Main"] = eng = b.markers["Nozzle_Main"][0]*A(1, 1, 0) + A(0, 0, (ps["Engine_Main"].P[:, 2].min()+ps["Engine_Main"].P[:, 2].max())/2); ps["Engine_Main"].pivot = eng
-    base = [p for k, p in ps.items() if k not in ("Mast", "Skids") and not (k.startswith(VARIANTS) and not k.endswith("_0"))]
+    for k in ps:  # a bolt-on engine is held by the middle of its can
+        if alt(k) and k.startswith("Main_") and "/" not in k: ps[k].pivot = b.markers["Nozzle_"+k][0]*A(1, 1, 0) + A(0, 0, (ps[k].P[:, 2].min()+ps[k].P[:, 2].max())/2)
+    base = [p for k, p in ps.items() if k not in ("Mast", "Skids") and not alt(k)]; trees = {}
     for k, p in ps.items():
-        occ = base if p in base else base + [p]
-        if k.startswith(VARIANTS) and not k.endswith("_0"): occ = [q for q in base if q.name != k[:-1]+"0"] + [p]
-        p.bake(tree_of(occ), rays)
-    full = sum(len(p.P)//3 for p in base); Detail.lod = 1; lb = Build(); CRAFT[pid](lb)
-    lod = merge("LOD1", [p.finish() for k, p in lb.parts.items() if k not in ("Mast", "Skids") and not (k.startswith(VARIANTS) and not k.endswith("_0")) and p.p]); lod.bake(tree_of([lod]), rays[::2])
+        g = k.split("/")[0] if alt(k) else "" if p in base else k
+        if g not in trees: trees[g] = tree_of([q for q in base if q.name not in stock(k)] + [q for n, q in ps.items() if g and n.split("/")[0] == g])
+        p.bake(trees[g], rays)
+    full = sum(len(p.P)//3 for p in base); Detail.lod = 1; lb = Build(); CRAFT[pid](lb); far = {}
+    for k, p in lb.parts.items():
+        if p.p: far.setdefault(owner(k), []).append(p.finish())
+    far = {k: merge("Far_"+k, v) for k, v in far.items()}; near = [p for k, p in far.items() if k not in ("Mast", "Skids") and not alt(k)]; lod = sum(len(p.P)//3 for p in near)
+    for k, p in far.items(): p.bake(tree_of([q for q in near if q.name[4:] not in stock(k)] + ([] if p in near else [p])), rays[::2])
     N = []
     for k, p in ps.items():
-        if k == "Fan_Main": continue
-        d = dict(name=k, part=p, at=p.pivot)
-        if k == "Engine_Main": d["children"] = [dict(name="Fan_Main", part=ps["Fan_Main"], at=ps["Fan_Main"].pivot-eng)]
+        if k == "Fan_Main" or "/" in k: continue
+        d = dict(name=k, part=p, at=p.pivot); f = "Fan_Main" if k == "Engine_Main" else k+"/Fan"
+        if f in ps: d["children"] = [dict(name=f.split("/")[-1], part=ps[f], at=ps[f].pivot-p.pivot)]
         N.append(d)
-    N += [dict(name=k, at=at, scale=s) for k, (at, s) in b.markers.items()] + [dict(name="LOD1", part=lod, at=(0, 0, 0))]
+    N += [dict(name=k, at=at, scale=s) for k, (at, s) in b.markers.items()] + [dict(name=p.name, part=p, at=(0, 0, 0)) for p in far.values()]
     os.makedirs(OUT, exist_ok=True); path = os.path.join(OUT, pid+".glb"); write_glb(path, pid, N)
-    P = np.concatenate([p.P for p in base]); print(f"{pid:6} full {full:6} tris  lod {len(lod.P)//3:5}  size {np.round(P.max(0)-P.min(0), 2)}  x {P[:, 0].min():.2f}..{P[:, 0].max():.2f} y {P[:, 1].min():.2f}..{P[:, 1].max():.2f}  {os.path.getsize(path)//1024} kB  {time.time()-t0:.1f}s", flush=True)
+    P = np.concatenate([p.P for p in base]); print(f"{pid:6} full {full:6} tris  lod {lod:5}  size {np.round(P.max(0)-P.min(0), 2)}  x {P[:, 0].min():.2f}..{P[:, 0].max():.2f} y {P[:, 1].min():.2f}..{P[:, 1].max():.2f}  {os.path.getsize(path)//1024} kB  {time.time()-t0:.1f}s", flush=True)
+    odd = [f"{k} {sum(len(q.P)//3 for n, q in ps.items() if n.split('/')[0] == k)}" for k in ps if (alt(k) or k in ("Second_0", "Coil_0", "Rack_0", "Mast", "Skids", "Engine_Main")) and "/" not in k]; print("       ", ", ".join(odd), flush=True)
 
 if __name__ == "__main__":
     for k in ([a for a in sys.argv[1:] if a in CRAFT] or CRAFT): make(k)

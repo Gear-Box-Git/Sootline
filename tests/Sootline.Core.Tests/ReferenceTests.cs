@@ -12,18 +12,19 @@ public class ReferenceTests
     static IEnumerable<string> Game() => Directory.EnumerateFiles(Path.Combine(Root(), "game/src"), "*.cs", SearchOption.AllDirectories).Select(File.ReadAllText);
     static string[] Quoted(string text) => [.. Regex.Matches(text, "\"([^\"]*)\"").Select(m => m.Groups[1].Value)];
 
-    /// <summary>
-    /// Parts whose craft looks the same with or without them. The brief asks for visible parts, so this list may only get shorter:
-    /// model the part, map its look in Outfit, then take it out of here.
-    /// </summary>
-    static readonly string[] NotModelled = ["main/kettle", "main/long", "main/twinring", "second/pump", "second/siren", "second/battered", "coil/triple", "coil/clinic", "coil/bare", "rack/rail", "rack/tubes", "rack/padded", "rack/bare"];
-    [Fact] public void EveryPartLookIsMappedOrListedAsMissing()
+    /// <summary>The brief asks for parts you can see: every part has a number of its own in Outfit and a model by that number, near and far.</summary>
+    [Fact] public void EveryPartHasAModelOfItsOwn()
     {
         Assert.Equal(PartList.All.Length, PartList.All.Select(p => p.Look).Distinct().Count()); Assert.All(PartList.All, p => Assert.StartsWith(p.Slot.ToString().ToLowerInvariant() + "/", p.Look));
-        string outfit = Read("game/src/Ui/Outfit.cs"); var mapped = Quoted(outfit); bool mast = outfit.Contains("HasMast"), engine = outfit.Contains("EngineFrom = main.Signature");
-        bool Shown(Part p) => mapped.Contains(p.Look) || p.Slot == PartSlot.Mast && mast || p.Slot == PartSlot.Main && p.Signature != null && engine;
-        Assert.Equal(NotModelled.Order(), PartList.All.Where(p => !p.Essential && !Shown(p)).Select(p => p.Look).Order());
-        Assert.All(mapped.Where(m => m.Contains('/')), m => Assert.Contains(PartList.All, p => p.Look == m));
+        var map = Regex.Matches(Read("game/src/Ui/Outfit.cs"), "\"(\\w+/\\w+)\" => (\\d)").ToDictionary(m => m.Groups[1].Value, m => int.Parse(m.Groups[2].Value)); Assert.All(map.Keys, k => Assert.Contains(PartList.All, p => p.Look == k));
+        string glb = System.Text.Encoding.Latin1.GetString(File.ReadAllBytes(Path.Combine(Root(), "game/assets/models/craft/seven.glb")));
+        foreach (var slot in Enum.GetValues<PartSlot>())
+        {
+            var parts = PartList.All.Where(p => p.Slot == slot).ToArray(); Assert.All(parts.Where(p => !p.Essential), p => Assert.True(map.ContainsKey(p.Look), p.Look + " changes nothing on the craft"));
+            // The one engine without a number is Vex's own, taken whole from Vex's model.
+            var own = parts.Where(p => !p.Essential && !(slot == PartSlot.Main && p.Signature != null)).ToArray(); Assert.Equal(own.Length, own.Select(p => map[p.Look]).Distinct().Count());
+            foreach (var p in own) { int n = map[p.Look]; Assert.True(n > 0, p.Look); foreach (var pre in new[] { "", "Far_" }) Assert.True(glb.Contains($"\"name\":\"{pre}{slot}_{n}\""), $"{p.Look}: no {pre}{slot}_{n} in seven.glb"); }
+        }
     }
     [Fact] public void EveryPilotHasACraftAPortraitAnEngineAndAVoice()
     {
@@ -79,6 +80,8 @@ public class ReferenceTests
     }
     [Fact] public void EveryPaintAndResourcePathResolves()
     {
+        // The pattern of a paint is its place in the list, so a new paint needs a new case at the end.
+        var shapes = Regex.Matches(Read("game/shaders/craft_paint.gdshader"), "case (\\d+):").Select(m => int.Parse(m.Groups[1].Value)); Assert.Equal(Enumerable.Range(1, Paints.All.Length - 1), shapes);
         Assert.Equal(Paints.All.Length, Paints.All.Select(p => p.Id).Distinct().Count());
         foreach (var src in Game())
         {

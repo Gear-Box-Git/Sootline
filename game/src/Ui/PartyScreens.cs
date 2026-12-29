@@ -12,7 +12,7 @@ public sealed class PartyNight(PartySession s, Crew? crew, IReadOnlyList<JoinSea
     public Color Tint(string id) => Seat(id) is >= 0 and var i ? Ui.PlayerColour(i) : new Color(Pilots.Get(id).Paint);
     public CraftLook Look(string id) => Seat(id) is >= 0 and var i ? Dressed(seats[i].Look(), id) : CraftLook.Default(id);
     /// <summary>A borrowed engine shows on the craft, in the colours of its owner.</summary>
-    CraftLook Dressed(CraftLook l, string id) { var fit = s.Loadout(id); int V(PartSlot x) => Outfit.Variants(fit[(int)x]); return l with { Nose = V(PartSlot.Nose), Fin = V(PartSlot.Fin), Pod = V(PartSlot.Pod), Wing = V(PartSlot.Wing), EngineFrom = fit[(int)PartSlot.Main].Signature is { } o && o != s.PilotOf(id) ? o : null }; }
+    CraftLook Dressed(CraftLook l, string id) => Outfit.Fit(l, s.Loadout(id), s.PilotOf(id));
     /// <summary>The road after this one, in the order of the season.</summary>
     public string After(string c) { int i = Array.IndexOf(SeasonPlan.CourseIds, c); return SeasonPlan.CourseIds[(i + 1) % SeasonPlan.CourseIds.Length]; }
 }
@@ -46,7 +46,7 @@ public partial class PartyScreen(Front f) : Screen
 
 public sealed record JoinSeat(string Pilot, string Paint, bool Own, string Member = "", string Name = "")
 {
-    public CraftLook Look() { if (!Own) return CraftLook.Default(Pilot); var p = Paints.Get(Paint); return new(p.Body, p.Trim); }
+    public CraftLook Look() { if (!Own) return CraftLook.Default(Pilot); return CraftLook.Default(Pilot).In(Paints.Get(Paint)); }
 }
 
 /// <summary>Everyone takes a device and a craft. A place belongs to whoever pressed first; all of them choose at the same time.</summary>
