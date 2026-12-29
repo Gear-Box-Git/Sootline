@@ -51,5 +51,7 @@ public partial class PlayerPane : SubViewportContainer
         try { Camera.Present(dt); }
         catch (ArgumentException e) { if (!_warned) { _warned = true; GD.PushWarning("Chase camera skipped a frame: " + e.Message); } }
     }
-    public void Present(float alpha, float dt) { Chase(dt); CameraPass?.Invoke(this, dt); Hud.Present(dt); }
+    public void Present(float alpha, float dt) { Chase(dt); CameraPass?.Invoke(this, dt); long t = System.Diagnostics.Stopwatch.GetTimestamp(), b = GC.GetAllocatedBytesForCurrentThread(); Hud.Present(dt); HudTicks += System.Diagnostics.Stopwatch.GetTimestamp() - t; HudBytes += GC.GetAllocatedBytesForCurrentThread() - b; }
+    /// <summary>What the HUD logic cost so far, for the soak report. Drawing comes on top.</summary>
+    public static long HudTicks, HudBytes;
 }

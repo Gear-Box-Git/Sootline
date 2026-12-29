@@ -132,4 +132,25 @@ public class MetaPartyTests
         ResultRow R(int c, int place, int pts) => new(c, "", -1, place, 0, 0, pts, false, true, 0, 0);
         var t = Championship.Teams([R(0, 1, 15), R(1, 2, 12), R(2, 3, 10), R(3, 6, 4), R(4, 7, 7)], c => c switch { 0 or 3 => 0, 1 or 4 => 1, _ => 2 }); Assert.Equal((0, 1, 19), t[0]); Assert.Equal((1, 2, 19), t[1]); Assert.Equal((2, 3, 10), t[2]);
     }
+
+    [Fact] public void ACrewMayPlayWithOneAway()
+    {
+        var crew = new Crew { Id = "c", Name = "Crew", Members = [new() { Id = "c.1", Name = "Ada", Pilot = "seven" }, new() { Id = "c.2", Name = "Bo", Pilot = "vex" }, new() { Id = "c.3", Name = "Cy", Pilot = "doc" }] };
+        crew.Book.Set("c.3", "c.1", 3, "Old score."); var s = PartySession.ForCrew(crew, 5, ["c.2", "c.1"]);
+        Assert.Equal(["c.2", "c.1"], s.Seats.Select(x => x.Id)); Assert.Equal("Cy", s.NameOf("c.3")); var cfg = s.BuildRace(CourseLibrary.Get("stacks1"), SpeedClass.Rated);
+        Assert.Equal(8, cfg.Entrants.Select(e => e.PilotId).Distinct().Count()); Assert.DoesNotContain("c.3", Enumerable.Range(0, 8).Select(s.IdOf));
+        Assert.Null(s.FinishRace(Rows(cfg, 0, 1, 2, 3, 4, 5, 6, 7))); Assert.Equal(3, crew.Book.Owes("c.3", "c.1")); Assert.Equal(3, crew.Members.Count);
+    }
+
+    [Fact] public void NobodyKnockedOutWaitsAMinute()
+    {
+        var s = PartySession.Guests(["seven", "vex"], 2); var sim = new RaceSim(s.BuildRace(CourseLibrary.Get("stacks1"), SpeedClass.Rated, RaceMode.Elimination, 5)); var p = new CruisePilot(); var inp = new CraftInput[8]; float outAt = -1;
+        Assert.Equal(float.PositiveInfinity, sim.EndsIn);
+        for (int t = 0; t < 60 * 900 && !sim.Over; t++)
+        {
+            foreach (var c in sim.Craft) inp[c.Index] = c.Player == 0 ? default : p.Think(sim, c); sim.Tick(inp);
+            if (outAt < 0 && sim.Craft.Any(c => c.Player == 0 && c.State == CraftState.Eliminated)) { outAt = sim.Clock; Assert.InRange(sim.EndsIn, Tuning.WaitOut - 1, Tuning.WaitOut); }
+        }
+        Assert.True(sim.Over && outAt > 0); Assert.InRange(sim.Clock - outAt, 30.5f, 60f); Assert.Equal(0, sim.EndsIn);
+    }
 }

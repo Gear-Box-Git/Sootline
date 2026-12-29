@@ -126,6 +126,7 @@ public partial class RaceStage(LaunchArgs args) : Node
     async System.Threading.Tasks.Task<bool> Until(Func<bool> ok, double seconds) { var t = Stopwatch.StartNew(); while (!ok() && t.Elapsed.TotalSeconds < seconds) await Frames(1); return ok(); }
     async void Poke()
     {
+        async System.Threading.Tasks.Task Yes() { await Frames(10); await Key(Godot.Key.Right); await Key(Godot.Key.Enter); await Frames(10); } // the menu asks first
         int bad = 0; void Check(string what, bool ok) { if (!ok) bad++; Say($"{(ok ? "ok  " : "FAIL")} {what}"); }
         try
         {
@@ -136,8 +137,8 @@ public partial class RaceStage(LaunchArgs args) : Node
             await Frames(10); PlayerInput.OnPadDemo(); await Frames(2); c = v.Sim.Clock; await Frames(20); Check("a lost pad stops the race", (v.Holds & PauseWhy.Pad) != 0 && v.Sim.Clock == c);
             await Key(Godot.Key.Space); Check("any button brings the player back", (v.Holds & PauseWhy.Pad) == 0); Check("and the race goes on", await Until(() => v.Sim.Clock > c, 4));
             h.Notification((int)NotificationApplicationFocusOut); await Frames(2); Check("losing focus stops the race", (v.Holds & PauseWhy.Menu) != 0);
-            await Key(Godot.Key.Down); await Key(Godot.Key.Enter); Check("the menu restarts", h.Racing && v.Sim.Clock < 0 && !v.Frozen); Check("and the race starts", await Until(() => v.Sim.Clock > .3f, 8));
-            await Key(Godot.Key.Escape); await Key(Godot.Key.Down); await Key(Godot.Key.Down); await Key(Godot.Key.Enter); Check("the menu leaves", _out is { Exit: RaceExit.Quit, Rows: null });
+            await Key(Godot.Key.Down); await Key(Godot.Key.Enter); await Yes(); Check("the menu restarts", h.Racing && v.Sim.Clock < 0 && !v.Frozen); Check("and the race starts", await Until(() => v.Sim.Clock > .3f, 8));
+            await Key(Godot.Key.Escape); for (int i = 0; i < 3; i++) await Key(Godot.Key.Down); await Key(Godot.Key.Enter); await Yes(); Check("the menu leaves", _out is { Exit: RaceExit.Quit, Rows: null });
         }
         catch (Exception e) { GD.PushError(e.ToString()); bad++; }
         Say(bad == 0 ? "poke passed" : $"poke FAILED {bad}"); await Leave();
@@ -172,9 +173,9 @@ public partial class RaceStage(LaunchArgs args) : Node
                 {
                     await Frames(120); int before = GetTree().GetNodeCount(); var t = Stopwatch.StartNew(); h.Restart(); double call = t.Elapsed.TotalMilliseconds; await Frames(2); Say($"restart {k}: call {call:0.0} ms, two frames later {t.Elapsed.TotalMilliseconds:0.0} ms, nodes {before} -> {GetTree().GetNodeCount()}");
                 }
-                await Frames(2); _timing = true; var pipes = Pipes(); string warm = string.Join("/", pipes); int g0 = GC.CollectionCount(0), g1 = GC.CollectionCount(1), g2 = GC.CollectionCount(2); long bytes = GC.GetTotalAllocatedBytes(); var wall = Stopwatch.StartNew();
+                await Frames(2); _timing = true; var pipes = Pipes(); string warm = string.Join("/", pipes); int g0 = GC.CollectionCount(0), g1 = GC.CollectionCount(1), g2 = GC.CollectionCount(2); PlayerPane.HudTicks = PlayerPane.HudBytes = 0; long bytes = GC.GetTotalAllocatedBytes(); var wall = Stopwatch.StartNew();
                 if (_out == null) { _ended = new(); await _ended.Task; }
-                _timing = false; string late = string.Join("/", Pipes().Select((n, i) => n - pipes[i])); double min = wall.Elapsed.TotalMinutes; string gc = $"gc/min {(GC.CollectionCount(0) - g0) / min:0.0} {(GC.CollectionCount(1) - g1) / min:0.0} {(GC.CollectionCount(2) - g2) / min:0.0}, alloc {(GC.GetTotalAllocatedBytes() - bytes) / 1024.0 / Math.Max(1, _count):0.0} KB/frame";
+                _timing = false; string late = string.Join("/", Pipes().Select((n, i) => n - pipes[i])); double min = wall.Elapsed.TotalMinutes; string gc = $"gc/min {(GC.CollectionCount(0) - g0) / min:0.0} {(GC.CollectionCount(1) - g1) / min:0.0} {(GC.CollectionCount(2) - g2) / min:0.0}, alloc {(GC.GetTotalAllocatedBytes() - bytes) / 1024.0 / Math.Max(1, _count):0.0} KB/frame, HUD logic {PlayerPane.HudTicks * 1000.0 / Stopwatch.Frequency / Math.Max(1, _count):0.000} ms and {PlayerPane.HudBytes / 1024.0 / Math.Max(1, _count):0.00} KB/frame";
                 RemoveChild(h); h.QueueFree(); _host = null!; await Frames(4); GC.Collect(); GC.WaitForPendingFinalizers(); GC.Collect(); await Frames(2);
                 Say($"soak {run + 1}/{runs}: load {load:0.0} s, frames {_count}, worst {_worst:0.0} ms, over 25 ms {_slow}, pipelines before {warm} during {late}, {gc}, managed {GC.GetTotalMemory(false) / 1048576.0:0.0} MB, native {Mon(Performance.Monitor.MemoryStatic) / 1048576:0.0} MB, video {Mon(Performance.Monitor.RenderVideoMemUsed) / 1048576:0.0} MB, nodes {Mon(Performance.Monitor.ObjectNodeCount)}, orphans {Mon(Performance.Monitor.ObjectOrphanNodeCount)}, objects {Mon(Performance.Monitor.ObjectCount)}, resources {Mon(Performance.Monitor.ObjectResourceCount)}");
             }

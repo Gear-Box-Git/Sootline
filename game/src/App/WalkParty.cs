@@ -41,7 +41,7 @@ public partial class Walk
         if (all || kind == "2") await Night("two pads", [PadHand(0), PadHand(1)], false);
         if (_fail == "" && (all || kind == "3")) await Night("two pads and half a keyboard", [PadHand(1), Left, PadHand(0)], false);
         if (_fail == "" && (all || kind == "4")) await Night("two pads and two halves", [Right, PadHand(0), Left, PadHand(1)], true);
-        if (_fail == "" && all) await Mouse(); if (_fail == "") Check("the solo save is untouched, byte for byte", Prints() == solo);
+        if (_fail == "" && all) await Controls(); if (_fail == "" && all) await Mouse(); if (_fail == "") Check("the solo save is untouched, byte for byte", Prints() == solo);
     }
 
     /// <summary>What a night must keep true, whoever plays it.</summary>
@@ -139,5 +139,34 @@ public partial class Walk
         var hints = Under<HintBar>(f.Host).First(); async Task Back() { await ClickAt(hints.GetGlobalRect().Position + new Vector2(hints.Size.X - Screen.Edge - 20, hints.Size.Y - 45)); await Settle(); await Pause(.2f); }
         foreach (var key in new[] { "Quick race", "Party", "Time trial", "Duel", "Practice", "Settings", "Credits" }) { if (!await On(key)) return; Check($"a click opens {key}", f.Host.Top is not TitleScreen); if (key == "Settings") { bool was = Settings.Subtitles; if (Under<TabBar9>(f.Host.Top!).First() is { } bar) { var r = bar.GetGlobalRect(); for (int x = 20; x < r.Size.X && f.Host.Top!.Items().Find(i => i.Key == "Radio subtitles") == null; x += 40) await ClickAt(r.Position + new Vector2(x, r.Size.Y * .5f)); } if (!await On("Radio subtitles")) return; Check("a click changes a setting", Settings.Subtitles != was); if (!await On("Radio subtitles")) return; } await Back(); Check($"and Back leads home from {key}", f.Host.Top is TitleScreen); if (_fail != "") return; }
         f.Night = new PartyNight(PartySession.Guests(["seven", "vex"], 5), null, [new("seven", "yard", false), new("vex", "yard", false)]); PlayerInput.Assign(0, InputDevice.KeyLeft); PlayerInput.Assign(1, InputDevice.KeyRight); f.Host.Reset(new TitleScreen(f), new PartyScreen(f), new NightScreen(f), new VoteScreen(f)); await Settle(); await ClickAt(f.Host.Top!.GetGlobalRect().Size * new Vector2(.5f, .45f)); Check("a click votes for whoever has not", Under<VoteScreen>(f.Host).First().Voted == 2); f.Host.Reset(new TitleScreen(f)); PlayerInput.AssignDefaults(1); f.Night = null; await Settle();
+    }
+
+    /// <summary>Changed keys, layouts for one hand and each kind of driving help.</summary>
+    async Task Controls()
+    {
+        Say("--- controls"); f.Host.Go(new CreditsScreen()); await Settle(); var p = PlayerInput.Profile(0); await Frames(2); CaptureResult? got = null; Binding Get(Act a) => p.Get(BindSet.KeyLeft, a);
+        async Task Bind(Act a, Key k) { got = null; InputHub.BeginCapture(0, BindSet.KeyLeft, a, 0, r => got = r); await Pause(.2f); foreach (bool down in new[] { true, false }) { Input.ParseInputEvent(new InputEventKey { Keycode = k, PhysicalKeycode = k, Pressed = down }); await Frames(3); } }
+        Binding fire = Get(Act.Fire), shield = Get(Act.Shield); await Bind(Act.Fire, (Key)shield.Code); Check("a key already in use changes places", got?.Outcome == CaptureOutcome.Swapped && Get(Act.Fire) == shield && Get(Act.Shield) == fire);
+        await Bind(Act.Fire, Key.Escape); Check("Escape cancels", got?.Outcome == CaptureOutcome.Cancelled && Get(Act.Fire) == shield); await Bind(Act.Fire, Key.G); Check("a free key is taken", got?.Outcome == CaptureOutcome.Bound && Get(Act.Fire) == Binding.K(Key.G));
+        PlayerInput.Assign(0, InputDevice.KeyLeft); PlayerInput.Assign(1, InputDevice.KeyRight); await Bind(Act.Fire, Key.L); Check("a key the other player holds is refused", got?.Outcome == CaptureOutcome.TakenByPlayer && Get(Act.Fire) == Binding.K(Key.G)); PlayerInput.AssignDefaults(1); p.Reset(BindSet.KeyLeft);
+
+        foreach (bool left in new[] { true, false })
+        {
+            p.OneHand(left); var used = new HashSet<Binding>(); bool twice = false, far = false;
+            for (var a = Act.SteerLeft; a < Act.Pause; a++) { var b = p.Get(BindSet.Pad, a); twice |= !used.Add(b); far |= b.Empty || left == (b.Kind == BindKind.Axis ? (JoyAxis)b.Code is JoyAxis.RightX or JoyAxis.RightY or JoyAxis.TriggerRight : (JoyButton)b.Code is JoyButton.A or JoyButton.B or JoyButton.X or JoyButton.Y or JoyButton.RightShoulder or JoyButton.RightStick); }
+            Plug(0, true); await Frames(2); PlayerInput.Assign(0, InputDevice.ForPad(0)); int lit = 0; var hand = PadHand(0);
+            for (var a = Act.SteerLeft; a < Act.Pause; a++) { Send(hand, a, true); await Frames(2); if (PlayerInput.Held(0, a)) lit++; Send(hand, a, false); await Frames(2); }
+            Check($"every race control is under the {(left ? "left" : "right")} hand and answers ({lit} of {(int)Act.Pause})", !twice && !far && lit == (int)Act.Pause); Plug(0, false); PlayerInput.AssignDefaults(1);
+        }
+        p.Reset(BindSet.Pad); PlayerInput.Save();
+
+        foreach (string id in new[] { "stacks1", "sump1", "works1" })
+        {
+            // Nobody touches anything. Full help has to bring the craft home alone.
+            var cfg = Modes.Quick(CourseLibrary.Get(id), SpeedClass.Rated, RaceMode.Race, ["seven"], 4); var sim = new RaceSim(cfg); PlayerInput.SetHelp(0, DrivingHelp.Full); var me = sim.Craft.First(c => c.Player == 0); var inp = new CraftInput[sim.Craft.Length];
+            for (int t = 0; t < 60 * 400 && !me.Finished && !sim.Over; t++) { inp[me.Index] = PlayerInput.Read(sim, me); sim.Tick(inp); if (t % 3000 == 0) await Frames(1); }
+            Check($"full help drives {id} home with no hands ({me.FinishTime:0} s)", me.Finished); PlayerInput.SetHelp(0, null);
+        }
+        await Home();
     }
 }
