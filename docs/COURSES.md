@@ -76,7 +76,7 @@ A dog-bone in heavy swell (1.35). The two lanes run 190 m apart through the pinc
 
 ![Map of The Long Haul](courses/haul.svg)
 
-**Stage for the last encounter:** S 34,300 to 36,700, ending about 480 m before the finish at S 37,179. It is open water, 56 to 64 m half-width, with no gates and no obstacles. The landmark is `lighthouse`, "The Last Light", at S 35,670, lat -440, in the centre of the spiral.
+**Stage for the last encounter:** S 34,300 to 36,700, ending about 480 m before the finish at S 37,179. It is open water, 56 to 64 m half-width, with no gates and no obstacles. The landmark is `lighthouse`, "The Last Light", at S 34,490, lat 170. From the last straight it stands beyond the finish gate, beside the rising sun.
 
 ## Look strings
 `Landmark.Look`, exactly as used:

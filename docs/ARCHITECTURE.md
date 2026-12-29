@@ -31,6 +31,7 @@
 
 ## Sump scenery names
 `SumpWorld.Build(RaceSim)` dresses any course with water.
+- `Mood` holds the hour and weather of each course. `FrameGovernor` and `QualityProbe` decide resolution and quality from the card's time. `tools/bench.sh` prints the cost table, see RENDER_COST.md.
 - `WorldEnv` owns sky, sun, haze, rain and lens for every place. Shaders share them through `world_common.gdshaderinc` and the `soot_*` globals, including the eight craft lights.
 - `Course.Obstacles` looks: `rigleg`, `hull` (a row becomes one long wreck), `tanker`, `pile`, `wreck`.
 - `Course.Landmarks` looks and what Size means: `rig` (deck length), `tanker` (hull length), `crane` and `pumpjack` (height), `tank` and `sunkentank` (diameter), `flareboom`, `lighthouse` and `wreckyard` (footprint), `smoke` (plume height).

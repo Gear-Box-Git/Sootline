@@ -67,3 +67,19 @@ soot_time={
 "type": "float",
 "value": 0.0
 }
+soot_low={
+"type": "vec4",
+"value": Vector4(1, 1, 1, 1)
+}
+soot_high={
+"type": "vec4",
+"value": Vector4(1, 1, 1, 1)
+}
+soot_glow={
+"type": "vec4",
+"value": Vector4(1, 1, 1, 1)
+}
+soot_lamp={
+"type": "vec4",
+"value": Vector4(1, 1, 1, 1)
+}

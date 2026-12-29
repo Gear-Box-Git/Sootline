@@ -78,6 +78,13 @@ public sealed class Kit
 
     public void Emit(Node3D root)
     {
+        // The far edge of each reach is known to the shader, which lets parts grow in instead of popping up.
+        var reached = new Dictionary<(Material, Reach), Material>();
+        Material Reached(Material m, Reach r, float range)
+        {
+            if (m != Grime && m != Sign && m != Halo) return m; if (reached.TryGetValue((m, r), out var got)) return got;
+            var own = (ShaderMaterial)m.Duplicate(); own.SetShaderParameter("part_reach", range); return reached[(m, r)] = own;
+        }
         foreach (var (k, l) in _b)
         {
             var mm = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, UseColors = true, UseCustomData = true, Mesh = k.Mesh, InstanceCount = l.Count / 20 };
@@ -85,7 +92,7 @@ public sealed class Kit
             float range = Range[(int)k.R] * RangeScale;
             root.AddChild(new MultiMeshInstance3D
             {
-                Multimesh = mm, MaterialOverride = k.Mat, CastShadow = k.Shadow ? GeometryInstance3D.ShadowCastingSetting.On : GeometryInstance3D.ShadowCastingSetting.Off,
+                Multimesh = mm, MaterialOverride = Reached(k.Mat, k.R, range), CastShadow = k.Shadow ? GeometryInstance3D.ShadowCastingSetting.On : GeometryInstance3D.ShadowCastingSetting.Off,
                 VisibilityRangeEnd = range + CellSize[(int)k.R] * .7f, GIMode = GeometryInstance3D.GIModeEnum.Disabled,
                 ExtraCullMargin = k.Mat == Flare || k.Mat == Halo ? 40 : 0
             });

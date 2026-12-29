@@ -1,5 +1,6 @@
 shader_type spatial;
-render_mode cull_disabled, ambient_light_disabled, specular_schlick_ggx;
+// The sea works out all its own light, so the renderer's light loops are left out.
+render_mode cull_disabled, unshaded, shadows_disabled;
 #include "water_air.gdshaderinc"
 #include "water_field.gdshaderinc"
 
@@ -26,11 +27,13 @@ void fragment() {
 	vec2 p = v_world.xz; vec3 to_eye = CAMERA_POSITION_WORLD - v_world; float dist = length(to_eye); vec3 V = to_eye / dist;
 	// Slope of the same surface, taken per pixel.
 	float e = max(1.6, dist * 0.007);
-	vec2 mid = grid_soft(p), xa = grid_soft(p - vec2(e, 0)), xb = grid_soft(p + vec2(e, 0)), za = grid_soft(p - vec2(0, e)), zb = grid_soft(p + vec2(0, e));
+	// Far water is a thin strip of screen where trails and small waves are below a pixel, so it is worked out with less.
+	bool far = dist > 850.0; vec2 mid = grid_soft(p), xa = mid, xb = mid, za = mid, zb = mid; float near_grid = 1.0 - smoothstep(550.0, 850.0, dist);
+	if (!far) { xa = grid_soft(p - vec2(e, 0)); xb = grid_soft(p + vec2(e, 0)); za = grid_soft(p - vec2(0, e)); zb = grid_soft(p + vec2(0, e)); }
 	vec3 sw = swell_at(p, dist);
 	float raw = (mid.x + sw.x) / u_cap, bend = (xa.x + xb.x + za.x + zb.x - 4.0 * mid.x) / (e * e);
 	float squash = 1.0 - tanh(raw) * tanh(raw);
-	vec2 slope = (vec2(xb.x - xa.x, zb.x - za.x) / (2.0 * e) + sw.yz) * squash;
+	vec2 slope = (vec2(xb.x - xa.x, zb.x - za.x) / (2.0 * e) * near_grid + sw.yz) * squash;
 	vec4 wall = walls_at(p);
 	if (wall.x > 0.02) slope += vec2(walls_at(p + vec2(0.4, 0)).x - walls_at(p - vec2(0.4, 0)).x, walls_at(p + vec2(0, 0.4)).x - walls_at(p - vec2(0, 0.4)).x) / 0.8;
 	float steep = length(slope), high = u_cap * tanh(raw);
@@ -78,10 +81,12 @@ void fragment() {
 
 	// Oil film: thin interference colours in wandering patches, only where the water lies slick.
 	float film = smoothstep(0.70, 0.95, slick + r1.x * 0.16) * (1.0 - foam) * exp(-dist * 0.006) * (1.0 - wallness * 0.6);
-	float hue = air_noise(p * 0.11 + r1 * 0.8) * 2.6 + nv * 2.2;
-	vec3 bow = 0.5 + 0.5 * cos(TAU * (hue + vec3(0.0, 0.33, 0.63)));
-	bow = mix(vec3(dot(bow, vec3(0.333))), bow, 0.55);
-	col += (bow - 0.42) * film * (0.006 + 0.055 * fres);
+	if (film > 0.01) {
+		float hue = air_noise(p * 0.11 + r1 * 0.8) * 2.6 + nv * 2.2;
+		vec3 bow = 0.5 + 0.5 * cos(TAU * (hue + vec3(0.0, 0.33, 0.63)));
+		bow = mix(vec3(dot(bow, vec3(0.333))), bow, 0.55);
+		col += (bow - 0.42) * (film - 0.01) * (0.006 + 0.055 * fres);
+	}
 
 	vec3 bone = mix(vec3(0.20, 0.25, 0.215), vec3(0.62, 0.61, 0.54), smoothstep(0.22, 0.75, mix(grain, torn, wallness * 0.6))) * mix(1.0, 0.62 + 0.38 * smoothstep(0.35, 0.95, wall.y), wallness);
 	vec3 Nf = normalize(N + vec3(d3.r - 0.5, 0.0, d3.g - 0.5) * 1.6 + vec3(d2.r - 0.5, 0.0, d2.g - 0.5) * 1.2);
@@ -101,10 +106,7 @@ void fragment() {
 	vec3 ep, es; float shade; vec2 vh = normalize(-V.xz); craft_light(v_world, vec3(0.0, 1.0, 0.0), vh, max(V.y, 0.01), rip * vec2(0.9, 2.0), ep, es, shade);
 	col = col * mix(1.0, shade, 0.7) + ep * mix(vec3(0.010, 0.016, 0.012), bone, foam) * 1.6 + es * (0.10 + fres) * (1.0 - foam * 0.7);
 
-	ALBEDO = mix(vec3(0.012, 0.018, 0.014), bone, foam);
-	NORMAL = normalize((VIEW_MATRIX * vec4(N, 0.0)).xyz);
-	ROUGHNESS = mix(0.35, 0.9, foam); SPECULAR = 0.12; METALLIC = 0.0;
-	EMISSION = col;
+	ALBEDO = col + bone * foam * max(dot(N, SUN), 0.0) * vec3(0.42, 0.34, 0.22);
 	FOG = vec4(smog_colour(vec3(-V.x, 0.0, -V.z), v_zone), air_fog(dist, v_zone));
-	if (u_probe) { ALBEDO = vec3(0.0); SPECULAR = 0.0; EMISSION = vec3((v_world.y + 16.0) / 32.0, 0.0, 0.0); FOG = vec4(0.0); }
+	if (u_probe) { ALBEDO = vec3((v_world.y + 16.0) / 32.0, 0.0, 0.0); FOG = vec4(0.0); }
 }

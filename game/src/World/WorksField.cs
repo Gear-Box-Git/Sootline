@@ -18,7 +18,7 @@ public static class WorksField
         var r = c.Rng;
         foreach (var route in c.Course.Routes) foreach (float sg in new[] { -1f, 1f }) Line(c, route, sg);
         foreach (var route in c.Course.Routes) Over(c, route);
-        Mounds(c);
+        WorksYards.Build(c); Mounds(c);
         for (float s = 60; s < c.Course.Main.Length; s += r.Range(70, 150))
         {
             var f = c.Course.Main.At(s); if (ZoneOf(f.Zone) != Place.Works || f.Kind == SurfaceKind.Water) continue; float sg = r.Chance(.5f) ? 1 : -1; int k = r.Int(9); bool big = k >= 6; float size = big ? r.Range(80, 125) : r.Range(18, 30), lat = sg * (big ? r.Range(190, 420) : f.Half + r.Range(16, 60)), foot = big ? size * .42f : size * .55f;
@@ -53,7 +53,7 @@ public static class WorksField
             var f = route.At(s); if (ZoneOf(f.Zone) != Place.Works || f.Kind == SurfaceKind.Water) { prev = null; continue; } float h = r.Chance(.3f) ? r.Range(72, 88) : r.Range(44, 60), foot = h * .15f; bool done = false; var b = Upright(f) * new Basis(Vector3.Up, r.Range(-.12f, .12f));
             for (float off = r.Range(8, 14); off < 60 && !done; off += 9)
             {
-                var p = f.Pos + f.Right * (sg * (f.Half + off + foot)); float g = c.Land.Height(p.X, p.Z), hh = h + MathF.Max(0, f.Pos.Y - g), wide = MathF.Max(foot, hh * .13f); if (!c.Land.Dry(p.X, p.Z) || !c.Roads.Clear(p, wide, g, 1e5f) || !c.Roads.Claim(new(p.X, p.Z), V2.UnitX, wide, wide)) continue;
+                var p = f.Pos + f.Right * (sg * (f.Half + off + foot)); float g = c.Land.Height(p.X, p.Z), hh = h + MathF.Max(0, f.Pos.Y - g), wide = MathF.Max(foot, hh * .165f); if (!c.Land.Dry(p.X, p.Z) || !c.Roads.Clear(p, wide, g, 1e5f) || !c.Roads.Claim(new(p.X, p.Z), V2.UnitX, wide, wide)) continue;
                 var o = new Vector3(p.X, g, p.Z); Pylon(c, o, b, hh); done = true; Wires(c, prev, ph, pb, o, hh, b); prev = o; ph = hh; pb = b;
             }
             if (!done) prev = null;

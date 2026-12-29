@@ -41,7 +41,7 @@ public static partial class CourseLibrary
          .Mark("substation", 12900, 95, 80, 0, "First Hum").Mark("giantpylon", 13600, -62, 36).Mark("coolingtower", 14360, -115, 100, 0, "The Sisters").Mark("lightningarray", 15000, 0, 62, 0, "The Fence").Mark("transformeryard", 15500, -115, 110, 0, "Hum Yard Nine").Mark("coilring", 16400, 0, 56)
          .Mark("controlhouse", 18270, 60, 30, 0, "Dam Office").Mark("dam", 19700, 0, 1500, 0, "Mother Dam").Mark("giantpylon", 21150, -65, 36).Mark("lightningarray", 21900, 0, 60).Mark("coolingtower", 22480, -115, 100, 0, "Cold Kettle").Mark("coilring", 24200, 0, 54, 0, "Summit Ring").Mark("giantpylon", 25000, 60, 40, 0, "Highest Wire")
          .Mark("substation", 26530, 90, 80, 0, "Fall Line").Mark("crane", 28400, 0, 50, 0, "The Slipway").Mark("tanker", 29800, 145, 140, 0, "Unready")
-         .Mark("flareboom", 31370, 105, 40).Mark("wreckyard", 32870, 125, 110, 0, "The Pile").Mark("pumpjack", 33400, 82, 24).Mark("lighthouse", 35670, -440, 40, 0, "The Last Light");
+         .Mark("flareboom", 31370, 105, 40).Mark("wreckyard", 32870, 125, 110, 0, "The Pile").Mark("pumpjack", 33400, 82, 24).Mark("lighthouse", 34490, 170, 40, 0, "The Last Light");
         return b.Seed(41).Build();
     }
 }

@@ -114,3 +114,9 @@
 | 2026-12-29 | "Rocket about to hit you" and "your lock has a new target" are two sounds | They shared one, and they ask for opposite things. |
 | 2026-12-29 | Every last lap carries Seven's theme from the Yard, slow and in the minor, over the place's own riff | Each place had its own tune and nothing tied the game together. |
 | 2026-12-29 | Race stems are stored at Vorbis quality 2.5 | They never play alone. It saves 15% and adds about 2 dB of noise that lies some 14 dB under the music. |
+| 2026-12-29 | No screen-space reflections | They took 29% of the picture in software rendering, and side by side nobody could tell. |
+| 2026-12-29 | World textures stay uncompressed | It saves about 8 MB and made every software picture four times slower. |
+| 2026-12-29 | Each course has a fixed hour and weather of its own | Three courses in one place looked like one course. |
+| 2026-12-29 | Resolution drops in one step and comes back slowly | Many small changes can be seen. One cannot swing back and forth. |
+| 2026-12-29 | The Last Light moved behind the finish of The Long Haul | It stood beside the spiral and was out of view at the end. |
+| 2026-12-29 | After the finish the camera goes round on the open side of the road | On the other side the barrier passed right in front of the lens. |

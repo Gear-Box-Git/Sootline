@@ -13,6 +13,8 @@ public static class Settings
     /// <summary>0 low, 1 medium, 2 high.</summary>
     public static int Quality = 2;
     public static float RenderScale = 1f;
+    /// <summary>Lets the resolution dip for a while when the picture would slow down. Measured is set once the first launch has picked a quality, or the player has.</summary>
+    public static bool AutoQuality = true, Measured;
     public static bool Fullscreen = true, VSync = true, MotionBlur = true, FilmGrain = true;
     /// <summary>1 = as made. Below is darker, above is lighter. Applied to the whole picture.</summary>
     public static float Brightness = 1f;

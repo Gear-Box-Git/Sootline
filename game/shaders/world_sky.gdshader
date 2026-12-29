@@ -15,10 +15,10 @@ void sky() {
 	vec3 d = EYEDIR; vec4 z = zone; vec3 c = smog_colour(d, z);
 	vec3 clear = c;
 	// Cloud deck projected on a plane, two drifting layers.
-	float up = max(d.y, 0.0); vec2 p = d.xz / (up + 0.16); float t = TIME;
+	float up = max(d.y, 0.0); vec2 p = d.xz / (up + 0.16); float t = soot_time; // not TIME: the engine rebuilds the sky's light maps every frame for a sky that reads TIME
 	float n = texture(grunge, p * 0.055 + t * 0.0012).r * 0.62 + texture(grunge, p * 0.17 - t * 0.002).r * 0.38;
 	float storm = z.y; n = mix(n, n * 0.55 + texture(grunge, p * 0.021 - t * 0.0007).r * 0.50, z.y); float cl = smoothstep(mix(0.38, 0.41, z.y), mix(0.72, 0.60, z.y), n) * smoothstep(0.01, mix(0.22, 0.12, z.y), up);
-	c = mix(c, c * mix(vec3(0.70, 0.71, 0.74), vec3(0.13, 0.165, 0.18), storm), cl * mix(0.75, 0.88, z.y));
+	c = mix(c, c * mix(vec3(0.70, 0.71, 0.74), vec3(0.13, 0.165, 0.18), storm), clamp(cl * mix(0.75, 0.88, z.y) * soot_high.w, 0.0, 1.0));
 	c += smog_colour(vec3(0.0, 0.1, 0.0) + d, z) * smoothstep(0.62, 0.95, 1.0 - n) * smoothstep(0.0, 0.3, up) * mix(0.18, 0.75, z.y);
 	c += vec3(0.55, 0.6, 1.0) * z.w * cl * 0.8;
 	c = mix(c, air_bands(vec3(d.x, up, d.z), AT_CUBEMAP_PASS ? 2 : 5, clear), z.z);
@@ -37,7 +37,7 @@ void sky() {
 	if (z.x > 0.01 && d.y < 0.5) {
 		for (int k = 0; k < 3; k++) {
 			float fk = float(k); float a = towers(az, 90.0 - 22.0 * fk, 11.0 + fk * 17.0, lit, d.y, 0.085 + 0.065 * fk);
-			vec3 tc = hor * (0.86 - 0.13 * fk) * vec3(1.0, 0.97, 0.94); c = mix(c, tc, a * z.x * (0.75 + 0.1 * fk)); c += vec3(1.0, 0.62, 0.25) * lit * z.x * (0.10 + 0.07 * fk);
+			vec3 tc = hor * (0.86 - 0.13 * fk) * vec3(1.0, 0.97, 0.94); c = mix(c, tc, a * z.x * (0.75 + 0.1 * fk)); c += vec3(1.0, 0.62, 0.25) * lit * z.x * soot_glow.w * (0.10 + 0.07 * fk);
 		}
 	}
 	if (z.y > 0.01 && d.y < 0.3) {

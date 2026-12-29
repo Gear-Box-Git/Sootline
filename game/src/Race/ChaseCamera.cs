@@ -126,7 +126,7 @@ public partial class ChaseCamera : Camera3D
         // --- special views blend over the chase
         _wreck = Mathf.MoveToward(_wreck, c.State == CraftState.Wrecked ? 1 : 0, dt * (c.State == CraftState.Wrecked ? 1.6f : 4)); if (_first && c.State != CraftState.Wrecked) _wreck = 0;
         if (_wreck > 0) { float a = .5f * _side + c.StateTime * .28f * _side; Orbit(p, _fwd, a, 11.5f, 4.4f, 58, Smooth(_wreck), ref pos, ref basis); }
-        if (c.Finished) { if (_finish < 0) _finish = 0; _finish += dt; float k = Smooth(_finish / 3.2f); Orbit(p, _fwd, _side * (k * 2.55f + _finish * .05f), Mathf.Lerp(_dist, 8.6f, k), Mathf.Lerp(3.2f, 1.7f, k), 52, Smooth(_finish / 1.2f), ref pos, ref basis); }
+        if (c.Finished) { if (_finish < 0) { _finish = 0; if (_sim != null) _side = c.Lat > 0 ? -1 : 1; } /* swings round on the open side, or the barrier smears across the lens */ _finish += dt; float k = Smooth(_finish / 3.2f); Orbit(p, _fwd, _side * (k * 2.55f + _finish * .05f), Mathf.Lerp(_dist, 8.6f, k), Mathf.Lerp(3.2f, 1.7f, k), 52, Smooth(_finish / 1.2f), ref pos, ref basis); }
         else _finish = -1;
         if (_sim != null && _sim.Clock < 0)
         {
@@ -158,7 +158,7 @@ public partial class ChaseCamera : Camera3D
         if (_sim == null) return pos;
         if (_sim.Water != null && (water || c.Airborne && _sim.Course.Main.At(_sim.Course.Routes[c.RouteId].ToMain(c.S)).Kind == SurfaceKind.Water)) { float y = _sim.Water.Height(pos.X, pos.Z, _sim.Time) + 1.3f; return pos.Y < y ? new(pos.X, y, pos.Z) : pos; }
         var route = _sim.Course.Routes[c.RouteId]; var f = route.At(route.Project(pos.N(), c.S)); if (f.Kind == SurfaceKind.Gap) return pos;
-        var d = pos - f.Pos.G(); float h = d.Dot(f.Up.G()), lat = d.Dot(f.Right.G()), lim = f.Half - .7f;
+        var d = pos - f.Pos.G(); float h = d.Dot(f.Up.G()), lat = d.Dot(f.Right.G()), lim = f.Half - (c.Finished ? 2.2f : .7f);
         if (h < 1) pos += f.Up.G() * (1 - h);
         // Low cameras stay on the road side of the barrier.
         if (Mathf.Abs(lat) > lim && Mathf.Abs(lat) < lim + 8) pos -= f.Right.G() * ((Mathf.Abs(lat) - lim) * Mathf.Sign(lat));

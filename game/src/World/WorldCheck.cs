@@ -27,7 +27,7 @@ public static class WorldCheck
                     foreach (var (p, route, s) in l)
                     {
                         if (p.Y < w.Position.Y || p.Y > w.End.Y || p.X < w.Position.X || p.X > w.End.X || p.Z < w.Position.Z || p.Z > w.End.Z) continue; if (!have) { inv = t.AffineInverse(); have = true; }
-                        if (!box.HasPoint(inv * p) || (mesh == Kit.Ball && (inv * p).Length() > .5f)) continue; hit = true; bad++; if (seen.Count < 12) seen.Add($"route {route} s {s:F0} at {t.Origin} size {t.Basis.Scale}"); break;
+                        if (!box.HasPoint(inv * p) || (mesh == Kit.Ball && (inv * p).Length() > .5f)) continue; hit = true; bad++; if (seen.Count < 12) seen.Add($"route {route} s {s:F0} at {t.Origin} size {t.Basis.Scale} along {t.Basis.Z.Normalized():0.00}"); break;
                     }
                 }
         }
