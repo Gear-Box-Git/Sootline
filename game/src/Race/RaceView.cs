@@ -21,10 +21,13 @@ public partial class RaceView : Node
     FxDirector _fx = null!; AudioDirector _audio = null!;
     public event Action? RaceOver;
 
-    public RaceView(RaceConfig cfg, bool autoDrive)
+    /// <summary>Raised after every simulation tick, before events are cleared. Grudges and radio listen here.</summary>
+    public event Action<RaceSim>? Ticked;
+
+    public RaceView(RaceConfig cfg, bool autoDrive, Difficulty difficulty = Difficulty.Normal, Func<int, RivalMind?>? mind = null)
     {
         Sim = new RaceSim(cfg); AutoDrive = autoDrive;
-        _pilots = [.. Sim.Craft.Select(c => (IPilot)new CruisePilot())]; _inputs = new CraftInput[Sim.Craft.Length];
+        _pilots = Rivals.Field(Sim, difficulty, mind); _inputs = new CraftInput[Sim.Craft.Length];
     }
 
     public override void _Ready()
@@ -34,7 +37,7 @@ public partial class RaceView : Node
         Visuals = [.. Sim.Craft.Select(CraftVisual.Create)];
         foreach (var v in Visuals) { v.Dress(Sim.Course); World.AddChild(v); }
         World.AddChild(_fx = new FxDirector(this));
-        AddChild(_audio = new AudioDirector(this));
+        FxDirector.SkyFlash = WorldEnv.Flash; AddChild(_audio = new AudioDirector(this));
         var players = Sim.Craft.Where(c => c.Player >= 0).OrderBy(c => c.Player).ToArray();
         if (players.Length == 0) players = [Sim.Craft[0]];
         PlayerInput.EnsureAssigned(players.Max(c => c.Player) + 1);
@@ -53,7 +56,7 @@ public partial class RaceView : Node
             foreach (var p in Panes) p.On(e);
             if (e.Kind == Ev.RaceOver) RaceOver?.Invoke();
         }
-        _fx.Tick();
+        Ticked?.Invoke(Sim); _fx.Tick();
     }
     public void FastForward(float seconds) { for (int i = 0; i < seconds * Tuning.TickRate; i++) Step(); }
 
