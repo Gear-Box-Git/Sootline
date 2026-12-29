@@ -27,7 +27,7 @@ public partial class Walk(Front f, LaunchArgs args) : Node
     public async Task<int> Go()
     {
         f.RaceStarted += Drive; f.Quick = true; await Until(() => f.Host.Top is FirstRunScreen, "first run"); await Settle(); await Tap(Act.Accept); await Until(() => f.Host.Top is TitleScreen, "title"); await Settle();
-        if (_fail == "") await Tour(); if (_fail == "") await SeasonRun((int)args.Num("events", 3)); if (_fail == "") await FreePlay(); if (_fail == "") await PartyRun();
+        if (_fail == "") await Tour(); if (!args.Has("party")) { if (_fail == "") await SeasonRun((int)args.Num("events", 3)); if (_fail == "") await Story(); if (_fail == "") await FreePlay(); } if (_fail == "") await PartyRun();
         Say($"{(_fail == "" ? "passed" : "FAILED")}: {_races} races, {_seen.Count} pages, {_w.Elapsed.TotalSeconds:0} s"); if (_fail != "") GD.PrintErr("ERROR walk: " + _fail); return _fail == "" ? 0 : 1;
     }
     async Task Home() { for (int i = 0; i < 8 && f.Host.Top is not TitleScreen; i++) { await Tap(Act.Back); await Settle(); } if (f.Host.Top is not TitleScreen) _fail = $"Back does not lead home from {At}"; }
@@ -52,6 +52,17 @@ public partial class Walk(Front f, LaunchArgs args) : Node
         for (guard = 0; _fail == "" && f.Host.Top is not HubScreen && guard < 40; guard++) { if (f.Host.Top is DuelScreen) await Tap(Act.Back); else await Tap(Act.Accept); await Settle(); } if (f.Host.Top is not HubScreen && _fail == "") _fail = $"no way back to the yard from {At}";
         var saved = f.Store.LoadProfile(f.Slot); if (_fail == "" && saved.Value?.RacesStarted != f.Career?.Data.RacesStarted) _fail = "the save is behind the game"; if (_fail == "") await Home();
     }
+    /// <summary>Things a short season may not reach: a duel, a won part, an act, an ending, the next season and the pause menu. Only their start is set up by hand.</summary>
+    async Task Story()
+    {
+        var c = f.Career!; async Task Through(string what) { for (int i = 0; i < 30 && _fail == "" && f.Host.Top is not HubScreen; i++) { await Tap(Act.Accept); await Settle(); await Frames(12); } if (f.Host.Top is not HubScreen) _fail = $"{what} does not end in the yard but at {At}"; else Say($"{what} done"); }
+        ScreenDemo.WantDuel(c); f.Hub(); await Settle(); await Tap(Act.Accept); await Settle(); if (f.Host.Top is not DuelScreen) { _fail = $"no duel page, but {At}"; return; } await Through("duel"); if (c.Data.Duel != null) _fail = "the duel is still owed"; if (_fail != "") return;
+        foreach (int right in new[] { 0, 1, 2 }) { ScreenDemo.WantPart(c); f.Hub(); await Settle(); if (f.Host.Top is not PartScreen) { _fail = "no part page"; return; } for (int i = 0; i < right; i++) await Tap(Act.MenuRight); await Through($"part choice {right + 1}"); if (_fail != "") return; if (c.Data.Part != null) { _fail = "the part is still on the hook"; return; } c.Data.Duel = null; }
+        f.Host.Reset(new ActScreen(f, 2)); await Settle(); await Through("act"); if (_fail != "") return; f.Host.Reset(new EndingScreen(f, Ending.Balanced)); await Settle(); await Through("ending"); if (_fail != "") return;
+        c.Data.SeasonWon = true; f.Hub(); await Settle(); await Tap(Act.Accept); await Settle(); await Tap(Act.MenuRight); await Tap(Act.Accept); await Settle(); if (c.Data.Season != 2 || f.Host.Top is not ActScreen) { _fail = $"season 2 did not start, at {At}"; return; } await Through("next season"); if (_fail != "") return;
+        RaceExit? got = RaceExit.Finished; bool told = false; f.Host.Frozen = true; PauseMenu.Open(this, r => { got = r; told = true; }); await Frames(6); await Tap(Act.Back); if (!told || got != null) { _fail = "pause does not resume"; f.Host.Frozen = false; return; }
+        told = false; PauseMenu.Open(this, r => { got = r; told = true; }); await Frames(6); await Tap(Act.MenuUp); await Tap(Act.Accept); await Frames(6); await Tap(Act.MenuRight); await Tap(Act.Accept); f.Host.Frozen = false; if (!told || got != RaceExit.Quit) { _fail = "pause does not quit"; return; } Say("pause done"); await Frames(6); await Home();
+    }
     async Task Yard() { foreach (var key in new[] { "Parts", "Paint", "Grudges", "Season map", "Saves", "Settings" }) { if (!await To(key)) return; await Tap(Act.Accept); await Settle(); if (f.Host.Top is HubScreen) { _fail = $"{key} does nothing in the yard"; return; } if (key is "Parts" or "Season map") { await Tap(Act.PageRight); await Tap(Act.MenuDown); await Tap(Act.PageRight); } await Tap(Act.MenuDown); await Tap(Act.Back); await Settle(); if (f.Host.Top is not HubScreen) { _fail = $"Back from {key} leads to {At}"; return; } } await To(f.Career!.Data.Duel is { } d ? $"Settle it with {Speech.Short(d.Rival)}" : "Next race"); }
     async Task FreePlay()
     {
@@ -62,10 +73,13 @@ public partial class Walk(Front f, LaunchArgs args) : Node
     async Task PartyRun()
     {
         if (!await To("Party")) return; await Tap(Act.Accept); await Settle(); if (!await To("New crew")) return; await Tap(Act.Accept); await Settle(); await Tap(Act.Accept, false); await Tap(Act.Accept, true); await Frames(30); await Tap(Act.MenuRight, true); await Tap(Act.Accept, false); await Tap(Act.Accept, true); if (!await Until(() => f.Host.Top is CrewNamesScreen, "names")) return; await Settle(); await Tap(Act.Accept); await Settle();
-        for (int guard = 0; guard < 80 && _fail == "" && (f.Night?.Races ?? 0) < 3; guard++)
+        // One old debt between the two, so the night has a duel in it.
+        if (f.Night is { } night) night.S.Book.Set(night.S.Seats[1].Id, night.S.Seats[0].Id, MetaRules.MaxMarks, "An old debt.");
+        for (int guard = 0; guard < 80 && _fail == "" && (f.Night?.Races ?? 0) < 2; guard++)
         {
             string at = At; if (f.Host.Top is VoteScreen) { await Tap(Act.MenuLeft, false); await Tap(Act.MenuUp, true); await Until(() => f.Race != null || f.Host.Frozen, "the race after a vote"); await Settle(); Say($"party race {f.Night!.Races}, now at {At}" + (f.Night.S.Duel != null ? ", duel owed" : "")); } else if (f.Host.Top is BackingScreen) { await Frames(30); await Tap(Act.Accept, false); await Tap(Act.Accept, true); await Until(() => f.Host.Top is not BackingScreen || f.Host.Frozen, "the duel"); await Settle(); Say($"party duel over, now at {At}"); } else { await Tap(Act.Accept, false); await Tap(Act.Accept, true); await Settle(); }
         }
+        if (_fail == "" && !_seen.Contains(nameof(SpoilsScreen))) { _fail = "no party duel was fought"; return; }
         for (int g = 0; g < 40 && _fail == "" && f.Host.Top is not NightScreen; g++) { if (f.Host.Top is BackingScreen) { await Tap(Act.Back); await Settle(); await Tap(Act.MenuRight); } await Tap(Act.Accept, false); await Settle(); if (f.Host.Top is VoteScreen) await Tap(Act.Back); } await Tap(Act.Back); await Settle(); await Tap(Act.MenuRight, false); await Tap(Act.Accept, false); await Settle(); if (f.Host.Top is not NightEndScreen) { _fail = $"the night does not end: {At}"; return; } await Tap(Act.Accept, false); await Settle(); await Home(); if (f.Store.LoadCrews().crews.Crews.Count != 1) _fail = "the crew was not saved";
     }
 }

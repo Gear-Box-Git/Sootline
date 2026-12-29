@@ -1,6 +1,6 @@
 namespace Sootline.Game;
 /// <summary>Developer switches after "--": --race id, --class Rated, --players N, --shot file.png, --at seconds, --frames N --every seconds (a strip of shots), --fxdemo name (see FxDemo), --auto (computer drives player craft).
-/// --screen name opens one page with contents from a computer-played season (see ScreenDemo; an unknown name lists them), with --shot, --at seconds, --textscale 1.5 and --night 7. --walk plays through the menus by itself and reports (--events N).</summary>
+/// --screen name opens one page with contents from a computer-played season (see ScreenDemo; an unknown name lists them), with --shot, --at seconds, --textscale 1.5 and --night 7. --walk plays through the menus by itself and reports (--events N, --party for the party part alone).</summary>
 public sealed class LaunchArgs
 {
     readonly Dictionary<string, string> _v = [];
