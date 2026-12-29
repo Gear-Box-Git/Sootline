@@ -35,8 +35,8 @@ sealed class HudDemo
         {
             case 1: Load(PadKind.Hound, PadKind.Slug, PadKind.Slug); break;
             case 2 or 3 or 4:
-                Load(PadKind.Slug); if (_rocket == null || !sim.Rockets.Contains(_rocket)) sim.Rockets.Add(_rocket = new Rocket { Id = 9000 + me.Index, Kind = PadKind.Hound, Owner = _n == 4 ? rival.Index : second.Index, Target = me.Index });
-                float t = _n == 2 ? .85f : _n == 3 ? .12f : .45f; if (_n != 4) Put(second, -40, 5); _rocket.Target = me.Index; _rocket.Age = 0; _rocket.TimeToTarget = t; _rocket.Pos = me.Pos + (_n == 4 ? me.Fwd : -me.Fwd) * (60 * t + 5) + me.Right * 9 * (_n == 4 ? -1 : 1) * t; _rocket.Vel = (_n == 4 ? -me.Fwd : me.Fwd) * 60; _rocket.S = me.S; break;
+                Load(PadKind.Slug); if (_rocket == null || !sim.Rockets.Contains(_rocket)) sim.Rockets.Add(_rocket = new Rocket(sim.Craft.Length) { Id = 9000 + me.Index, Kind = PadKind.Hound, Owner = _n == 4 ? rival.Index : second.Index, Target = me.Index, Aim = me.Index });
+                float t = _n == 2 ? .85f : _n == 3 ? .12f : .45f; if (_n != 4) Put(second, -40, 5); _rocket.Target = me.Index; _rocket.Age = 0; _rocket.TimeToTarget = _rocket.Impact[me.Index] = t; _rocket.Pos = me.Pos + (_n == 4 ? me.Fwd : -me.Fwd) * (60 * t + 5) + me.Right * 9 * (_n == 4 ? -1 : 1) * t; _rocket.Vel = (_n == 4 ? -me.Fwd : me.Fwd) * 60; _rocket.S = me.S; break;
             case 5: Load(PadKind.Slug, PadKind.Hound); if (first) { _h.ShowRadio("vex", Lines[0], true); _h.ShowMark("vex", "you scraped their paint", 1); _h.ShowMark("hob", "you shielded them", -1); } break;
             case 6 or 7 or 8:
                 foreach (var c in sim.Craft) Force(c, "HasMast", true);

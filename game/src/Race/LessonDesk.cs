@@ -85,7 +85,7 @@ public sealed class LessonDesk
         foreach (var p in sim.Course.Pads) { if (p.Kind == PadKind.Turbo || p.Route != _me.RouteId) continue; float d = sim.Course.Main.Closed && p.Route == 0 ? MathX.LoopDelta(_me.S, p.S, sim.Course.LapLength) : p.S - _me.S; if (d > 0 && d < ahead) return true; }
         return false;
     }
-    bool Hunted(RaceSim sim) { foreach (var r in sim.Rockets) if (r.Target == _me.Index && r.Owner != _me.Index && !r.Dead) return true; return false; }
+    bool Hunted(RaceSim sim) { foreach (var r in sim.Rockets) if (r.Impact[_me.Index] < Rocket.Never && r.Owner != _me.Index && !r.Dead) return true; return false; }
     bool Near(RaceSim sim, float reach, bool partner)
     { foreach (var o in sim.Craft) if (o != _me && o.Active && (o.Team >= 0 && o.Team == _me.Team) == partner && System.Numerics.Vector3.DistanceSquared(o.Pos, _me.Pos) < reach * reach) return true; return false; }
     bool Behind(RaceSim sim, float reach) { foreach (var o in sim.Craft) if (o != _me && o.Active && _me.Progress - o.Progress is > 4 and var d && d < reach) return true; return false; }

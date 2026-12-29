@@ -91,7 +91,7 @@ public static class RaceRun
                 if (k.Airborne) c[i].Air += Tuning.Dt;
                 if (k.RouteId != route[i]) { if (k.RouteId != 0) c[i].Branches++; route[i] = k.RouteId; }
             }
-            for (int v = 0; v < n; v++) { by.Clear(); foreach (var r in sim.Rockets) if (!r.Reflected && r.Target == v) by.Add(r.Owner); log.MaxHunters = Math.Max(log.MaxHunters, Math.Max(by.Count, pilots[0].Board.Hunters(v))); }
+            for (int v = 0; v < n; v++) { by.Clear(); foreach (var r in sim.Rockets) if (!r.Reflected && r.Aim == v) by.Add(r.Owner); log.MaxHunters = Math.Max(log.MaxHunters, Math.Max(by.Count, pilots[0].Board.Hunters(v))); }
         }
         log.Clock = sim.Clock; log.ThinkMicros = think * 1e6 / Stopwatch.Frequency / (log.Ticks * n);
         foreach (var r in sim.Results())

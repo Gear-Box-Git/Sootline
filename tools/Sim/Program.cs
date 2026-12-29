@@ -113,25 +113,26 @@ switch (args[0])
     case "threat":
         {
             // Only rockets that reached someone count. The warning cannot come before the launch, so launch to arrival is all the time there is.
-            var ids = Opt("courses") is null or "all" ? CourseLibrary.Ids.ToArray() : Opt("courses")!.Split(','); int races = int.Parse(Opt("races") ?? "10"); Console.WriteLine("| Class | Rocket | Fired | Arrivals | Under .4 s % | Under .6 s % | Under .8 s % | Median s | 10th percentile s | Hit % of arrivals | Hit % of fired | Not the target % | Shot from m (p10, median) |\n|---|---|--:|--:|--:|--:|--:|--:|--:|--:|--:|--:|--:|");
+            var ids = Opt("courses") is null or "all" ? CourseLibrary.Ids.ToArray() : Opt("courses")!.Split(','); int races = int.Parse(Opt("races") ?? "10"); Console.WriteLine("| Class | Rocket | Fired | Arrivals | Under .4 s % | Under .6 s % | Under .8 s % | Median s | 10th percentile s | Hit % of arrivals | Hit % of fired | Not the target % | Shot from m (p10, median) | Warnings a rocket | Bystanders: no warning % | warned under .4 s % | median warning s |\n|---|---|--:|--:|--:|--:|--:|--:|--:|--:|--:|--:|--:|--:|--:|--:|--:|");
             foreach (var cls in Opt("class") is { } tc && tc != "all" ? [.. tc.Split(',').Select(Class)] : Enum.GetValues<SpeedClass>())
             {
-                var all = new List<(int kind, float t, bool hit, float from, bool meant)>(); var fired = new int[2];
+                var all = new List<(int kind, float t, bool hit, float from, bool meant, float told)>(); var fired = new int[2]; var warnings = new int[2];
                 Parallel.ForEach(from c in ids from r in Enumerable.Range(0, races) select (c, r), new ParallelOptions { MaxDegreeOfParallelism = threads }, j =>
                 {
-                    var born = new Dictionary<int, (float t, int kind, float from, int at)>(); var mine = new List<(int, float, bool, float, bool)>(); var shots = new int[2];
+                    var born = new Dictionary<int, (float t, int kind, float from, int at)>(); var told = new Dictionary<(int, int), float>(); var mine = new List<(int, float, bool, float, bool, float)>(); var shots = new int[2]; var warned = new int[2];
                     RaceRun.Run(j.c, cls, seed + (ulong)j.r, opt, sim =>
                     {
                         foreach (var e in sim.Events)
-                            if (e.Kind == Ev.Fired) { born[e.C] = (sim.Clock, (int)e.Value, e.B < 0 ? -1 : System.Numerics.Vector3.Distance(sim.Craft[e.A].Pos, sim.Craft[e.B].Pos), e.B); shots[(int)e.Value]++; }
-                            else if (e.Kind is Ev.RocketHit or Ev.RocketBlocked or Ev.RocketReflected && born.Remove(e.C, out var b)) mine.Add((b.kind, sim.Clock - b.t, e.Kind == Ev.RocketHit, b.from, b.at == (e.Kind == Ev.RocketHit ? e.B : e.A)));
+                            if (e.Kind == Ev.Warning) { told[(e.C, e.B)] = sim.Clock; warned[(int)e.Value]++; }
+                            else if (e.Kind == Ev.Fired) { born[e.C] = (sim.Clock, (int)e.Value, e.B < 0 ? -1 : System.Numerics.Vector3.Distance(sim.Craft[e.A].Pos, sim.Craft[e.B].Pos), e.B); shots[(int)e.Value]++; }
+                            else if (e.Kind is Ev.RocketHit or Ev.RocketBlocked or Ev.RocketReflected && born.Remove(e.C, out var b)) mine.Add((b.kind, sim.Clock - b.t, e.Kind == Ev.RocketHit, b.from, b.at == (e.Kind == Ev.RocketHit ? e.B : e.A), told.TryGetValue((e.C, e.Kind == Ev.RocketHit ? e.B : e.A), out var w) ? sim.Clock - w : 0));
                     });
-                    lock (all) { all.AddRange(mine); fired[0] += shots[0]; fired[1] += shots[1]; }
+                    lock (all) { all.AddRange(mine); fired[0] += shots[0]; fired[1] += shots[1]; warnings[0] += warned[0]; warnings[1] += warned[1]; }
                 });
                 foreach (int k in new[] { 0, 1 })
                 {
-                    var t = all.Where(x => x.kind == k).OrderBy(x => x.t).ToArray(); if (t.Length == 0) continue; var m = t.Where(x => x.from >= 0).Select(x => x.from).Order().ToArray();
-                    Console.WriteLine($"| {cls} | {(PadKind)k} | {fired[k]} | {t.Length} | {t.Count(x => x.t < .4f) * 100 / t.Length} | {t.Count(x => x.t < .6f) * 100 / t.Length} | {t.Count(x => x.t < .8f) * 100 / t.Length} | {t[t.Length / 2].t:F2} | {t[t.Length / 10].t:F2} | {t.Count(x => x.hit) * 100 / t.Length} | {t.Count(x => x.hit) * 100 / fired[k]} | {t.Count(x => !x.meant) * 100 / t.Length} | {m[m.Length / 10]:F0}, {m[m.Length / 2]:F0} |");
+                    var t = all.Where(x => x.kind == k).OrderBy(x => x.t).ToArray(); if (t.Length == 0) continue; var m = t.Where(x => x.from >= 0).Select(x => x.from).Order().ToArray(); var by = t.Where(x => !x.meant).Select(x => x.told).Order().ToArray();
+                    Console.WriteLine($"| {cls} | {(PadKind)k} | {fired[k]} | {t.Length} | {t.Count(x => x.t < .4f) * 100 / t.Length} | {t.Count(x => x.t < .6f) * 100 / t.Length} | {t.Count(x => x.t < .8f) * 100 / t.Length} | {t[t.Length / 2].t:F2} | {t[t.Length / 10].t:F2} | {t.Count(x => x.hit) * 100 / t.Length} | {t.Count(x => x.hit) * 100 / fired[k]} | {t.Count(x => !x.meant) * 100 / t.Length} | {m[m.Length / 10]:F0}, {m[m.Length / 2]:F0} | {(float)warnings[k] / fired[k]:F2} | {by.Count(x => x == 0) * 100 / Math.Max(1, by.Length)} | {by.Count(x => x < .4f) * 100 / Math.Max(1, by.Length)} | {(by.Length == 0 ? 0 : by[by.Length / 2]):F2} |");
                     if (Flag("log")) foreach (var x in t.Where(x => x.t < .8f)) Console.WriteLine($"  {x.t:F2} from {x.from:F0} m {(x.hit ? "hit" : "stopped")} {(x.meant ? "" : "someone else")}");
                 }
             }

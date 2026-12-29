@@ -78,19 +78,19 @@ public class CombatEventTests
 {
     static RaceSim Pair(string course = "stacks1") => new(new RaceConfig { Course = CourseLibrary.Get(course), Seed = 3, Entrants = [new Entrant { PilotId = "a" }, new Entrant { PilotId = "b" }] });
 
-    [Fact] public void EveryRocketWarnsItsTargetOnceAndInTime()
+    [Fact] public void EveryRocketWarnsWhoeverItHitsOnceAndInTime()
     {
         var bad = Many(6, k =>
         {
-            var (sim, f) = Setup(k % 2 == 0 ? "stacks1" : "stacks3", (ulong)k + 300, turn: k); var warned = new HashSet<int>(); int wrong = 0, seen = 0;
+            var (sim, f) = Setup(k % 2 == 0 ? "stacks1" : "stacks3", (ulong)k + 300, turn: k); var warned = new HashSet<(int, int)>(); int wrong = 0, seen = 0;
             Run(sim, f, () =>
             {
                 foreach (var e in sim.Events)
                 {
-                    if (e.Kind == Ev.Fired) warned.Remove(e.C);
-                    if (e.Kind == Ev.Warning) { seen++; if (!warned.Add(e.C) || e.A < 0 || e.B < 0 || e.A == e.B || (PadKind)(int)e.Value is not (PadKind.Slug or PadKind.Hound)) wrong++; }
+                    if (e.Kind == Ev.Fired) warned.RemoveWhere(w => w.Item1 == e.C);
+                    if (e.Kind == Ev.Warning) { seen++; if (!warned.Add((e.C, e.B)) || e.A < 0 || e.B < 0 || e.A == e.B || (PadKind)(int)e.Value is not (PadKind.Slug or PadKind.Hound)) wrong++; }
                     // A rocket sent back at its owner needs no second warning; any other hit must have had one.
-                    if (e.Kind == Ev.RocketHit && e.Value < .5f && !warned.Contains(e.C)) wrong++;
+                    if (e.Kind == Ev.RocketHit && e.Value < .5f && !warned.Contains((e.C, e.B))) wrong++;
                 }
             });
             return seen > 5 ? wrong : 99;

@@ -118,10 +118,10 @@ public partial class HudWorld : Control
     void DrawThreat()
     {
         var me = _h.Me; Rocket? r = null; _shooter = -1;
-        foreach (var k in _h.Sim.Rockets) if (!k.Dead && k.Target == me.Index && k.TimeToTarget < Lead && (r == null || k.TimeToTarget < r.TimeToTarget)) r = k;
+        foreach (var k in _h.Sim.Rockets) if (!k.Dead && k.Owner != me.Index && k.Impact[me.Index] < Lead && (r == null || k.Impact[me.Index] < r.Impact[me.Index])) r = k;
         if (r == null || !Project(PosOf(me.Index), out var c)) return;
         _shooter = r.Owner;
-        float t = r.TimeToTarget, a = Mathf.Clamp((Lead - t) / .2f, 0, 1), rin = Mathf.Clamp(ScreenRadius(PosOf(me.Index), c, 2.9f), Size.Y * .08f, Mathf.Min(Size.X, Size.Y) * .16f), band = rin * .2f, w = Mathf.Max(3, M.Tag * .13f);
+        float t = r.Impact[me.Index], a = Mathf.Clamp((Lead - t) / .2f, 0, 1), rin = Mathf.Clamp(ScreenRadius(PosOf(me.Index), c, 2.9f), Size.Y * .08f, Mathf.Min(Size.X, Size.Y) * .16f), band = rin * .2f, w = Mathf.Max(3, M.Tag * .13f);
         c.Y = Mathf.Min(c.Y, Size.Y - rin * 1.45f);
         bool now = t <= Tuning.PerfectWindow, can = me.ShieldTank > Tuning.ShieldMinRaise && !me.ShieldLocked, up = me.ShieldUp;
         // Radius falls linearly with time, so the approach speed is the same every time and can be learned.

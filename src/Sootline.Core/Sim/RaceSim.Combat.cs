@@ -46,12 +46,12 @@ public sealed partial class RaceSim
     {
         var k = c.TakeShot(); c.FireCd = Tuning.FireCooldown;
         float baseSpeed = MathF.Max(c.ForwardSpeed, TopSpeed * .5f);
-        var r = new Rocket
+        var r = new Rocket(Craft.Length)
         {
             Id = _nextRocket++, Kind = k, Owner = c.Index, Pos = c.Pos + c.Fwd * 4.5f, RouteId = c.RouteId, S = c.S, Lat = c.Lat,
             Vel = c.Fwd * (baseSpeed + Tuning.RocketDrop), Top = baseSpeed + (k == PadKind.Slug ? Tuning.SlugSpeed : Tuning.HoundSpeed) * c.Stats.Rockets, Burn = k == PadKind.Slug ? Tuning.SlugBurn : Tuning.HoundBurn
         };
-        r.Target = k == PadKind.Hound ? HoundTarget(c) : SlugTarget(c);
+        r.Target = r.Aim = k == PadKind.Hound ? HoundTarget(c) : SlugTarget(c);
         Rockets.Add(r); Emit(Ev.Fired, c.Index, r.Target, (int)k, r.Pos, r.Id);
     }
     /// <summary>Nearest rival ahead by race distance on this lap. Public so the HUD can show the lock.</summary>
@@ -90,16 +90,15 @@ public sealed partial class RaceSim
             var r = Rockets[i]; r.Age += dt;
             var route = Course.Routes[r.RouteId];
             float speed = r.Vel.Length(); var dir = r.Vel / speed;
-            Craft? t = r.Target >= 0 ? Craft[r.Target] : null;
-            if (t != null && !t.Active) { r.Target = -1; t = null; }
-            r.TimeToTarget = 99; if (r.Kind == PadKind.Hound && t != null) r.Top = MathF.Max(r.Top, t.Speed + Tuning.HoundSpeed * .75f);
+            Craft? t = r.Aim >= 0 ? Craft[r.Aim] : null;
+            if (t != null && !t.Active) { r.Aim = -1; t = null; }
+            r.Target = r.Kind == PadKind.Hound ? r.Aim : -1; r.TimeToTarget = 99; if (r.Kind == PadKind.Hound && t != null) r.Top = MathF.Max(r.Top, t.Speed + Tuning.HoundSpeed * .75f);
             if (r.Burn <= 0) speed = MathF.Max(speed, r.Top); else speed = MathF.Max(speed, MathF.Min(r.Top, speed + r.Burn * dt));
             if (t != null)
             {
                 var to = t.Pos - r.Pos; float dist = to.Length();
                 float closing = Vector3.Dot(r.Vel - t.Vel, to / MathF.Max(.1f, dist));
-                float gain = MathF.Max(0, r.Top - speed); if (closing + gain > 5) r.TimeToTarget = Flight.Time(dist - 2.5f, MathF.Max(0, closing), MathF.Max(0, closing) + gain, r.Burn);
-                if (!r.Warned && r.TimeToTarget < Tuning.WarnTime) { r.Warned = true; Emit(Ev.Warning, r.Owner, r.Target, (int)r.Kind, t.Pos, r.Id); }
+                float gain = MathF.Max(0, r.Top - speed); if (closing + gain > 5 && r.Kind == PadKind.Hound) r.TimeToTarget = Flight.Time(dist - 2.5f, MathF.Max(0, closing), MathF.Max(0, closing) + gain, r.Burn);
                 if (r.Kind == PadKind.Hound)
                 {
                     Vector3 want;
@@ -114,6 +113,7 @@ public sealed partial class RaceSim
                     if (ang > 1e-4f) dir = ang <= maxTurn ? want : MathX.SafeNormalize(Vector3.Lerp(dir, want, maxTurn / ang), want);
                 }
             }
+            FindThreatened(r, dir, speed);
             // Hug the surface
             r.S = route.Project(r.Pos, r.S);
             var f = route.At(r.S); r.Lat = Vector3.Dot(r.Pos - f.Pos, f.Right);
@@ -135,6 +135,36 @@ public sealed partial class RaceSim
             bool wall = MathF.Abs(r.Lat) > f.Half + 1 && f.Kind == SurfaceKind.Road && !RocketOnOther(r);
             if (wall || r.Age > Tuning.RocketLife) { r.Dead = true; Emit(Ev.RocketExpired, r.Owner, v: wall ? 1 : 0, pos: r.Pos, c: r.Id); Rockets.RemoveAt(i); }
         }
+    }
+    /// <summary>
+    /// Works out who this rocket can really meet and warns each of them, whoever it was meant for. Every craft is carried forward along its own bend to the
+    /// moment the rocket draws level. Those whose gap could be small enough are in its path, up to the first one it cannot miss: that one stops it.
+    /// </summary>
+    void FindThreatened(Rocket r, Vector3 dir, float speed)
+    {
+        bool hound = r.Kind == PadKind.Hound; float stop = hound ? MathF.Min(r.TimeToTarget, Tuning.HoundLook) : Tuning.SlugLook, likely = 1e9f; int best = r.Target;
+        for (int i = 0; i < r.Impact.Length; i++)
+        {
+            var o = Craft[i]; float before = r.Impact[i]; r.Impact[i] = Rocket.Never;
+            if (i == r.Owner || i == r.Aim && hound || o.State is not (CraftState.Racing or CraftState.Spinning) || SameTeam(Craft[r.Owner], o)) continue;
+            var to = o.Pos - r.Pos; float ahead = Vector3.Dot(to, dir), u = speed - Vector3.Dot(o.Vel, dir), top = u + MathF.Max(0, r.Top - speed);
+            if (ahead < -Tuning.RocketHitRadius || top < 5) continue;
+            float t = Flight.Time(ahead - 2.5f, MathF.Max(1, u), MathF.Max(5, top), r.Burn); if (t >= (hound ? stop : Tuning.SlugLook)) continue;
+            var f = Course.Routes[o.RouteId].At(o.S); float v = Vector3.Dot(o.Vel, f.Fwd);
+            // Rockets hug the surface, so only the sideways gap counts.
+            var there = to + o.Vel * t + f.Right * (.5f * f.Curvature * v * v * t * t); float miss = MathF.Abs(Vector3.Dot(there, MathX.SafeNormalize(Vector3.Cross(dir, f.Up), f.Right)));
+            // The farther off, the less sure, so the net is wider then. Whoever was in it stays a little longer, or the ring would flicker.
+            if (miss > Tuning.RocketHitRadius + Tuning.ThreatSpread * t + (before < Rocket.Never ? 1 : 0)) continue;
+            r.Impact[i] = t; if (miss < Tuning.RocketHitRadius - 1 && t < stop) stop = t;
+            // The likeliest victim: soon and square on.
+            if (!hound && t + miss * .15f < likely) { likely = t + miss * .15f; best = i; }
+        }
+        // Whoever is beyond a sure hit is safe behind it.
+        for (int i = 0; i < r.Impact.Length; i++) if (r.Impact[i] > stop) { r.Impact[i] = Rocket.Never; if (best == i) best = -1; }
+        if (!hound) { r.Target = -1; for (int i = 0; i < r.Impact.Length; i++) if (r.Impact[i] == stop) best = i; if (best >= 0) { r.Target = best; r.TimeToTarget = r.Impact[best]; } }
+        else if (r.Target >= 0) r.Impact[r.Target] = r.TimeToTarget;
+        for (int i = 0; i < r.Impact.Length; i++)
+            if (r.Impact[i] < Tuning.WarnTime && (r.Told & 1 << i) == 0) { r.Told |= 1 << i; Emit(Ev.Warning, r.Owner, i, (int)r.Kind, Craft[i].Pos, r.Id); }
     }
     /// <summary>The road some metres on from a rocket. Where the target has taken a side road, that is the side road.</summary>
     TrackFrame Ahead(Rocket r, Craft t, float ahead)
@@ -168,7 +198,7 @@ public sealed partial class RaceSim
             float t = MathX.Clamp01(Vector3.Dot(c.Pos - prev, seg) / len2);
             if (Vector3.Distance(prev + seg * t, c.Pos) > Tuning.RocketHitRadius) continue;
             var owner = Craft[r.Owner];
-            if (SameTeam(owner, c)) continue;
+            if (SameTeam(owner, c) || r.Age < Tuning.RocketArm && c.Index != r.Aim) continue;
             if (c.ShieldUp)
             {
                 if (c.ShieldAge <= Tuning.PerfectWindow)
@@ -176,7 +206,7 @@ public sealed partial class RaceSim
                     Emit(Ev.RocketReflected, c.Index, r.Owner, pos: c.Pos, c: r.Id);
                     // It leaves gently and burns up to speed, so the shooter gets a fair look at their own rocket coming home.
                     var home = MathX.SafeNormalize(owner.Pos - c.Pos, -c.Fwd); float back = MathF.Max(25, Vector3.Dot(c.Vel, home) + 25);
-                    Rockets.Add(new Rocket { Top = MathF.Max(90, r.Vel.Length() * .8f), Burn = Tuning.ReflectBurn, Id = _nextRocket++, Kind = PadKind.Hound, Owner = c.Index, Target = r.Owner, Reflected = true, Pos = c.Pos + home * 5, Vel = home * back, RouteId = c.RouteId, S = c.S, Lat = c.Lat });
+                    Rockets.Add(new Rocket(Craft.Length) { Top = MathF.Max(90, r.Vel.Length() * .8f), Burn = Tuning.ReflectBurn, Id = _nextRocket++, Kind = PadKind.Hound, Owner = c.Index, Target = r.Owner, Aim = r.Owner, Reflected = true, Pos = c.Pos + home * 5, Vel = home * back, RouteId = c.RouteId, S = c.S, Lat = c.Lat });
                     c.ShieldTank = MathF.Min(c.ShieldCapacity, c.ShieldTank + .4f);
                     return true;
                 }

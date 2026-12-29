@@ -82,14 +82,22 @@ public sealed class Craft
     internal bool SlamEdge() { bool e = Input.Slam && !_slamPrev; _slamPrev = Input.Slam; return e; }
 }
 
-public sealed class Rocket
+public sealed class Rocket(int craft)
 {
-    public int Id; public PadKind Kind; public int Owner; public int Target = -1; public bool Reflected;
+    public int Id; public PadKind Kind; public int Owner; public bool Reflected;
+    /// <summary>The craft it is likeliest to meet, or -1. It can change in flight, and need not be the one it was fired at.</summary>
+    public int Target = -1;
+    /// <summary>The craft it was fired at, or -1. A Hound follows it.</summary>
+    public int Aim = -1;
     public Vector3 Pos, Vel; public int RouteId; public float S, Lat, Age; public bool Dead;
     /// <summary>World speed it is burning up to, and how fast it gets there. Zero burn: already there.</summary>
     public float Top, Burn;
-    /// <summary>Seconds until it reaches its target, counting the speed it has still to gain. Large when not closing.</summary>
+    /// <summary>Seconds until it reaches Target, counting the speed it has still to gain. Large when not closing.</summary>
     public float TimeToTarget = 99;
-    /// <summary>Its target has been sent an Ev.Warning.</summary>
-    public bool Warned;
+    /// <summary>Seconds until it reaches each craft in its path, <see cref="Never"/> for the rest. Several can be in the path while it is unsure. Warnings, rings and shields go by this.</summary>
+    public readonly float[] Impact = NewImpact(craft);
+    public const float Never = 99;
+    static float[] NewImpact(int n) { var a = new float[n]; Array.Fill(a, Never); return a; }
+    /// <summary>One bit for each craft that has been sent an Ev.Warning.</summary>
+    public int Told;
 }

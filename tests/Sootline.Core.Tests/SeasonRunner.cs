@@ -23,7 +23,7 @@ public static class SeasonRunner
 {
     static RivalProfile Hands(float skill, float aggression, float slam, float loyalty, float caution, float vengeance, float greed) => new()
     { Id = "seven", Fixed = PilotSkill.Flat(skill), Aggression = aggression, Slam = slam, Loyalty = loyalty, Caution = caution, Vengeance = vengeance, Greed = greed };
-    /// <summary>The same average hands in three tempers, one that turns over a new leaf half way, and a good pair in the middle one.</summary>
+    /// <summary>The same average hands in three tempers, one that turns over a new leaf half way, and a good and a beginner's pair in the middle one.</summary>
     public static readonly SeasonStyle[] Styles =
     [
         new("average", Hands(.6f, .5f, .35f, .5f, .4f, .4f, .5f), PartChoice.Sell),
@@ -31,6 +31,7 @@ public static class SeasonRunner
         new("clean", Hands(.6f, .1f, 0, 1, .95f, 0, .3f), PartChoice.Return),
         new("reformed", Hands(.6f, 1, .9f, .1f, .1f, .4f, .8f), PartChoice.Fit) { ReformAt = 10 },
         new("good", Hands(.8f, .5f, .35f, .5f, .4f, .4f, .5f), PartChoice.Sell),
+        new("beginner", Hands(.35f, .5f, .35f, .5f, .4f, .4f, .5f), PartChoice.Sell),
     ];
     public static SeasonStyle Style(string name) => Styles.First(s => s.Name == name);
 

@@ -19,7 +19,7 @@ public partial class SoundCheck : Node
         {
             var i = _d.Think(sim, me); const float dt = Tuning.Dt; _shield -= dt; _slam -= dt;
             i.Fire = _r.Next() < .04f; if (_shield <= 0 && _r.Next() < .008f) _shield = .5f; i.Shield = _shield > 0; if (_slam <= 0 && _r.Next() < .004f) { i.Slam = true; _slam = 4; }
-            foreach (var r in sim.Rockets) if (r.Target == me.Index && r.TimeToTarget < .12f && me.Index % 2 == 0) i.Shield = true; // half the field tries for a perfect reflect
+            foreach (var r in sim.Rockets) if (r.Impact[me.Index] < .12f && me.Index % 2 == 0) i.Shield = true; // half the field tries for a perfect reflect
             i.Turbo |= _r.Next() < .01f; return i;
         }
     }
@@ -113,7 +113,7 @@ public partial class SoundTap(string file) : Node
         var m = Sound.Live.Mix; string race = "0,0,0,0,99,0,0,,";
         if (_race?.Panes is { Length: > 0 } panes)
         {
-            var s = _race.Sim; var c = panes[0].Craft; float near = 99; foreach (var r in s.Rockets) if (r.Target == c.Index && r.Owner != c.Index) near = Math.Min(near, r.TimeToTarget);
+            var s = _race.Sim; var c = panes[0].Craft; float near = 99; foreach (var r in s.Rockets) if (r.Owner != c.Index) near = Math.Min(near, r.Impact[c.Index]);
             race = FormattableString.Invariant($"{s.Clock:0.000},{c.Lap},{(c.Airborne ? c.AirTime : 0):0.00},{(c.Charged ? 1 : 0)},{near:0.00},{s.Rockets.Count},{c.Speed:0},{s.Course.Routes[c.RouteId].At(c.S).Zone},{string.Join(" ", s.Events.Where(e => e.A == c.Index || e.B == c.Index || e.A < 0).Select(e => e.Kind))}");
         }
         // Time is counted in recorded sound, so the table never drifts from the files.

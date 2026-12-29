@@ -86,12 +86,12 @@ public sealed class FxDemo(string name, LaunchArgs args)
         }
         _last = t;
     }
-    static bool Shielding(RaceSim sim, Craft me) { foreach (var r in sim.Rockets) if (r.Target == me.Index && !r.Reflected && (r.Pos - me.Pos).Length() < 22) return true; return false; }
+    static bool Shielding(RaceSim sim, Craft me) { foreach (var r in sim.Rockets) if (r.Impact[me.Index] < Rocket.Never && !r.Reflected && (r.Pos - me.Pos).Length() < 22) return true; return false; }
     static float Steer(RaceSim sim, Craft c, float lat)
     { var f = sim.Course.Routes[c.RouteId].At(c.S + 30); var to = f.Pos + f.Right * lat - c.Pos; return Math.Clamp(System.Numerics.Vector3.Dot(System.Numerics.Vector3.Normalize(to), c.Right) * 5, -1, 1); }
     static void Shoot(RaceSim sim, Craft from, Craft at, PadKind k, System.Numerics.Vector3 miss)
     {
         var p = from.Pos + System.Numerics.Vector3.Normalize(at.Pos - from.Pos) * 6 + miss; var d = System.Numerics.Vector3.Normalize(at.Pos + miss - p); bool ahead = System.Numerics.Vector3.Dot(d, at.Fwd) < 0;
-        sim.Rockets.Add(new Rocket { Id = 900 + sim.Rockets.Count, Kind = k, Owner = from.Index, Target = miss == default ? at.Index : -1, Pos = p, Vel = ahead ? d * 60 : d * (at.Speed + 100), RouteId = at.RouteId, S = from.S, Lat = from.Lat });
+        sim.Rockets.Add(new Rocket(sim.Craft.Length) { Id = 900 + sim.Rockets.Count, Kind = k, Owner = from.Index, Aim = miss == default ? at.Index : -1, Pos = p, Vel = ahead ? d * 60 : d * (at.Speed + 100), RouteId = at.RouteId, S = from.S, Lat = from.Lat });
     }
 }

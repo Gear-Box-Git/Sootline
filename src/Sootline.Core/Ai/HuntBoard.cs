@@ -62,7 +62,7 @@ public sealed class HuntBoard
         for (int i = 0; i < _n; i++) if (_quarry[i] >= 0 && _until[i] <= now) _quarry[i] = -1;
         // A shot in the air is still a hunt.
         foreach (var r in _sim.Rockets)
-            if (!r.Reflected && r.Target >= 0 && (_quarry[r.Owner] < 0 || _quarry[r.Owner] == r.Target)) { _quarry[r.Owner] = r.Target; _until[r.Owner] = MathF.Max(_until[r.Owner], now + .1f); }
+            if (!r.Reflected && r.Aim >= 0 && (_quarry[r.Owner] < 0 || _quarry[r.Owner] == r.Aim)) { _quarry[r.Owner] = r.Aim; _until[r.Owner] = MathF.Max(_until[r.Owner], now + .1f); }
 
         _head = (_head + 1) % Memory; _filled = Math.Min(_filled + 1, Memory);
         int at = _head * _n;
@@ -96,7 +96,7 @@ public sealed class HuntBoard
         if (_quarry[hunter] != target)
         {
             if (!Open(hunter, target)) return false;
-            foreach (var r in _sim.Rockets) if (r.Owner == hunter && !r.Reflected && r.Target >= 0 && r.Target != target) return false;
+            foreach (var r in _sim.Rockets) if (r.Owner == hunter && !r.Reflected && r.Aim >= 0 && r.Aim != target) return false;
             _quarry[hunter] = target; _until[hunter] = 0;
         }
         _until[hunter] = MathF.Max(_until[hunter], _sim.Time + seconds);

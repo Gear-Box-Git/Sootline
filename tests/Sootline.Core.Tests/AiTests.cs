@@ -44,7 +44,7 @@ public class AiTests
             {
                 for (int v = 0; v < 8; v++)
                 {
-                    int owners = 0; for (int o = 0; o < 8; o++) foreach (var r in sim.Rockets) if (r.Owner == o && r.Target == v && !r.Reflected) { owners++; break; }
+                    int owners = 0; for (int o = 0; o < 8; o++) foreach (var r in sim.Rockets) if (r.Owner == o && r.Aim == v && !r.Reflected) { owners++; break; }
                     most = Math.Max(most, Math.Max(owners, f[0].Board.Hunters(v)));
                 }
             });

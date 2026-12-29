@@ -289,7 +289,7 @@ public partial class AudioDirector(RaceView race) : Node
         float slug = 99, hound = 99; e.SlugIn -= dt; e.HoundIn -= dt; e.LockWait -= dt; e.Threat = Mathf.MoveToward(e.Threat, 0, dt * .2f); var c = e.C;
         if (c.State == CraftState.Racing)
             foreach (var r in _race.Sim.Rockets)
-                if (r.Target == c.Index && r.Owner != c.Index) { if (r.Kind == PadKind.Slug) slug = Math.Min(slug, r.TimeToTarget); else hound = Math.Min(hound, r.TimeToTarget); }
+                if (r.Owner != c.Index) { if (r.Kind == PadKind.Slug) slug = Math.Min(slug, r.Impact[c.Index]); else hound = Math.Min(hound, r.Impact[c.Index]); }
         Beep(e.Slug, ref e.SlugIn, slug, .5f); Beep(e.Hound, ref e.HoundIn, hound, 1); if (Math.Min(slug, hound) < 5) e.Threat = Math.Max(e.Threat, .8f);
         int t = !c.Charged && c.State == CraftState.Racing && _race.Sim.Started && c.ShotCount > 0 && c.Shot(0) == PadKind.Hound ? _race.Sim.HoundTarget(c) : -1;
         if (t >= 0 && t != e.Lock && e.LockWait <= 0) { Own(e, Sfx.Lock, .8f, 1); e.LockWait = 1.2f; }

@@ -35,6 +35,10 @@ public static class Tuning
     public const float FireCooldown = .45f, SlugSpeed = 105f, HoundSpeed = 62f, RocketLife = 4.2f, WarnTime = 1.6f, HoundRange = 320f;
     /// <summary>A rocket drops off the rail this much faster than its launcher, then burns up to full speed. At point-blank range that is the time a victim has to answer.</summary>
     public const float RocketDrop = 9f, SlugBurn = 85f, HoundBurn = 62f, ReflectBurn = 160f;
+    /// <summary>How many seconds ahead a rocket's path is checked for someone in the way, and how many metres a second that guess widens.</summary>
+    public const float SlugLook = 2.2f, HoundLook = .9f, ThreatSpread = 2.5f;
+    /// <summary>Seconds after launch in which a rocket slides past anyone it was not fired at. Nobody beside the rail could answer that.</summary>
+    public const float RocketArm = .35f;
     public const float RocketHitRadius = 3.6f, HoundTurn = 2.6f, PadRadius = 3.6f, PadRespawn = 5f;
 
     public const float SlamCooldown = 4f, SlamRadius = 11f, SlamShove = 26f, SlamDamage = 12f, WallSlamDamage = 13f, WallSlamSpeed = 8f, SlamSelfSlow = .985f;

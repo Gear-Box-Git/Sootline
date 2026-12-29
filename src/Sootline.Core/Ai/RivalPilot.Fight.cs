@@ -209,14 +209,16 @@ public sealed partial class RivalPilot
         var rs = _sim.Rockets;
         for (int k = 0; k < rs.Count; k++)
         {
-            var r = rs[k]; int t = r.Target; if (t < 0 || r.Dead || r.Owner == _i) continue;
-            bool mine = t == _i;
-            if (!mine && (r.TimeToTarget > 1.2f || Vector3.DistanceSquared(_sim.Craft[t].Pos, me.Pos) > 1.2f * Tuning.CoverRadius * Tuning.CoverRadius)) continue;
-            int slot = Array.IndexOf(_rkId, r.Id);
-            if (slot < 0) { slot = _rkAt; _rkAt = (_rkAt + 1) % _rkId.Length; Judge(slot, r.Id, t, mine); }
-            if (!_rkCare[slot] || _now < _rkSeen[slot] || r.TimeToTarget > _rkRaise[slot]) continue;
+            var r = rs[k]; if (r.Dead || r.Owner == _i) continue;
+            // In its path ourselves, or beside whoever is.
+            int t = r.Impact[_i] < Rocket.Never ? _i : r.Target; if (t < 0) continue;
+            bool mine = t == _i; float left = r.Impact[t];
+            if (!mine && (left > 1.2f || Vector3.DistanceSquared(_sim.Craft[t].Pos, me.Pos) > 1.2f * Tuning.CoverRadius * Tuning.CoverRadius)) continue;
+            int key = r.Id * 16 + t, slot = Array.IndexOf(_rkId, key); // a rocket can find a new victim on the way
+            if (slot < 0) { slot = _rkAt; _rkAt = (_rkAt + 1) % _rkId.Length; Judge(slot, key, t, mine); }
+            if (!_rkCare[slot] || _now < _rkSeen[slot] || left > _rkRaise[slot]) continue;
             if (!mine && Vector3.Distance(_sim.Craft[t].Pos, me.Pos) > Tuning.CoverRadius - 1) continue;
-            _rkCare[slot] = false; _shieldTo = _now + MathF.Min(1.1f, r.TimeToTarget + .18f);
+            _rkCare[slot] = false; _shieldTo = _now + MathF.Min(1.1f, left + .18f);
         }
         // The careful raise it when someone hostile sits right beside them.
         if (_tick % 6 == 0 && Profile.Caution > .6f && _shieldTo < _now && me.ShieldTank > 1.6f && !me.Charged)
