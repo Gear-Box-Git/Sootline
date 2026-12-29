@@ -1,0 +1,620 @@
+{
+ "cues": {
+  "defeat": 1,
+  "duel_sting": 1,
+  "ending_ash": 1,
+  "ending_quiet": 1,
+  "ending_road": 1,
+  "rival_doc": 1,
+  "rival_hob": 1,
+  "rival_latch": 1,
+  "rival_nan": 1,
+  "rival_quill": 1,
+  "rival_silas": 1,
+  "rival_vex": 1,
+  "victory": 1
+ },
+ "engines": {
+  "doc": 1,
+  "hob": 1,
+  "latch": 1,
+  "nan": 1,
+  "quill": 1,
+  "seven": 1,
+  "silas": 1,
+  "vex": 1
+ },
+ "radio": {
+  "doc": 1,
+  "hob": 1,
+  "latch": 1,
+  "marl": 1,
+  "nan": 1,
+  "quill": 1,
+  "seven": 1,
+  "silas": 1,
+  "vex": 1
+ },
+ "sfx": {
+  "airbrake": {
+   "ext": "wav",
+   "loop": true,
+   "n": 66150,
+   "tone": false,
+   "variants": 1
+  },
+  "airbrake_on": {
+   "ext": "wav",
+   "loop": false,
+   "n": 13956,
+   "tone": false,
+   "variants": 2
+  },
+  "amb_city": {
+   "ext": "ogg",
+   "loop": true,
+   "n": 705600,
+   "tone": false,
+   "variants": 1
+  },
+  "amb_sea": {
+   "ext": "ogg",
+   "loop": true,
+   "n": 705600,
+   "tone": false,
+   "variants": 1
+  },
+  "amb_storm": {
+   "ext": "ogg",
+   "loop": true,
+   "n": 705600,
+   "tone": false,
+   "variants": 1
+  },
+  "amb_yard": {
+   "ext": "ogg",
+   "loop": true,
+   "n": 705600,
+   "tone": false,
+   "variants": 1
+  },
+  "bump": {
+   "ext": "wav",
+   "loop": false,
+   "n": 18522,
+   "tone": false,
+   "variants": 3
+  },
+  "burst": {
+   "ext": "ogg",
+   "loop": false,
+   "n": 108466,
+   "tone": false,
+   "variants": 1
+  },
+  "count": {
+   "ext": "wav",
+   "loop": false,
+   "n": 22050,
+   "tone": true,
+   "variants": 1
+  },
+  "explode": {
+   "ext": "ogg",
+   "loop": false,
+   "n": 83037,
+   "tone": false,
+   "variants": 3
+  },
+  "explode_far": {
+   "ext": "ogg",
+   "loop": false,
+   "n": 93215,
+   "tone": false,
+   "variants": 2
+  },
+  "final_lap": {
+   "ext": "ogg",
+   "loop": false,
+   "n": 136740,
+   "tone": true,
+   "variants": 1
+  },
+  "finish": {
+   "ext": "ogg",
+   "loop": false,
+   "n": 155912,
+   "tone": true,
+   "variants": 1
+  },
+  "finish_far": {
+   "ext": "ogg",
+   "loop": false,
+   "n": 120967,
+   "tone": true,
+   "variants": 1
+  },
+  "gate_miss": {
+   "ext": "wav",
+   "loop": false,
+   "n": 33075,
+   "tone": false,
+   "variants": 1
+  },
+  "gate_ok": {
+   "ext": "ogg",
+   "loop": false,
+   "n": 37589,
+   "tone": true,
+   "variants": 1
+  },
+  "go": {
+   "ext": "ogg",
+   "loop": false,
+   "n": 76237,
+   "tone": true,
+   "variants": 1
+  },
+  "ground": {
+   "ext": "wav",
+   "loop": false,
+   "n": 44100,
+   "tone": false,
+   "variants": 1
+  },
+  "hound_fire": {
+   "ext": "wav",
+   "loop": false,
+   "n": 41895,
+   "tone": false,
+   "variants": 2
+  },
+  "hound_loop": {
+   "ext": "wav",
+   "loop": true,
+   "n": 44100,
+   "tone": false,
+   "variants": 1
+  },
+  "land": {
+   "ext": "wav",
+   "loop": false,
+   "n": 30870,
+   "tone": false,
+   "variants": 2
+  },
+  "land_water": {
+   "ext": "ogg",
+   "loop": false,
+   "n": 61740,
+   "tone": false,
+   "variants": 2
+  },
+  "lap": {
+   "ext": "ogg",
+   "loop": false,
+   "n": 45491,
+   "tone": true,
+   "variants": 1
+  },
+  "launch": {
+   "ext": "wav",
+   "loop": false,
+   "n": 30870,
+   "tone": false,
+   "variants": 1
+  },
+  "lock": {
+   "ext": "wav",
+   "loop": false,
+   "n": 10584,
+   "tone": false,
+   "variants": 1
+  },
+  "out": {
+   "ext": "ogg",
+   "loop": false,
+   "n": 112978,
+   "tone": true,
+   "variants": 1
+  },
+  "overtake": {
+   "ext": "wav",
+   "loop": false,
+   "n": 16932,
+   "tone": true,
+   "variants": 1
+  },
+  "overtaken": {
+   "ext": "wav",
+   "loop": false,
+   "n": 16946,
+   "tone": true,
+   "variants": 1
+  },
+  "pad_hound": {
+   "ext": "wav",
+   "loop": false,
+   "n": 17831,
+   "tone": false,
+   "variants": 1
+  },
+  "pad_slug": {
+   "ext": "wav",
+   "loop": false,
+   "n": 18522,
+   "tone": false,
+   "variants": 1
+  },
+  "pad_turbo": {
+   "ext": "wav",
+   "loop": false,
+   "n": 26103,
+   "tone": false,
+   "variants": 1
+  },
+  "pass_zap": {
+   "ext": "wav",
+   "loop": false,
+   "n": 35263,
+   "tone": false,
+   "variants": 1
+  },
+  "pause": {
+   "ext": "wav",
+   "loop": false,
+   "n": 17640,
+   "tone": false,
+   "variants": 1
+  },
+  "rain": {
+   "ext": "ogg",
+   "loop": true,
+   "n": 352800,
+   "tone": false,
+   "variants": 1
+  },
+  "reflect": {
+   "ext": "ogg",
+   "loop": false,
+   "n": 124393,
+   "tone": true,
+   "variants": 1
+  },
+  "rejoin": {
+   "ext": "wav",
+   "loop": false,
+   "n": 44100,
+   "tone": true,
+   "variants": 1
+  },
+  "scrape": {
+   "ext": "wav",
+   "loop": true,
+   "n": 88200,
+   "tone": false,
+   "variants": 1
+  },
+  "shield_block": {
+   "ext": "wav",
+   "loop": false,
+   "n": 39690,
+   "tone": false,
+   "variants": 2
+  },
+  "shield_empty": {
+   "ext": "wav",
+   "loop": false,
+   "n": 33075,
+   "tone": false,
+   "variants": 1
+  },
+  "shield_loop": {
+   "ext": "wav",
+   "loop": true,
+   "n": 88200,
+   "tone": false,
+   "variants": 1
+  },
+  "shield_up": {
+   "ext": "wav",
+   "loop": false,
+   "n": 22050,
+   "tone": false,
+   "variants": 1
+  },
+  "slam": {
+   "ext": "wav",
+   "loop": false,
+   "n": 35280,
+   "tone": false,
+   "variants": 1
+  },
+  "slam_hit": {
+   "ext": "ogg",
+   "loop": false,
+   "n": 54849,
+   "tone": false,
+   "variants": 2
+  },
+  "slug_fire": {
+   "ext": "wav",
+   "loop": false,
+   "n": 26343,
+   "tone": false,
+   "variants": 2
+  },
+  "slug_loop": {
+   "ext": "wav",
+   "loop": true,
+   "n": 44100,
+   "tone": false,
+   "variants": 1
+  },
+  "splash": {
+   "ext": "wav",
+   "loop": false,
+   "n": 44100,
+   "tone": false,
+   "variants": 3
+  },
+  "squelch_off": {
+   "ext": "wav",
+   "loop": false,
+   "n": 7003,
+   "tone": false,
+   "variants": 2
+  },
+  "strike": {
+   "ext": "ogg",
+   "loop": false,
+   "n": 116568,
+   "tone": false,
+   "variants": 1
+  },
+  "strike_warn": {
+   "ext": "wav",
+   "loop": false,
+   "n": 50715,
+   "tone": false,
+   "variants": 1
+  },
+  "thunder": {
+   "ext": "ogg",
+   "loop": false,
+   "n": 97011,
+   "tone": false,
+   "variants": 3
+  },
+  "tick": {
+   "ext": "wav",
+   "loop": false,
+   "n": 6174,
+   "tone": false,
+   "variants": 1
+  },
+  "turbo_loop": {
+   "ext": "wav",
+   "loop": true,
+   "n": 88200,
+   "tone": false,
+   "variants": 1
+  },
+  "turbo_off": {
+   "ext": "wav",
+   "loop": false,
+   "n": 30850,
+   "tone": false,
+   "variants": 1
+  },
+  "turbo_on": {
+   "ext": "wav",
+   "loop": false,
+   "n": 48510,
+   "tone": false,
+   "variants": 1
+  },
+  "ui_back": {
+   "ext": "wav",
+   "loop": false,
+   "n": 11466,
+   "tone": false,
+   "variants": 1
+  },
+  "ui_buy": {
+   "ext": "wav",
+   "loop": false,
+   "n": 35280,
+   "tone": false,
+   "variants": 1
+  },
+  "ui_confirm": {
+   "ext": "wav",
+   "loop": false,
+   "n": 14112,
+   "tone": false,
+   "variants": 1
+  },
+  "ui_error": {
+   "ext": "wav",
+   "loop": false,
+   "n": 9536,
+   "tone": false,
+   "variants": 1
+  },
+  "ui_fit": {
+   "ext": "ogg",
+   "loop": false,
+   "n": 56695,
+   "tone": false,
+   "variants": 1
+  },
+  "ui_give": {
+   "ext": "ogg",
+   "loop": false,
+   "n": 121298,
+   "tone": true,
+   "variants": 1
+  },
+  "ui_move": {
+   "ext": "wav",
+   "loop": false,
+   "n": 2494,
+   "tone": false,
+   "variants": 2
+  },
+  "ui_scrap": {
+   "ext": "ogg",
+   "loop": false,
+   "n": 44773,
+   "tone": false,
+   "variants": 1
+  },
+  "ui_weld": {
+   "ext": "ogg",
+   "loop": false,
+   "n": 66150,
+   "tone": false,
+   "variants": 1
+  },
+  "wake": {
+   "ext": "wav",
+   "loop": true,
+   "n": 132300,
+   "tone": false,
+   "variants": 1
+  },
+  "wall": {
+   "ext": "wav",
+   "loop": false,
+   "n": 24230,
+   "tone": false,
+   "variants": 3
+  },
+  "wall_big": {
+   "ext": "ogg",
+   "loop": false,
+   "n": 52506,
+   "tone": false,
+   "variants": 2
+  },
+  "warn_hound": {
+   "ext": "wav",
+   "loop": false,
+   "n": 4851,
+   "tone": false,
+   "variants": 1
+  },
+  "warn_slug": {
+   "ext": "wav",
+   "loop": false,
+   "n": 5094,
+   "tone": false,
+   "variants": 1
+  },
+  "water_hit": {
+   "ext": "ogg",
+   "loop": false,
+   "n": 66150,
+   "tone": false,
+   "variants": 1
+  },
+  "water_wall": {
+   "ext": "ogg",
+   "loop": false,
+   "n": 79380,
+   "tone": false,
+   "variants": 1
+  },
+  "wind": {
+   "ext": "ogg",
+   "loop": true,
+   "n": 176400,
+   "tone": false,
+   "variants": 1
+  },
+  "wreck": {
+   "ext": "ogg",
+   "loop": false,
+   "n": 128846,
+   "tone": false,
+   "variants": 1
+  }
+ },
+ "tracks": {
+  "duel": {
+   "bpm": 150,
+   "n": 2257920,
+   "stems": [
+    "l1",
+    "l2"
+   ]
+  },
+  "haul": {
+   "bpm": 140,
+   "n": 4838400,
+   "stems": [
+    "core",
+    "stacks",
+    "works",
+    "sump",
+    "final"
+   ]
+  },
+  "menu": {
+   "bpm": 84,
+   "n": 4032000,
+   "stems": [
+    "band",
+    "radio"
+   ]
+  },
+  "results": {
+   "bpm": 105,
+   "n": 1612800,
+   "stems": [
+    "mix"
+   ]
+  },
+  "stacks1": {
+   "bpm": 140,
+   "n": 3628800,
+   "stems": [
+    "l1",
+    "l2",
+    "l3",
+    "final"
+   ]
+  },
+  "stacks2": {
+   "bpm": 175,
+   "n": 3870720,
+   "stems": [
+    "l1",
+    "l2",
+    "l3",
+    "final"
+   ]
+  },
+  "sump": {
+   "bpm": 70,
+   "n": 3628800,
+   "stems": [
+    "l1",
+    "l2",
+    "l3",
+    "final"
+   ]
+  },
+  "works": {
+   "bpm": 126,
+   "n": 4032000,
+   "stems": [
+    "l1",
+    "l2",
+    "l3",
+    "final"
+   ]
+  }
+ }
+}
