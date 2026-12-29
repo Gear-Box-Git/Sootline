@@ -1,5 +1,5 @@
 namespace Sootline.Game;
-/// <summary>Developer switches after "--": --race id, --class Rated, --players N, --shot file.png, --at seconds, --auto (computer drives player craft).</summary>
+/// <summary>Developer switches after "--": --race id, --class Rated, --players N, --shot file.png, --at seconds, --frames N --every seconds (a strip of shots), --fxdemo name (see FxDemo), --auto (computer drives player craft).</summary>
 public sealed class LaunchArgs
 {
     readonly Dictionary<string, string> _v = [];

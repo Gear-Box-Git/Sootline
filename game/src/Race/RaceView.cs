@@ -12,6 +12,11 @@ public partial class RaceView : Node
     public bool AutoDrive;
     /// <summary>Set to stop the simulation while menus are open.</summary>
     public bool Paused;
+    /// <summary>Developer captures step time by hand, so every picture is repeatable.</summary>
+    public bool Manual;
+    /// <summary>Stages one effect for the --fxdemo switch.</summary>
+    public FxDemo? Demo;
+    public FxDirector Fx => _fx;
     readonly IPilot[] _pilots; readonly CraftInput[] _inputs; double _acc;
     FxDirector _fx = null!; AudioDirector _audio = null!;
     public event Action? RaceOver;
@@ -39,6 +44,7 @@ public partial class RaceView : Node
     {
         foreach (var c in Sim.Craft) _inputs[c.Index] = c.Player < 0 || AutoDrive || c.Finished ? _pilots[c.Index].Think(Sim, c) : PlayerInput.Read(c.Player);
         foreach (var v in Visuals) v.BeginTick();
+        Demo?.Drive(Sim, _inputs);
         Sim.Tick(_inputs);
         foreach (var e in Sim.Events)
         {
@@ -46,17 +52,26 @@ public partial class RaceView : Node
             foreach (var p in Panes) p.On(e);
             if (e.Kind == Ev.RaceOver) RaceOver?.Invoke();
         }
+        _fx.Tick();
     }
     public void FastForward(float seconds) { for (int i = 0; i < seconds * Tuning.TickRate; i++) Step(); }
 
+    /// <summary>Runs and presents tick by tick without waiting for the screen, so cameras and trails settle as they would live.</summary>
+    public void Advance(float seconds)
+    { for (int i = 0, n = Mathf.RoundToInt(seconds * Tuning.TickRate); i < n; i++) { Step(); Show(1, Tuning.Dt); } }
+
     public override void _Process(double delta)
     {
+        if (Manual) return;
         if (!Paused)
         {
             _acc = Math.Min(_acc + delta, .1);
             while (_acc >= Tuning.Dt) { Step(); _acc -= Tuning.Dt; }
         }
-        float a = (float)(_acc / Tuning.Dt), dt = (float)delta;
+        Show((float)(_acc / Tuning.Dt), (float)delta);
+    }
+    void Show(float a, float dt)
+    {
         foreach (var v in Visuals) v.Present(a, dt);
         foreach (var p in Panes) p.Present(a, dt);
         _fx.Present(a, dt); _audio.Present(dt);

@@ -23,7 +23,7 @@ public partial class PlayerPane : SubViewportContainer
             p.OffsetLeft = i % cols > 0 ? g : 0; p.OffsetTop = i / cols > 0 ? g : 0; p.OffsetRight = i % cols < cols - 1 ? -g : 0; p.OffsetBottom = i / cols < rows - 1 ? -g : 0;
             root.AddChild(p); p.AddChild(p.View);
             p.View.World3D = race.World.GetWorld3D(); p.View.AudioListenerEnable3D = i == 0;
-            p.View.AddChild(p.Camera); p.Camera.Setup(race.Visuals[c.Index]); p.Camera.Current = true;
+            p.View.AddChild(p.Camera); p.Camera.Setup(race.Visuals[c.Index], race.Sim); p.Camera.Current = true;
             p.Hud = new Hud(race, c, who.Length); p.AddChild(p.Hud);
             return p;
         })];
