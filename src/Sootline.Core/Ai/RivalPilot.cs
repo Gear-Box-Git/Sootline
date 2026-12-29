@@ -214,12 +214,48 @@ public sealed partial class RivalPilot : IPilot
         if (_lift > 0) { _lift -= dt; inp.Accel = 0; }
         if (_brakeSlip > 0) { _brakeSlip -= dt; inp.Accel = 0; inp.Brake = .6f; }
         if (me.Speed > limit) { inp.Accel = 0; if (me.Speed > p2.V * _bite) inp.Brake = MathF.Max(inp.Brake, MathX.Clamp01((me.Speed - p2.V * _bite) / 9f + .1f)); }
+        // Too fast or too far in to make this bend? Everything on, and lift.
+        if (_forkOpen == 0 && !me.Airborne && MathF.Abs(psi) < .6f)
+        {
+            if (_tick % 3 == 0) _over = Overrun(line, vy);
+            if (_over != 0)
+            {
+                float hard = MathX.Clamp01(MathF.Abs(_over) * .5f + .3f);
+                inp.Accel = 0; inp.Steer = -MathF.Sign(_over); inp.Brake = MathF.Max(inp.Brake, MathX.Clamp01((MathF.Abs(_over) - 1.5f) * .3f));
+                if (_over > 0) { inp.AirLeft = MathF.Max(inp.AirLeft, hard * Profile.AirBrake); inp.AirRight = 0; } else { inp.AirRight = MathF.Max(inp.AirRight, hard * Profile.AirBrake); inp.AirLeft = 0; }
+            }
+        }
+        else _over = 0;
         // Facing the wrong way: kill the speed and swing round on the air brake.
         if (MathF.Abs(psi) > 1.1f)
         {
             inp.Steer = -MathF.Sign(psi); inp.AirLeft = psi > 0 ? 1 : 0; inp.AirRight = psi > 0 ? 0 : 1;
             inp.Brake = me.ForwardSpeed > 25 ? 1 : 0; inp.Accel = me.ForwardSpeed > 25 ? 0 : .5f;
         }
+    }
+
+    float _over;
+    /// <summary>
+    /// Looks a second and a half down the road with everything turned in. Returns how many metres past the edge that still ends,
+    /// positive on the right, or 0 when the bend can be made.
+    /// </summary>
+    float Overrun(RouteLine line, float vy)
+    {
+        var me = _me; float v = me.Speed; if (v < 35) return 0;
+        const float step = .1f; int side = 0; float worst = 0;
+        for (int k = 2; k < 12 && side == 0; k += 3) { float c = line.Route.Samples[line.Index(me.S + v * step * k, out _)].Curvature; if (MathF.Abs(c) > .004f) side = -MathF.Sign(c); }
+        if (side == 0 || vy * side < 0 && me.Lat * side < 0) return 0;
+        // A novice trusts the craft with more than it has.
+        float trust = MathX.Lerp(1.1f, .97f, _drive), auth = Handling.Yaw(v) * MathF.Sqrt(me.Stats.Grip), all = (auth + Tuning.AirBrakeYaw * .85f * Profile.AirBrake) * trust;
+        float rate = -me.Steer * side * auth, slide = vy * side / v, lat = me.Lat * side;
+        for (int k = 1; k <= 15; k++)
+        {
+            int i = line.Index(me.S + v * step * k, out _); ref readonly var r = ref line.Route.Samples[i];
+            rate += (all - rate) * .42f; slide += (-r.Curvature * side * v - rate) * step; lat += slide * v * step;
+            if (slide < 0) break;
+            worst = MathF.Max(worst, lat - (r.Half - Tuning.CraftRadius - .5f));
+        }
+        return worst * side;
     }
 
     /// <summary>After the flag: roll on, keep to one side, bother nobody.</summary>

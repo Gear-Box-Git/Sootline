@@ -83,7 +83,7 @@ public sealed record RivalProfile
     public static RivalProfile Get(string id) => All.TryGetValue(id, out var p) ? p : All["seven"];
 
     /// <summary>Base skill of a rival at each difficulty.</summary>
-    public static float Level(Difficulty d) => d switch { Difficulty.Easy => .36f, Difficulty.Normal => .53f, _ => .66f };
+    public static float Level(Difficulty d) => d switch { Difficulty.Easy => .36f, Difficulty.Normal => .50f, _ => .6f };
 
     /// <summary>
     /// Base skill for a season event. rivalSkill is SeasonEvent.RivalSkill, 0 to 1: how far into the story the field is.
