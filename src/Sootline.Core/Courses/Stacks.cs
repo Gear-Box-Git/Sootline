@@ -24,7 +24,7 @@ public static partial class CourseLibrary
         .Corner(-500, 720, 90, 12, 12).Corner(0, 700, 110, 10, 13)
         .Cut("Hopper Drop", 1040, 1490, 1, 1, 8, SpeedClass.Unsafe)
         .Cut("Weighbridge", 2700, 3200, -1, -1, 7, SpeedClass.Overdue)
-        .Cut("Silo Gallery", 3630, 4110, -1, -1, 7, SpeedClass.Rated, (.5f, 0, 26, 200))
+        .Cut("Silo Gallery", 3630, 4110, -1, -1, 7, SpeedClass.Rated, (.5f, 0, 22, 200))
         .PadRow(330, 7, PadKind.Slug, PadKind.Hound, PadKind.Slug).Pad(PadKind.Turbo, 760, 8).PadRow(1180, 6, PadKind.Slug, PadKind.Hound).Pad(PadKind.Turbo, 1780, -8)
         .PadRow(2620, 6, PadKind.Hound, PadKind.Slug, PadKind.Hound).Pad(PadKind.Turbo, 3250, 8).Pad(PadKind.Turbo, 190, 0, 3).PadRow(4170, 7, PadKind.Slug, PadKind.Slug)
         .Mark("overpass", 180, 0, 44, 0, "Ash Street").Mark("silo", 620, 56, 44, 0, "Old Grain").Mark("silo", 930, 56, 40).Mark("silo", 1320, -50, 40, 0, "Hopper Three")

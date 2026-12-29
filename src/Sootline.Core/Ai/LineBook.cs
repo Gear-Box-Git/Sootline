@@ -150,7 +150,7 @@ public sealed class LineBook
         for (int pass = 0; pass < 4; pass++)
         {
             bool more = false;
-            for (int i = 0; i < n; i++) if (!firm[i] && Limit(k[i], r.Samples[i].Kind) < top * 1.08f) { firm[i] = more = true; for (int j = -spread; j <= spread; j++) if (r.Closed || i + j >= 0 && i + j < n) { int c = W(r, i + j); w[c] = MathF.Max(w[c], baseW * 6); } }
+            for (int i = 0; i < n; i++) if (!firm[i] && Limit(k[i], r.Samples[i]) < top * 1.08f) { firm[i] = more = true; for (int j = -spread; j <= spread; j++) if (r.Closed || i + j >= 0 && i + j < n) { int c = W(r, i + j); w[c] = MathF.Max(w[c], baseW * 6); } }
             if (!more) break;
             var soft = (float[])w.Clone(); Blur(r, soft, 8); y = Relax(r, lo, hi, soft); k = PathCurvature(r, y);
         }
@@ -162,7 +162,7 @@ public sealed class LineBook
             p[i] = new LinePoint
             {
                 Y = y[i], DY = (y[b] - y[a]) / (2 * h), K = k[i], Lo = lo[i], Hi = hi[i], Turn = turn,
-                V = MathF.Min(Limit(k[i], r.Samples[i].Kind), top * 1.5f)
+                V = MathF.Min(Limit(k[i], r.Samples[i]), top * 1.5f)
             };
             turn += r.Samples[i].Curvature * h;
         }
@@ -195,15 +195,15 @@ public sealed class LineBook
     }
 
     /// <summary>Shares of full stick and full air brake that lines are planned with. The rest is kept for corrections.</summary>
-    public const float Stick = .87f, Bite = .55f;
+    public const float Stick = .93f, Bite = .85f;
     /// <summary>Share of the planned corner speeds open to someone who uses only part of the air brake.</summary>
     public static float Trust(float airBrake) => (Stick * Tuning.YawLow + Bite * airBrake * Tuning.AirBrakeYaw) / (Stick * Tuning.YawLow + Bite * Tuning.AirBrakeYaw);
     /// <summary>Speed at which steering plus a touch of air brake still holds this bend.</summary>
-    static float Limit(float k, SurfaceKind kind)
+    static float Limit(float k, in TrackFrame f)
     {
-        // In a wide bend the air brake finds its own speed, so plan to the full craft. In a tight one a wrong guess means the wall: keep some back and lift.
-        float tight = MathX.SmoothStep(1 / 170f, 1 / 122f, MathF.Abs(k)), v = Handling.CornerSpeed(k, MathX.Lerp(1, Stick, tight), MathX.Lerp(1.2f, Bite, tight)); 
-        return kind == SurfaceKind.Water ? v * .93f : v;
+        // In a wide bend the air brake finds its own speed, so plan to the full craft. In a tight one a wrong guess means the wall: keep some back and lift, most of all on a narrow side road.
+        bool narrow = f.Half < 10; float tight = narrow ? MathX.SmoothStep(1 / 170f, 1 / 122f, MathF.Abs(k)) : MathX.SmoothStep(1 / 140f, 1 / 100f, MathF.Abs(k)), v = Handling.CornerSpeed(k, MathX.Lerp(1, narrow ? .87f : Stick, tight), MathX.Lerp(1.2f, narrow ? .55f : Bite, tight));
+        return f.Kind == SurfaceKind.Water ? v * .93f : v;
     }
 
     static int W(Route r, int i) { int n = r.Samples.Length; return r.Closed ? ((i % n) + n) % n : Math.Clamp(i, 0, n - 1); }
