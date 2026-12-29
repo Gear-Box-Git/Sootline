@@ -7,6 +7,9 @@ Read this first when resuming. Newest at the top.
 - The chase camera has weight. The craft slides on screen when it steers, runs ahead under turbo, and is thrown by hits. Its spring gives the same view at 30, 60 and 144 Hz.
 - Rockets leave slowly from the side rail and burn up to speed, so there is time to answer. See BALANCE.md.
 - No unseen wall over a jump any more. Wreck hulls collide where they are drawn.
+- Open: four in ten rockets still arrive in under .8 s, most from rivals close by.
+- Open: the result card covers part of the craft in the finish shot, and something yellow crosses the lens there for a moment.
+- Open: shimmer and popping were only looked for in strips at 4 to 10 pictures a second, not at full rate on a real graphics card.
 - `RaceHost` runs every mode from curtain to flag: fly-by, countdown, grudges and radio on the HUD, lessons, goals, ghosts, pause, party duel, finish. It owns the running race. The front end only builds a `RaceRequest` and waits for `Done`.
 - Stage a hosted race with `--mode race|duel|elimination|teams|timeattack|practice|party|partyduel|season N|seasonduel N`. Add `--shot`, `--soak N` or `--poke`. The full list is at the top of `RaceStage.cs`.
 - Measured headless: a restart takes 11 to 22 ms. Eight season races in a row end at the same memory and node counts, with no orphans and nothing in use at exit.
