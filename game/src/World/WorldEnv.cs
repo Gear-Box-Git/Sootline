@@ -177,7 +177,7 @@ public partial class WorldEnv(WorldContext c) : Node3D
             var z = new Vector4(v.Zone.X, v.Zone.Y, v.Zone.Z, fl); pos[i] = new(p.X, p.Y, p.Z, 0); vel[i] = new(v.Vel.X, v.Vel.Y, v.Vel.Z, 0); zone[i] = z; if ((z - v.Sent).LengthSquared() > 1e-6f) { v.Sent = z; Air(v, z); }
             if (v.Lens is { } l)
             {
-                float sp = v.Vel.Length(), b = Settings.MotionBlur ? MathX.SmoothStep(18, 118, sp) * .21f * (Settings.ReducedShake ? .4f : 1) : 0; if (v.Craft is { TurboOn: true }) b *= 1.2f; v.Blur = Mathf.Lerp(v.Blur, b, 1 - MathF.Exp(-6 * dt)); if (_frames < 3) v.Blur = b;
+                float sp = v.Vel.Length(), b = Settings.MotionBlur ? MathX.SmoothStep(18, 118, sp) * .12f * (Settings.ReducedShake ? .4f : 1) : 0; if (v.Craft is { Boosting: true }) b *= 1.35f; v.Blur = Mathf.Lerp(v.Blur, b, 1 - MathF.Exp(-6 * dt)); if (_frames < 3) v.Blur = b;
                 l.SetShaderParameter("blur", v.Blur); l.SetShaderParameter("grain", Settings.FilmGrain ? .050f : 0f); l.SetShaderParameter("zone", z);
             }
         }

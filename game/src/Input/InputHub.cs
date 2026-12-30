@@ -211,6 +211,8 @@ public static class Rumble
         switch (e.Kind)
         {
             case Ev.RocketHit or Ev.WaterWallHit or Ev.SlamHit or Ev.ChargeBurst or Ev.Wrecked when toMe: Play(p, .6f, 1, e.Kind == Ev.Wrecked ? .7f : .4f); break;
+            case Ev.VentHit when toMe: Play(p, .7f, .8f, .3f); break;
+            case Ev.Surge when byMe: Play(p, .4f, .2f, .2f); break;
             case Ev.Strike when toMe: Play(p, 1, .7f, .5f); break;
             case Ev.ChargePassed when toMe || byMe: Play(p, .9f, .3f, .25f); break;
             case Ev.StrikeWarn when toMe: Play(p, .35f, 0, .5f); break;

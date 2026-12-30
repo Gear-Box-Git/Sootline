@@ -15,13 +15,13 @@ one() {
     settings) play settings settings-1 set --real && play settings settings-2 kept --real ;;
     leave) play leave leave-1 leave --real && play leave leave-2 back --real ;;
     party2|party3|party4) play "$1" "$1" party --party "${1#party}" ;;
-    badkeys) mkdir -p "$OUT/badkeys/Sootline"; echo '{"Players":[null]}' >"$OUT/badkeys/Sootline/input.json"; play badkeys badkeys leave --real ;;
+    badkeys) mkdir -p "$OUT/badkeys/Sootline Test"; echo '{"Players":[null]}' >"$OUT/badkeys/Sootline Test/input.json"; play badkeys badkeys leave --real ;;
     # Custom controls held by another program: the game says so, plays on and leaves the file alone.
-    held) mkdir -p "$OUT/held/Sootline"; echo '{"Players":[]}' >"$OUT/held/Sootline/input.json"; flock "$OUT/held/Sootline/input.json" bash -c 'play held held leave --real'
-      grep -q "told: .*holding the controls file" "$OUT/held.log" && [ "$(cat "$OUT/held/Sootline/input.json")" = '{"Players":[]}' ] || echo "walk FAILED held: the controls file was not left alone" >>"$OUT/held.log" ;;
+    held) mkdir -p "$OUT/held/Sootline Test"; echo '{"Players":[]}' >"$OUT/held/Sootline Test/input.json"; flock "$OUT/held/Sootline Test/input.json" bash -c 'play held held leave --real'
+      grep -q "told: .*holding the controls file" "$OUT/held.log" && [ "$(cat "$OUT/held/Sootline Test/input.json")" = '{"Players":[]}' ] || echo "walk FAILED held: the controls file was not left alone" >>"$OUT/held.log" ;;
     # A second copy of the game must not reach the title.
-    second) mkdir -p "$OUT/second/Sootline"; LIMIT=60 flock "$OUT/second/Sootline/running.lock" bash -c 'play second second leave --real'
-      grep -q "told: Sootline is already running" "$OUT/second.log" && ! ls "$OUT/second/Sootline/saves/"*.json >/dev/null 2>&1 && echo "walk passed second: it closed itself" >>"$OUT/second.log" ;;
+    second) mkdir -p "$OUT/second/Sootline Test"; LIMIT=60 flock "$OUT/second/Sootline Test/running.lock" bash -c 'play second second leave --real'
+      grep -q "told: Sootline is already running" "$OUT/second.log" && ! ls "$OUT/second/Sootline Test/saves/"*.json >/dev/null 2>&1 && echo "walk passed second: it closed itself" >>"$OUT/second.log" ;;
     controls) play controls controls party --party controls ;;
     *) play "$1" "$1" "$1" ;;
   esac

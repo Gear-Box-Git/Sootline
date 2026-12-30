@@ -4,9 +4,9 @@
     <LangVersion>latest</LangVersion>
     <Nullable>enable</Nullable>
     <!-- The version of everything. game/project.godot and game/export_presets.cfg repeat it, and VersionTests fails if they differ. -->
-    <Version>1.0.0</Version>
-    <AssemblyVersion>1.0.0.0</AssemblyVersion>
-    <FileVersion>1.0.0.0</FileVersion>
+    <Version>1.1.0-test.1</Version>
+    <AssemblyVersion>1.1.0.0</AssemblyVersion>
+    <FileVersion>1.1.0.0</FileVersion>
     <Product>Sootline</Product>
     <Company>Sootline project</Company>
     <EnableSourceControlManagerQueries>false</EnableSourceControlManagerQueries>

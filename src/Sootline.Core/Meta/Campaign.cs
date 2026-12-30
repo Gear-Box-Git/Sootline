@@ -197,7 +197,7 @@ public sealed class Campaign(ProfileSave data)
     {
         for (int i = 1; i <= Current; i++) { var id = SeasonPlan.Get(i).CourseId; if (!data.Courses.Contains(id)) { data.Courses.Add(id); news.Add("Course: " + CourseLibrary.Get(id).Name); } }
         if (Act > actBefore) { news.Add(SeasonPlan.ActNames[Act - 1]); news.Add("Marl has new parts in"); }
-        int cls = e.Number >= 16 ? 3 : Current >= 14 ? 2 : Current >= 6 ? 1 : 0;
+        int cls = e.Number >= 16 ? 3 : Current >= 14 ? 2 : Current >= 4 ? 1 : 0;
         if (cls > data.TopClass) { data.TopClass = cls; news.Add("Class: " + (SpeedClass)cls); }
     }
     void Gauges()

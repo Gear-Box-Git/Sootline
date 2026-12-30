@@ -90,6 +90,7 @@ public sealed partial class RaceSim
             for (int i = 0; i < PadTimers.Length; i++) PadTimers[i] = MathF.Max(0, PadTimers[i] - dt);
             if (Config.Weapons) { foreach (var c in Craft) Combat(c, dt); StepRockets(dt); if (Config.Drill >= 0) StepDrill(Craft[Config.Drill], dt); }
             if (Course.HasStorm && Config.Weapons) StepStorm(dt);
+            if (Config.Weapons && Course.Vents.Length > 0) StepVents();
         }
         if (Started && Config.Wait is { } w && Craft[w.Craft].State == CraftState.Waiting) StepWait(w);
         Rank();
@@ -121,6 +122,7 @@ public sealed partial class RaceSim
             c.SpinAngle += dt * 11f * (1 - c.StateTime / Tuning.ChargeBurstSpin);
             if (c.StateTime >= Tuning.ChargeBurstSpin) { c.State = CraftState.Racing; c.SpinAngle = 0; c.Protect = Tuning.ProtectTime; }
         }
+        c.Surge = c.HitSlow > 0 || c.State != CraftState.Racing ? 0 : MathF.Max(0, c.Surge - dt); c.VentRest = MathF.Max(0, c.VentRest - dt);
         c.HitSlow = MathF.Max(0, c.HitSlow - dt); c.Protect = MathF.Max(0, c.Protect - dt); c.WaterSlow = MathF.Max(0, c.WaterSlow - dt);
         c.Wobble = MathX.Damp(c.Wobble, 0, 2.6f, dt); c.ShoveTime = MathF.Max(0, c.ShoveTime - dt);
 
@@ -193,12 +195,12 @@ public sealed partial class RaceSim
         }
         c.TurboWas = c.TurboOn;
         c.Draft = MathX.Damp(c.Draft, DraftFor(c), 2.5f, dt);
-        float mult = 1 + (c.TurboOn ? Tuning.TurboBoost : 0) + (c.Charged ? Tuning.ChargeBoost : 0) + c.Draft * Tuning.DraftBoost + (c.Airborne && water ? Tuning.AirBoost : 0);
+        float mult = 1 + (c.TurboOn ? Tuning.TurboBoost : c.Surge > 0 ? Tuning.SurgeBoost : 0) + (c.Charged ? Tuning.ChargeBoost : 0) + c.Draft * Tuning.DraftBoost + (c.Airborne && water ? Tuning.AirBoost : 0);
         float cap = top * mult;
         if (c.HitSlow > 0) cap *= Tuning.HitSpeedCap;
         if (c.WaterSlow > 0) cap *= Tuning.MissedGateCap;
         if (c.State == CraftState.Spinning) cap *= .35f;
-        float acc = Tuning.Accel * c.Stats.Accel + (c.TurboOn ? Tuning.TurboAccel : 0);
+        float acc = Tuning.Accel * c.Stats.Accel + (c.Boosting ? Tuning.TurboAccel : 0);
         // Open courses have a run-off to stop on; loops just ease away.
         if (c.Finished || c.Salvage && !Course.Main.Closed && c.Progress > _raceLength) cap *= Course.Main.Closed ? .8f : .8f * MathX.Clamp01((Course.LapLength - 40 - c.S) / MathF.Max(1, Course.Runoff - 40));
         if (vf < cap) vf = MathF.Min(cap, vf + acc * MathX.Clamp01(inp.Accel) * Math.Clamp((1 - vf / cap) * 5f, .06f, 1f) * dt);

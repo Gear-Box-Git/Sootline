@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.1.0
+A test version. It answers the first player report: too slow and too quiet. It keeps its own saves and settings, so it can stand beside 1.0.0.
+
+- Every class is faster, Rated most of all. The season reaches Overdue on the fourth night, not the eighth.
+- Burning vents in the Stacks. They glow, then blow. Through the flame costs speed, close beside it gives a push.
+- Short pushes from turbo pads, from rockets and slams that land, and from vents.
+- More pads in the Stacks, pads come back sooner, and rivals attack sooner.
+- A wider view, a stronger kick from turbo, posts and road marks close by, and less blur.
+- Races are about 20 seconds shorter.
+
 ## 1.0.0
 The first release.
 

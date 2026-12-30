@@ -32,6 +32,7 @@ public partial class ChaseCamera : Camera3D
                 case Ev.Wrecked: Hit(1, c.Up.G() * 8); break;
                 case Ev.Bump: Hit(.12f + .3f * e.Value, Push(e.A, 5 * e.Value)); break;
                 case Ev.ChargePassed: Hit(.3f, default); break;
+                case Ev.VentHit: Hit(.6f, c.Up.G() * 8, 4); break;
             }
         if (e.A == me) switch (e.Kind)
             {
@@ -42,7 +43,8 @@ public partial class ChaseCamera : Camera3D
                 case Ev.Fired: Hit(.10f, -c.Fwd.G() * 3); break;
                 case Ev.RocketBlocked: Hit(.35f, Push(e.B, 5), 2); break;
                 case Ev.RocketReflected: Hit(.22f, Push(e.B, 6), -5); break; // draws in instead of rocking: a clean answer, not a blow
-                case Ev.TurboOn: Hit(.12f, -c.Fwd.G() * 6); break;
+                case Ev.TurboOn: Hit(.2f, -c.Fwd.G() * 9, 5); break;
+                case Ev.Surge: Hit(.18f, -c.Fwd.G() * 8, 4); break;
                 case Ev.Rejoined or Ev.Reset: _first = true; _trauma = _punch = 0; break;
             }
         Vector3 Push(int from, float k) { if (_sim == null || from < 0) return default; var d = (c.Pos - _sim.Craft[from].Pos).G(); return d.LengthSquared() > .1f ? d.Normalized() * k : default; }
@@ -99,8 +101,8 @@ public partial class ChaseCamera : Camera3D
 
         // --- lens. Narrow panes open the vertical angle so the road ahead is as wide as in a full view.
         var size = GetViewport().GetVisibleRect().Size; float aspect = Mathf.Clamp(size.X / Mathf.Max(1, size.Y), .4f, 4);
-        _turbo = Mathf.Lerp(_turbo, c.TurboOn ? 1 : 0, Ease(c.TurboOn ? 7 : 2.5f, dt)); _air = Mathf.Lerp(_air, c.Airborne ? Mathf.Clamp(c.AirTime * 1.6f, 0, 1) : 0, Ease(c.Airborne ? 3.5f : 6, dt));
-        float fov = 55 + 11 * Mathf.Min(sp, 1.1f) + 9 * _turbo + 2 * _air; float least = Mathf.RadToDeg(2 * Mathf.Atan(Mathf.Tan(Mathf.DegToRad(38 + 3 * sp + 3 * _turbo)) / aspect)); fov = Mathf.Clamp(Mathf.Max(fov, least), 40, 96);
+        _turbo = Mathf.Lerp(_turbo, c.TurboOn ? 1 : c.Surge > 0 ? .75f : 0, Ease(c.Boosting ? 8 : 2.5f, dt)); _air = Mathf.Lerp(_air, c.Airborne ? Mathf.Clamp(c.AirTime * 1.6f, 0, 1) : 0, Ease(c.Airborne ? 3.5f : 6, dt));
+        float fov = 53 + 19 * Mathf.Min(sp, 1.1f) + 11 * _turbo + 2 * _air; float least = Mathf.RadToDeg(2 * Mathf.Atan(Mathf.Tan(Mathf.DegToRad(38 + 3 * sp + 3 * _turbo)) / aspect)); fov = Mathf.Clamp(Mathf.Max(fov, least), 40, 96);
         _fov = _first ? fov : Mathf.Lerp(_fov, fov, Ease(5, dt));
         float tanX = Mathf.Tan(Mathf.DegToRad(_fov * .5f)) * aspect, share = .335f - .03f * sp - .02f * _turbo, dist = Mathf.Clamp(CraftWidth / (2 * share * Mathf.Min(tanX, 1.25f)) + 2.4f, 7.2f, 11f) + 1.6f * _air;
         _dist = _first ? dist : Mathf.Lerp(_dist, dist, Ease(4, dt));

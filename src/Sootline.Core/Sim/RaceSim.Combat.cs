@@ -18,7 +18,7 @@ public sealed partial class RaceSim
             float d = Course.Main.Closed && p.Route == 0 ? MathX.LoopDelta(p.S, c.S, Course.LapLength) : c.S - p.S;
             if (MathF.Abs(d) > 2.5f || MathF.Abs(c.Height) > 6) continue;
             bool took = true;
-            if (p.Kind == PadKind.Turbo) c.TurboTank = MathF.Min(c.TurboCapacity, c.TurboTank + Tuning.TurboPadGain); else took = !c.Salvage && c.TryLoad(p.Kind);
+            if (p.Kind == PadKind.Turbo) c.TurboTank = MathF.Min(c.TurboCapacity, c.TurboTank + Tuning.TurboPadGain); if (p.Kind == PadKind.Turbo) Push(c, Tuning.SurgePad); else took = !c.Salvage && c.TryLoad(p.Kind);
             if (took) { PadTimers[i] = Tuning.PadRespawn; Emit(Ev.PadTaken, c.Index, v: (int)p.Kind, pos: c.Pos, c: i); }
         }
 
@@ -125,7 +125,7 @@ public sealed partial class RaceSim
                 if (r.Kind == PadKind.Hound)
                 {
                     Vector3 want;
-                    if (dist < 110) want = MathX.SafeNormalize(to + t.Vel * MathF.Min(.4f, dist / speed), dir);
+                    if (dist < 70) want = MathX.SafeNormalize(to + t.Vel * MathF.Min(.4f, dist / speed), dir);
                     else
                     {
                         // Follow the road toward the target instead of cutting through buildings.
@@ -245,6 +245,7 @@ public sealed partial class RaceSim
                 Emit(Ev.RocketCovered, g.Index, c.Index, pos: c.Pos, c: r.Owner); Drain(g, Tuning.ShieldRocketCost / g.Stats.Shield);
                 return true;
             }
+            if (r.Owner != c.Index) Push(Craft[r.Owner], Tuning.SurgeHit);
             Emit(Ev.RocketHit, r.Owner, c.Index, r.Reflected ? 1 : 0, c.Pos, r.Id);
             Hit(c, r.Owner, Tuning.HitDamage);
             c.Vel += Vector3.Normalize(r.Vel) * 6;
@@ -296,6 +297,7 @@ public sealed partial class RaceSim
             float side = Vector3.Dot(d, fr.Right); side = MathF.Abs(side) < .4f ? ((o.Index + c.Index) % 2 == 0 ? 1 : -1) : MathF.Sign(side);
             o.Vel += fr.Right * (side * Tuning.SlamShove * MathX.Lerp(1.1f, .7f, l / Tuning.SlamRadius)) - o.Fwd * 7f;
             o.ShoveTime = .9f; o.ShoveBy = c.Salvage ? -1 : c.Index; o.Wobble = .7f; o.HitsTaken++; c.HitsLanded++;
+            Push(c, Tuning.SurgeHit);
             Emit(Ev.SlamHit, c.Index, o.Index, pos: o.Pos);
             // Salvage can push, but it cannot wreck anyone who still has a race to win.
             if (!c.Salvage) Damage(o, Tuning.SlamDamage * c.Stats.Slam, c.Index);
@@ -327,6 +329,43 @@ public sealed partial class RaceSim
             Emit(Ev.WaterWallHit, w.Owner, c.Index, pos: c.Pos);
             c.Vel *= Tuning.WallStop; Hit(c, w.Owner, Tuning.SlamDamage);
             return;
+        }
+    }
+
+    /// <summary>A short push that costs nothing. A longer one already running is kept.</summary>
+    void Push(Craft c, float time)
+    {
+        if (c.State != CraftState.Racing || c.HitSlow > 0 || c.Finished || c.Surge >= time) return;
+        if (c.Surge <= 0) Emit(Ev.Surge, c.Index, v: time, pos: c.Pos);
+        c.Surge = time;
+    }
+
+    // ---------------------------------------------------------------- vents
+    /// <summary>Seconds until a vent next blows. Zero or less while it is blowing. It runs on the race clock alone, so everyone can learn it and every view agrees.</summary>
+    public float VentIn(int i, float later = 0)
+    {
+        float at = MathX.Wrap(Clock + later + Course.Vents[i].Phase * Tuning.VentPeriod, Tuning.VentPeriod);
+        return at < Tuning.VentBlow ? -at : Tuning.VentPeriod - at;
+    }
+    void StepVents()
+    {
+        for (int i = 0; i < Course.Vents.Length; i++)
+        {
+            float left = VentIn(i); if (left > 0) continue;
+            var v = Course.Vents[i]; if (left > -Tuning.Dt) { var f = Course.Main.At(v.S); Emit(Ev.VentBlow, -1, -1, pos: f.Pos + f.Right * v.Lat, c: i); }
+            foreach (var c in Craft)
+            {
+                if (c.RouteId != 0 || c.State != CraftState.Racing || c.Finished || c.VentRest > 0 || c.Height > 6) continue;
+                float d = Course.Main.Closed ? MathX.LoopDelta(v.S, c.S, Course.LapLength) : c.S - v.S, side = MathF.Abs(c.Lat - v.Lat);
+                if (MathF.Abs(d) > Tuning.VentReach || side > Tuning.VentNear) continue;
+                c.VentRest = Tuning.VentAgain;
+                if (side > Tuning.VentRadius) { Push(c, Tuning.SurgeVent); continue; }
+                if (c.Protect > 0) continue;
+                // A raised shield takes the heat. Fire from the road slows and tosses, but it breaks nothing and nobody is to blame.
+                if (c.ShieldUp) { Drain(c, Tuning.ShieldSlamCost); continue; }
+                c.HitSlow = Tuning.VentSlow; c.Surge = 0; c.Protect = Tuning.VentSlow + .6f; c.Wobble = .8f; c.Vel += c.Up * Tuning.VentKick;
+                Emit(Ev.VentHit, -1, c.Index, pos: c.Pos, c: i);
+            }
         }
     }
 

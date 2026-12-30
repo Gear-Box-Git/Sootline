@@ -7,7 +7,7 @@ $Out = (Resolve-Path $Out).Path
 $dir = Join-Path $env:RUNNER_TEMP "clean install"   # A space in the path is deliberate.
 Remove-Item -Recurse -Force $dir -ErrorAction SilentlyContinue
 Expand-Archive $Zip $dir
-$game = Join-Path $dir "Sootline"; $exe = Join-Path $game "Sootline.exe"
+$game = Join-Path $dir "Sootline Test"; $exe = Join-Path $game "Sootline.exe"
 $env:DOTNET_ROOT = ""; $env:PATH = ($env:PATH -split ';' | Where-Object { $_ -notmatch 'dotnet' }) -join ';'
 $script:bad = 0
 function Fail([string]$why) { Write-Host "FAIL $why"; $script:bad++ }
@@ -62,7 +62,7 @@ $odd = "J" + [char]0xF6 + "rg " + [char]0x0141 + [char]0x8ECA
 $there = Join-Path $env:RUNNER_TEMP $odd; Remove-Item -Recurse -Force $there -ErrorAction SilentlyContinue
 Copy-Item -Recurse $game (Join-Path $there "Sootline"); $before = $env:APPDATA; $env:APPDATA = Join-Path $there "AppData"; New-Item -ItemType Directory -Force $env:APPDATA | Out-Null
 Start-Game "player" (Join-Path $there "Sootline\Sootline.exe") 300 "--audio-driver Dummy --quit-after 60 -- --walk files --slot x/../saves"
-$log = Join-Path $env:APPDATA "Sootline\logs\sootline.log"   # The place the README names.
+$log = Join-Path $env:APPDATA "Sootline Test\logs\sootline.log"   # The place the README names.
 Judge "player" $log
 if (Test-Path $log) {
   Copy-Item $log (Join-Path $Out "player.log")

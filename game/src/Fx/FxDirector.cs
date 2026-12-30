@@ -156,7 +156,7 @@ public partial class FxDirector : Node3D
         _now = _sim.Time - Tuning.Dt * (1 - alpha);
         _quality = Settings.Quality switch { 0 => .45f, 1 => .75f, _ => 1f };
         _card.Clear(); _decal.Clear(); _bolt.Clear(); _shield.Clear(); _slug.Clear(); _hound.Clear();
-        PresentRockets(alpha); PresentShields(); PresentStorm(); PresentBolts();
+        PresentRockets(alpha); PresentShields(); PresentStorm(); PresentVents(); PresentBolts();
         Cards(_cards, ref _cardN, _card, 1); Cards(_decals, ref _decalN, _decal, 0);
         for (int i = 0; i < _lights.Length; i++)
         {

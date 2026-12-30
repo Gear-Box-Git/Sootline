@@ -27,7 +27,9 @@ void fragment() {
 	float wear = smoothstep(0.25, 0.55, g.r * 0.6 + g.g * 0.5 - g3.a * 0.10);
 	float el = abs(m.x) - (hw - 1.55); float line = (1.0 - smoothstep(0.13, 0.13 + fw.x, abs(el))) * (m.x < 0.0 ? COLOR.r : COLOR.g);
 	float dash = step(fract(m.y / 14.0), 0.45) * (1.0 - smoothstep(0.17, 0.17 + fw.x, abs(m.x)));
-	line = max(line, dash) * wear * clamp(0.4 / fw.x, 0.0, 1.0);
+	// Short bars inside each edge line, 7 m apart. They run past quickly, close to the craft, and give the eye a measure of speed.
+	float in_edge = hw - 1.9 - abs(m.x); float bar = step(fract(m.y / 7.0), 0.13) * smoothstep(0.0, fw.x, in_edge) * (1.0 - smoothstep(1.5, 1.5 + fw.x, in_edge)) * (m.x < 0.0 ? COLOR.r : COLOR.g) * clamp(0.9 / fw.y, 0.0, 1.0);
+	line = max(line, max(dash, bar * 0.8)) * wear * clamp(0.4 / fw.x, 0.0, 1.0);
 	vec3 pc = zone_mix(zn, vec3(0.62, 0.53, 0.38), vec3(0.50, 0.50, 0.42), vec3(0.5));
 	float hz = COLOR.b; float st = step(0.5, fract((m.x + m.y) / 2.6));
 	col = mix(col, mix(vec3(0.02), vec3(0.62, 0.36, 0.05), st), hz * wear * 0.9);

@@ -26,7 +26,7 @@ public sealed partial class RivalPilot
         for (int j = 0; j < _n; j++)
         {
             if (j == _i || _out[j] || _down[j] || Friend(j) || !_board.Open(_i, j)) continue;
-            float d = _ds[j], feud = Feud(j), want = Profile.Vengeance * feud * 1.1f;
+            float d = _ds[j], feud = Feud(j), want = Profile.Vengeance * feud * 1.5f;
             if (armed && d is > 6 and < 260) want += Profile.Aggression * (1 - d / 300) + (_sim.Craft[j].Place == 1 ? .12f : 0);
             else if (slammer && MathF.Abs(d) < 25) want += Profile.Slam * .7f;
             else continue;
@@ -81,7 +81,7 @@ public sealed partial class RivalPilot
         if (_shaken[q] || _down[q] || d < 12 || answer < MathX.Lerp(.95f, .72f, Profile.Slam) + MathF.Max(0, Profile.Range - .5f) * .5f || AboutToJump(q)) return false;
         float left = (float)(_sim.RaceLength - me.Progress) / MathF.Max(30, me.Speed); bool last = left < 14;
         // A feud is worth waiting for: hold the shot while its target is still in reach ahead.
-        float patience = Profile.Vengeance > .9f ? 90 : MathX.Lerp(1, 26, Profile.Vengeance), far = 1 + MathF.Max(0, Profile.Range - .5f) * .8f;
+        float patience = Profile.Vengeance > .9f ? 50 : MathX.Lerp(1, 16, Profile.Vengeance), far = 1 + MathF.Max(0, Profile.Range - .5f) * .8f;
         // The proud do not waste a rocket on someone who has done them nothing, unless it is the leader or the rack is filling up.
         if (Profile.Vengeance > .9f && Feud(q) < 1 && !last && me.ShotCount < 2 && _sim.Craft[q].Place != 1) return false;
         if (Feud(q) < 1 && !last && _now - _loadedAt < patience)
@@ -91,7 +91,7 @@ public sealed partial class RivalPilot
         if (kind == PadKind.Hound)
         {
             // Hounds are the good ones: use them where they will arrive and matter.
-            float reach = MathX.Lerp(90, 170, _skill.Aim) * far; bool worth = Feud(q) >= 1 || me.ShotCount >= 2 || _now - _loadedAt > 5 + 6 * _skill.Aim || last;
+            float reach = MathX.Lerp(90, 170, _skill.Aim) * far; bool worth = Feud(q) >= 1 || me.ShotCount >= 2 || _now - _loadedAt > 1.5f + 2 * _skill.Aim || last;
             if (d > reach || !worth || FriendInLine(d)) return false;
         }
         else
@@ -106,7 +106,7 @@ public sealed partial class RivalPilot
             if (MathF.Abs(Vector3.Dot(there, me.Right) + _aimErr) > 2.5f || FriendInLine(d)) return false;
         }
         if (!OnlyOneInLine(q, d, kind) || !_board.Hunt(_i, q, 1f)) return false;
-        _nextShot = _now + MathX.Lerp(4.5f, 1.3f, Profile.Aggression) * (Mind.Difficulty == Difficulty.Easy ? 1.8f : 1) * _rng.Range(.8f, 1.3f);
+        _nextShot = _now + MathX.Lerp(2.2f, .7f, Profile.Aggression) * (Mind.Difficulty == Difficulty.Easy ? 1.8f : 1) * (Feud(q) >= 1 ? .4f : 1.35f) * _rng.Range(.8f, 1.3f);
         return true;
     }
 
@@ -153,7 +153,7 @@ public sealed partial class RivalPilot
             if (!_board.Open(_i, j)) return false;            // nor pile on
             if (l2 > reach * reach || _shield[j] || _shaken[j]) continue;
             crowd++;
-            float w = Profile.Slam * .8f + Profile.Vengeance * MathF.Min(2, Feud(j)) * .3f + (j == _board.Quarry(_i) ? .15f : 0);
+            float w = Profile.Slam * .8f + Profile.Vengeance * MathF.Min(2, Feud(j)) * .5f + (j == _board.Quarry(_i) ? .15f : 0);
             // Best with a wall right behind them: the shove carries about nine metres, and the wall does the rest.
             if (WallBehind(j)) w += .3f + Profile.Slam * .15f;
             if (w > want) { want = w; near = j; }
@@ -164,9 +164,9 @@ public sealed partial class RivalPilot
         if (crowd > 2) return false;
         if (crowd > 1) want -= (1.3f - Profile.Slam) * .4f; // catching bystanders only makes enemies
         _slamDwell += .05f;
-        if (_slamDwell < _lag * Tuning.Dt || !_rng.Chance((want - .45f) * .014f)) return false;
+        if (_slamDwell < _lag * Tuning.Dt || !_rng.Chance((want - .45f) * .026f)) return false;
         if (!_board.Hunt(_i, near, .4f)) return false;
-        _slamNext = _now + _rng.Range(10, 30) * (1.5f - Profile.Slam); _slamDwell = 0;
+        _slamNext = _now + _rng.Range(5, 14) * (1.5f - Profile.Slam); _slamDwell = 0;
         return true;
     }
 

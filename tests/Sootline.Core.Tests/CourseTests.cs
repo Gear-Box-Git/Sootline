@@ -20,13 +20,15 @@ public class CourseTests
         if (c.Water != null) Assert.True(c.Gates.Length >= 10);
     }
 
-    [Theory, MemberData(nameof(LoopIds))] public void LapTakesAboutAMinuteAtRated(string id) => Assert.InRange(CourseCheck.Drive(CourseLibrary.Get(id), SpeedClass.Rated).BestLap, 54.5f, 65);
-    [Fact] public void TheHaulTakesSixMinutesAtUnsafe() => Assert.InRange(CourseCheck.Drive(CourseLibrary.Get("haul"), SpeedClass.Unsafe).WinTime, 345, 375);
+    [Theory, MemberData(nameof(LoopIds))] public void LapTakesNearlyAMinuteAtRated(string id) => Assert.InRange(CourseCheck.Drive(CourseLibrary.Get(id), SpeedClass.Rated).BestLap, 46.5f, 57);
+    [Fact] public void TheHaulTakesFiveAndAHalfMinutesAtUnsafe() => Assert.InRange(CourseCheck.Drive(CourseLibrary.Get("haul"), SpeedClass.Unsafe).WinTime, 322, 350);
 
     [Theory, MemberData(nameof(Branches))] public void BranchIsWorthItButNotEverything(string id, int branch)
     {
         var c = CourseLibrary.Get(id); var cls = c.Routes[branch].MinClass;
         float gain = CourseCheck.DriveBranch(c, branch, false, cls).Time - CourseCheck.DriveBranch(c, branch, true, cls).Time;
+        // This drive has no pads. A turbo pad on the way also pushes, and that much ground is part of what the branch is worth.
+        if (c.Pads.Any(p => p.Route == branch && p.Kind == PadKind.Turbo)) gain += Tuning.SurgePad * Tuning.SurgeBoost;
         // A gentle short cut may be worth a tenth if it also carries a pick-up.
         Assert.InRange(gain, c.Pads.Any(p => p.Route == branch) ? .1f : .15f, id == "haul" ? 2.1f : 1.6f);
     }

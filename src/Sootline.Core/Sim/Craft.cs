@@ -48,6 +48,9 @@ public sealed class Craft
 
     // Systems
     public float TurboTank = Tuning.TurboTank, ShieldTank = Tuning.ShieldTank, Hull = Tuning.Hull;
+    /// <summary>Seconds left of a free push, and seconds until a vent can touch this craft again.</summary>
+    public float Surge, VentRest;
+    public bool Boosting => TurboOn || Surge > 0;
     public bool TurboOn, ShieldUp; public float ShieldAge = 99;
     /// <summary>True after the shield runs dry, until the button is released.</summary>
     public bool ShieldLocked;
