@@ -151,3 +151,8 @@
 | 2026-12-30 | A second copy of the game says so and closes | Two would write over each other's saves without a word. |
 | 2026-12-30 | A file another program holds is left alone for the whole run, settings and controls too | A locked file is not a damaged one. |
 | 2026-12-30 | No published release candidate. The pull request for 1.0.0 rehearses the release | The owner has to make every tag by hand. One click is enough if the steps have run before. |
+| 2026-12-30 | Test version: vents in the Stacks burn on the race clock | The Stacks had no idea of their own beyond racing, and the longest quiet stretches. A clock is fair: everyone can learn it, and it is the same in all views. |
+| 2026-12-30 | Test version: a vent slows but breaks nothing and leaves no mark. Close beside the flame gives a push | A hazard with nobody to blame must not start a grudge. The push makes it a choice, not only a trap. |
+| 2026-12-30 | Test version: turbo pads, landed hits and vents give a short push that uses no tank | Turbo ran for 5% of a race, so speed hardly ever changed. |
+| 2026-12-30 | Test version: less blur, wider lens | A study of racing games found that a wider view looks faster and strong blur looks slower. |
+| 2026-12-30 | Test version: Hounds follow the road until 70 m from their target, was 110 | At the new speeds they cut bends and hit the wall. |

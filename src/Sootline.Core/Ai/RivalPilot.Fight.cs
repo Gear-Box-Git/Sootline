@@ -26,7 +26,7 @@ public sealed partial class RivalPilot
         for (int j = 0; j < _n; j++)
         {
             if (j == _i || _out[j] || _down[j] || Friend(j) || !_board.Open(_i, j)) continue;
-            float d = _ds[j], feud = Feud(j), want = Profile.Vengeance * feud * 1.5f;
+            float d = _ds[j], feud = Feud(j), want = (.15f + Profile.Vengeance * 1.4f) * feud;
             if (armed && d is > 6 and < 260) want += Profile.Aggression * (1 - d / 300) + (_sim.Craft[j].Place == 1 ? .12f : 0);
             else if (slammer && MathF.Abs(d) < 25) want += Profile.Slam * .7f;
             else continue;
@@ -73,7 +73,8 @@ public sealed partial class RivalPilot
     {
         // The quarry if it is in front of the barrel, otherwise whoever is, if that is fair game.
         var me = _me; var kind = me.Shot(0); int q = kind == PadKind.Hound ? _sim.HoundTarget(me) : InSights();
-        if (q < 0 || Friend(q) || !_board.Open(_i, q)) return false;
+        // Rivals reload fast enough to hit twice, so even the hunter lets a victim breathe.
+        if (q < 0 || Friend(q) || !_board.Open(_i, q) || _board.Resting(q)) return false;
         float d = _ds[q];
         // Nobody respects a shot that cannot be answered, except the reckless. Judge the seconds it leaves, not the metres: a shooter on turbo closes much faster.
         float gain = MathF.Max(me.ForwardSpeed, _sim.TopSpeed * .5f) - _spd[q], full = (kind == PadKind.Hound ? Tuning.HoundSpeed : Tuning.SlugSpeed) * me.Stats.Rockets;
@@ -153,7 +154,7 @@ public sealed partial class RivalPilot
             if (!_board.Open(_i, j)) return false;            // nor pile on
             if (l2 > reach * reach || _shield[j] || _shaken[j]) continue;
             crowd++;
-            float w = Profile.Slam * .8f + Profile.Vengeance * MathF.Min(2, Feud(j)) * .5f + (j == _board.Quarry(_i) ? .15f : 0);
+            float w = Profile.Slam * .8f + (.12f + Profile.Vengeance * .4f) * MathF.Min(2, Feud(j)) + (j == _board.Quarry(_i) ? .15f : 0);
             // Best with a wall right behind them: the shove carries about nine metres, and the wall does the rest.
             if (WallBehind(j)) w += .3f + Profile.Slam * .15f;
             if (w > want) { want = w; near = j; }

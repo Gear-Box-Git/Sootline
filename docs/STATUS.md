@@ -2,6 +2,15 @@
 
 Read this first when resuming. Newest at the top.
 
+## Test version 1.1.0-test.1 (branch only, not on main)
+- Made because the owner played 1.0.0 and found it slow and not action-packed enough. The owner decides whether any of it goes to main.
+- Its saves are in `%APPDATA%\Sootline Test` and its folder is `Sootline Test`. Undo both, and the name in `project.godot`, before a merge.
+- Measured with an average driver in Rated, 54 races, before and after. Longest time in the Stacks with nothing happening to the player: 69 s, now 45 s. Rockets fired by the player there: 1.3, now 3.9. A race: 181 s, now 159 s.
+- Open: races are 20 s short of the three minutes in the brief. Longer courses or a fourth lap would fix it. Not done, to keep the test small.
+- Open: goals, prices and rival levels were not balanced again. The tables in `BALANCE.md` and the times in `COURSES.md` belong to 1.0.0.
+- Open: lap 2 on open water throws craft about as often as lap 3 at the new speeds. Only the time in the air still grows.
+- Open: nobody has driven it with a pad.
+
 ## 2026-12-30
 - All work is merged. 459 rule tests pass, all 24 automatic playthroughs pass, and the Windows download runs on a clean cloud PC, folder names beyond ASCII included.
 - Two fresh audits of 1.0.0-rc.1 found three serious faults. All are fixed, and the walks now cover them. A save that another program held for a moment is opened later and never written over. Leaving a party duel leads back to its page, which answers again. The ending pictures stand on a calm sea, not under a hill of water.

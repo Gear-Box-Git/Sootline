@@ -40,6 +40,10 @@ public partial class FxDirector
             float left = _sim.VentIn(i); if (left > Tuning.VentWarn) continue;
             VentAt(i, out var p, out var up); if (!Near(p, 420)) continue;
             float k = left > 0 ? 1 - left / Tuning.VentWarn : 1; Pool(p, up, 5.5f, A(new(2.4f, .75f, .16f), .25f + .75f * k), 2); Halo(p + up * (.6f + 2.4f * k), 2 + 3 * k, A(new(1.8f, .7f, .2f), .5f * k));
+            if (left > 0) continue;
+            // A standing column, so the flame reads as a wall from far off and does not depend on how many particles the quality allows.
+            float rise = Mathf.Clamp(-left * 7, 0, 1) * Mathf.Clamp((Tuning.VentBlow + left) * 5, 0, 1), dim = Settings.ReducedFlash ? .25f : .45f;
+            for (int n = 0; n < 6; n++) Halo(p + up * (1 + 1.9f * n) * rise, (5.6f - .45f * n) * (.92f + .08f * Mathf.Sin(_now * 9 + n * 2 + i)), A(new(2.2f, .85f - .06f * n, .2f), dim * rise * (1 - .11f * n)));
         }
     }
 }

@@ -69,8 +69,8 @@ public static class Furniture
             foreach (float s in new[] { -1f, 1 })
             {
                 float lat = s * (f.Half + .55f); if (Corridor.Inside(c.Course, SpeedClass.Unlicensed, r.Id, f.Pos + f.Right * lat, 1f, out _)) continue;
-                Vector3 u = f.Up.G(), foot = On(f, lat, 1.3f); c.Kit.Beam(foot, foot + u * 2.1f, .13f, Steel, .5f, Reach.Mid);
-                c.Kit.Lamp(foot + u * 1.85f, new Basis(f.Right.G(), u, -f.Fwd.G()), new(.2f, .5f, .2f), works ? new(.8f, .92f, 1) : new(1, .62f, .25f), 1.6f, Reach.Mid);
+                Vector3 u = f.Up.G(), foot = On(f, lat, 1.3f); c.Kit.Beam(foot, foot + u * 2.8f, .2f, Steel, .5f, Reach.Mid);
+                c.Kit.Lamp(foot + u * 2.35f, new Basis(f.Right.G(), u, -f.Fwd.G()), new(.28f, .9f, .28f), works ? new(.8f, .92f, 1) : new(1, .62f, .25f), 2.6f, Reach.Mid);
             }
         }
     }

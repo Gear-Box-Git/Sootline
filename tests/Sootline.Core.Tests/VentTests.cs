@@ -40,6 +40,21 @@ public class VentTests
             }
         }
     }
+    [Fact] public void VentsAreSeenInTime()
+    {
+        // From 120 m back, over a second at full speed, neither a crest nor a bend may hide the glow.
+        var bad = new List<string>();
+        foreach (var c in CourseLibrary.Ids.Select(CourseLibrary.Get)) foreach (var v in c.Vents)
+            {
+                var from = c.Main.At(MathX.Wrap(v.S - 120, c.LapLength)); var to = c.Main.At(v.S); var a = from.Pos + from.Up * 4; var b = to.Pos + to.Right * v.Lat + to.Up * 2;
+                for (float k = .05f; k < 1; k += .05f)
+                {
+                    var p = a + (b - a) * k; var f = c.Main.At(c.Main.Project(p, MathX.Wrap(v.S - 120 * (1 - k), c.LapLength))); var d = p - f.Pos;
+                    if (System.Numerics.Vector3.Dot(d, f.Up) < .3f || MathF.Abs(System.Numerics.Vector3.Dot(d, f.Right)) > f.Half + 1) { bad.Add($"{c.Id} {v.S}"); break; }
+                }
+            }
+        Assert.True(bad.Count == 0, string.Join(", ", bad));
+    }
     [Fact] public void ALandedSlamPushesTheOneWhoSlammed()
     {
         var sim = Bench.Sim("stacks1"); var a = sim.Put(0, 3300, -3); sim.Put(1, 3300, 3); a.TurboTank = 0; var l = sim.Go(.5f, (i, x) => x with { Slam = i == 0 }, lane: i => i == 0 ? -3 : 3);

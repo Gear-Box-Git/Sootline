@@ -98,6 +98,9 @@ A dog-bone in heavy swell (1.35). The two lanes run 190 m apart through the pinc
 - A branch lies in the main road's surface up to `Route.JoinIn` and again from `Route.JoinOut`. Skip its mesh where it overlaps the main road, and open the main barrier between `MainStart` and `MainIn`, and between `MainOut` and `MainEnd`.
 - Gates at the same S are alternatives. Passing any one counts.
 
+## Vents (test version)
+The three Stacks courses have burning vents, `.Vent(S, lat, phase)`. Each blows every 6 s for 1.2 s. `VentTests` keeps them on clear road, away from pads and in sight from 120 m.
+
 ## Making or changing a course
 Use `Corner` (rounded polygon vertex), `Via` (height and width on a straight) and `Cut` (alternate route across a corner). Then:
 
