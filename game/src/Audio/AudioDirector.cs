@@ -191,6 +191,9 @@ public partial class AudioDirector(RaceView race) : Node
             case Ev.Wrecked: if (them != null) { Own(them, Sfx.Wreck, 1, 3); Sound.Duck(9, .8f); } else Out(Sfx.Wreck, pos, .9f, 55, 2); break;
             case Ev.Rejoined or Ev.Reset: Either(Sfx.Rejoin, e.A, -1, pos, 1, .35f, 16); break;
             case Ev.TurboOn: Either(Sfx.TurboOn, e.A, -1, pos, 1, .5f, 18, 2, 0); break;
+            case Ev.Surge: Either(Sfx.TurboOn, e.A, -1, pos, .9f, .35f, 18, 2, 1.18f); break; // the turbo's own voice, a little higher: same kind of push, not the tank
+            case Ev.VentBlow: Out(Sfx.ExplodeFar, pos, .8f, 45, 1, 1.25f); break;
+            case Ev.VentHit: if (them != null) { Own(them, Sfx.Burst, .8f, 3); them.Threat = 1; Sound.Duck(5, .3f); } else Out(Sfx.Burst, pos, .4f, 25); break;
             case Ev.TurboEmpty: if (me != null) Own(me, Sfx.TurboOff); break; // a rival's empty tank is theirs to know
             case Ev.ShieldUp: Either(Sfx.ShieldUp, e.A, -1, pos, 1, .5f, 14); break;
             case Ev.ShieldEmpty: Either(Sfx.ShieldEmpty, e.A, -1, pos, 1, .5f, 16); break;
@@ -253,8 +256,8 @@ public partial class AudioDirector(RaceView race) : Node
         {
             var c = craft[i]; var m = _motors[i]; var own = EarOf(i); var pos = _race.Visuals[i].Shown.Origin; var e = own ?? Nearest(pos, out _);
             bool dead = c.State is CraftState.Wrecked or CraftState.Eliminated; float r = Math.Clamp(c.Speed / top, 0, 1.4f), k = 1 - MathF.Exp(-7 * dt);
-            m.Rev = Mathf.MoveToward(m.Rev, 0, dt * 1.1f); m.Rpm = Mathf.Lerp(m.Rpm, dead ? 0 : Math.Max(r, m.Rev) + (c.Airborne ? .07f : 0) + (c.TurboOn ? .09f : 0) + (c.State == CraftState.Spinning ? .25f * MathF.Sin(_now * 9) : 0), k);
-            m.Load = Mathf.Lerp(m.Load, dead ? 0 : c.TurboOn ? 1.25f : .4f + .6f * Math.Max(c.Input.Accel, m.Rev), k);
+            m.Rev = Mathf.MoveToward(m.Rev, 0, dt * 1.1f); m.Rpm = Mathf.Lerp(m.Rpm, dead ? 0 : Math.Max(r, m.Rev) + (c.Airborne ? .07f : 0) + (c.Boosting ? .12f : 0) + (c.State == CraftState.Spinning ? .25f * MathF.Sin(_now * 9) : 0), k);
+            m.Load = Mathf.Lerp(m.Load, dead ? 0 : c.Boosting ? 1.25f : .4f + .6f * Math.Max(c.Input.Accel, m.Rev), k);
             int rank = 0; if (own == null) for (int j = 0; j < craft.Length; j++) if (j != i && EarOf(j) == null && (_near[j] < _near[i] || (_near[j] == _near[i] && j < i))) rank++;
             float g = own != null ? .74f * _split : rank < Heard ? .62f * Fall(_near[i], 15) * (rank < 3 ? 1 : .7f) : 0; if (c.State is CraftState.Eliminated or CraftState.Waiting) g = 0;
             float rp = m.Rpm, pitch = (.42f + .58f * MathF.Pow(Math.Max(rp, 0), .85f)) * (own == null ? Doppler(pos, c.Vel.G(), e) : 1 - .035f * MathF.Abs(c.Steer) + .012f * MathF.Sin(_now * .9f + i)); m.Pitch = Mathf.Lerp(m.Pitch, pitch, 1 - MathF.Exp(-14 * dt));
@@ -277,7 +280,7 @@ public partial class AudioDirector(RaceView race) : Node
         Loop(e, L.Scrape, _scrape[c.Index] > .3f ? .35f + .5f * Math.Min(r, 1) : 0, .7f + .45f * r, 16, dt);
         Loop(e, L.Wake, wet && !c.Airborne ? Math.Clamp(r, 0, 1) : 0, .75f + .4f * r, 9, dt);
         Loop(e, L.Shield, c.ShieldUp ? 1 : 0, .85f + .15f * c.ShieldTank / Math.Max(.1f, c.ShieldCapacity), 12, dt);
-        Loop(e, L.Turbo, c.TurboOn ? 1 : 0, .85f + .2f * r, 10, dt);
+        Loop(e, L.Turbo, c.TurboOn ? 1 : c.Surge > 0 ? .8f : 0, .85f + .2f * r, 10, dt);
         Warn(e, dt);
     }
     void Loop(Ear e, L which, float want, float pitch, float speed, float dt)

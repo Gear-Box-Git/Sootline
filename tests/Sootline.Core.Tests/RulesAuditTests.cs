@@ -38,7 +38,7 @@ public class RulesRaceTests
     }
     static (RaceSim, List<(float t, RaceEvent e)>) Shot(Func<RaceSim, Rocket, bool> raise)
     {
-        var sim = Bench.Sim("stacks1"); var a = sim.Put(0, 3750); sim.Put(1, 3850); a.TryLoad(PadKind.Hound); bool up = false;
+        var sim = Bench.Sim("stacks1"); var a = sim.Put(0, 3300); sim.Put(1, 3400); a.TryLoad(PadKind.Hound); bool up = false;
         var l = sim.Go(6, (i, x) => { if (i == 0) return x with { Fire = true }; up |= sim.Rockets.Exists(r => !r.Reflected && raise(sim, r)); return x with { Shield = up }; }); return (sim, l);
     }
     [Fact] public void AShieldHeldAbsorbsAndARaiseInTheLastFifthReturnsTheRocket()

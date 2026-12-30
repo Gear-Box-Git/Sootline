@@ -101,6 +101,7 @@ public partial class Hud : Control
             case Ev.ChargeBurst when byMe: Note(e.B, "could not lose your charge", false); break;
             case Ev.Wrecked when toMe: _centre.WreckedBy = e.A; break;
             case Ev.Wrecked when byMe: Note(e.B, "is wrecked", false); break;
+            case Ev.VentHit when toMe: Warn("Burned by a vent. Pass beside the flame"); break;
             case Ev.Reset when byMe: Warn("Back on course"); break;
             case Ev.GateMissed when byMe: Warn("Gate missed. You are slowed"); break;
             case Ev.Finished when byMe: _centre.Finish(); break;

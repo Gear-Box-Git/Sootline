@@ -4,9 +4,13 @@ Race patched-up cargo craft through a dying industrial city, and settle every sc
 A hover combat racer for one to four players on one screen. It plays offline, needs no account and collects no data.
 
 
+THIS IS A TEST VERSION
+It is faster and busier than 1.0.0. It keeps its own saves and settings and can stand beside the normal game.
+
+
 START
-1. Unpack the whole zip into a folder of your own, for example Documents\Sootline. Do not start the game from inside the zip.
-2. Open the folder Sootline and start Sootline.exe. Keep the files beside it where they are. Nothing else has to be installed.
+1. Unpack the whole zip into a folder of your own, for example Documents. Do not start the game from inside the zip.
+2. Open the folder "Sootline Test" and start Sootline.exe. Keep the files beside it where they are. Nothing else has to be installed.
 
 "Windows protected your PC": the game is not signed with a paid certificate, so Windows does not know who made it and shows this blue notice the first time. Choose "More info", then "Run anyway". Only do that with a copy from the project's own page:
   https://github.com/Gear-Box-Git/Sootline/releases
@@ -54,7 +58,7 @@ Under Settings, on the pages Comfort, Driving and Controls. The first launch ask
 
 YOUR FILES
 Paste this into the address bar of the Explorer:
-  %APPDATA%\Sootline
+  %APPDATA%\Sootline Test
 - saves          seasons, crews and ghosts. The game keeps three older copies of each save by itself.
 - settings.json  settings
 - input.json     buttons and keys

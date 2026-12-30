@@ -7,6 +7,7 @@ public partial class FxDirector
 {
     public void On(in RaceEvent e)
     {
+        if (e.Kind == Ev.VentBlow) { OnVent(e); return; }
         if (e.A < 0 && e.B < 0) return;
         switch (e.Kind)
         {
@@ -22,7 +23,8 @@ public partial class FxDirector
             case Ev.SlamHit: { var c = _sim.Craft[e.B]; Ground(c); var n = (c.Pos - _sim.Craft[e.A].Pos).G().Normalized(); Scatter(c.Pos.G() - n * 2.2f, c.Vel.G(), n, 34, 1); Flecks(e.B, c.Pos.G() - n * 2, c.Vel.G(), 14); break; }
             case Ev.Wrecked: OnWreck(e); break;
             case Ev.Rejoined or Ev.Reset: OnRejoin(e); break;
-            case Ev.TurboOn: OnTurbo(e); break;
+            case Ev.TurboOn or Ev.Surge: OnTurbo(e); break;
+            case Ev.VentHit: { var c = _sim.Craft[e.B]; Ground(c); var v = c.Vel.G(); for (int i = N(26); i > 0; i--) Spark(c.Pos.G() + Dir() * 1.5f, v * R(.5f, .9f) + Dir() * 12 + Vector3.Up * 6, R(.3f, .8f), .05f, .05f, Hot); for (int i = N(8); i > 0; i--) Smoke(c.Pos.G() + Dir(), v * R(.4f, .8f) + Dir() * 4, R(.7f, 1.3f), 1, 1.8f, A(Soot, .6f), .4f); break; }
             case Ev.StrikeWarn: OnStrikeWarn(e); break;
             case Ev.Strike: OnStrike(e); break;
             case Ev.ChargePassed: OnPassed(e); break;
@@ -40,7 +42,7 @@ public partial class FxDirector
     public void Tick()
     {
         _quality = Settings.Quality switch { 0 => .45f, 1 => .75f, _ => 1f };
-        TickShields(); TickRockets(); TickStorm(); TickWater();
+        TickShields(); TickRockets(); TickStorm(); TickWater(); TickVents();
         foreach (var c in _sim.Craft) if (c.State is not (CraftState.Eliminated or CraftState.Waiting) && Near(c.Pos.G(), 360)) TickCraft(c);
     }
 
@@ -120,7 +122,7 @@ public partial class FxDirector
                 if (R() < .35f) Smoke(p - n * 2.2f, v * .6f + n * 3, .8f, .5f, 2.2f, A(Grey, .4f), .2f);
             }
         }
-        if (c.TurboOn)
+        if (c.Boosting)
         {
             // Heat streaks stream off the nozzles and past the hull.
             for (int i = 0; i < 2; i++) { var o = r * R(-2.6f, 2.6f) + u * R(-.6f, 1.2f); Line(p + o - f * R(3, 5), v * .62f, R(2.5f, 6), .26f, .05f, A(Mul(s.Flame, 1.5f), .75f)); }

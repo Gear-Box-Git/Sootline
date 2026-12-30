@@ -107,10 +107,20 @@ public sealed partial class RivalPilot
             if (ps[i].Route != me.RouteId) continue;
             float d = loop ? MathX.LoopDelta(me.S, ps[i].S, line.Route.Length) : ps[i].S - me.S;
             if (d < v * .12f || d > 190 || _sim.PadTimers[i] > d / v) continue;
-            if (ps[i].Kind == PadKind.Turbo ? me.TurboCapacity - me.TurboTank < .5f : me.ShotCount >= Tuning.MaxShots) continue;
+            if (ps[i].Kind == PadKind.Turbo ? me.Surge > .4f : me.ShotCount >= Tuning.MaxShots) continue;
             pad[pads] = i; padD[pads++] = d;
             Lane(ps[i].Lat - line.Near(me.S + d).Y * _blend);
         }
+
+        // Vents that will be blowing as we get there. The gap beside the flame gives a push, so skilled drivers brush past it.
+        int vents = 0; Span<int> vent = stackalloc int[4]; Span<float> ventD = stackalloc float[4]; var vs = _sim.Course.Vents;
+        if (me.RouteId == 0 && _sim.Config.Weapons)
+            for (int i = 0; i < vs.Length && vents < 4; i++)
+            {
+                float d = loop ? MathX.LoopDelta(me.S, vs[i].S, line.Route.Length) : vs[i].S - me.S; if (d < 2 || d > v * 2.2f) continue;
+                float then = _sim.VentIn(i, d / v); if (then > .35f && then < Tuning.VentPeriod - Tuning.VentBlow - .15f) continue;
+                vent[vents] = i; ventD[vents++] = d; float mid0 = vs[i].Lat - line.Near(me.S + d).Y * _blend; Lane(mid0 - 6.5f); Lane(mid0 + 6.5f);
+            }
 
         // Do not sit on someone's exhaust: ease off until there is a lane.
         for (int j = 0; j < _n; j++)
@@ -163,6 +173,11 @@ public sealed partial class RivalPilot
                 if (miss > 2.6f || MathF.Abs(o - _off) > padD[k] * .13f * (1 - .7f * busy) + 1.5f) continue;
                 float worth = pd.Kind == PadKind.Turbo ? 9 * _drive : (2.2f + 5.5f * Profile.Greed) * (me.ShotCount == 0 ? 1.2f : .75f);
                 cost -= worth * (1 - miss * .12f);
+            }
+            for (int k = 0; k < vents; k++)
+            {
+                ref readonly var at = ref line.Near(me.S + ventD[k]); float miss = MathF.Abs(Math.Clamp(at.Y * _blend + o, at.Lo, at.Hi) - vs[vent[k]].Lat);
+                if (miss < Tuning.VentRadius + 1.2f) cost += 9 * _drive; else if (miss < Tuning.VentNear - 1) cost -= 2.5f * _drive;
             }
             if (water) cost += Sea(line, o, v);
             cost += _rng.Next() * (1 - _drive) * 1.6f;

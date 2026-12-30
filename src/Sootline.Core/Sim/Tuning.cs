@@ -9,7 +9,7 @@ public static class Tuning
     public const float DialKmh = 9.2f;
 
     // Class top speeds in m/s: Rated, Overdue, Unsafe, Unlicensed.
-    public static readonly float[] ClassSpeed = [80f, 91f, 102f, 114f];
+    public static readonly float[] ClassSpeed = [92f, 102f, 110f, 118f];
     /// <summary>Share of the Speed stat that reaches top speed.</summary>
     public const float EngineShare = .25f;
     public const float Accel = 34f, BrakeDecel = 62f, CoastDrag = .22f;
@@ -26,6 +26,10 @@ public static class Tuning
     public const float GripKeep = .55f;
 
     public const float TurboTank = 3f, TurboBoost = .22f, TurboAccel = 30f, TurboPadGain = .8f;
+    /// <summary>A surge is a short free push that needs no tank: from a turbo pad, a rocket or slam that lands, or a vent passed close by. Seconds each lasts. They never add up.</summary>
+    public const float SurgeBoost = .16f, SurgePad = 1f, SurgeHit = .8f, SurgeVent = 1.1f;
+    /// <summary>Vents in the Stacks. Each blows every VentPeriod seconds for VentBlow, and hisses for VentWarn before. Inside VentRadius it hurts, from there to VentNear it pushes.</summary>
+    public const float VentPeriod = 6f, VentWarn = 1.6f, VentBlow = 1.2f, VentRadius = 4f, VentNear = 9.5f, VentReach = 4f, VentSlow = .8f, VentKick = 9f, VentAgain = 2f;
     public const float DraftBoost = .035f, DraftLength = 32f;
 
     public const float ShieldTank = 3f, ShieldRecharge = .22f, ShieldRocketCost = .75f, ShieldMinRaise = .15f, ShieldSlamCost = .4f, ShieldWallCost = .8f;
@@ -39,7 +43,7 @@ public static class Tuning
     public const float SlugLook = 2.2f, HoundLook = .9f, ThreatSpread = 2.5f;
     /// <summary>Seconds after launch in which a rocket slides past anyone it was not fired at. Nobody beside the rail could answer that.</summary>
     public const float RocketArm = .35f;
-    public const float RocketHitRadius = 3.6f, HoundTurn = 2.6f, PadRadius = 3.6f, PadRespawn = 5f;
+    public const float RocketHitRadius = 3.6f, HoundTurn = 2.6f, PadRadius = 3.6f, PadRespawn = 2f;
 
     public const float SlamCooldown = 4f, SlamRadius = 11f, SlamShove = 26f, SlamDamage = 12f, WallSlamDamage = 13f, WallSlamSpeed = 8f, SlamSelfSlow = .985f;
     public const float Hull = 100f, HitDamage = 25f, HitSlowTime = 1.2f, HitSpeedCap = .58f, ProtectTime = 1.5f, HitTurboGift = .6f;

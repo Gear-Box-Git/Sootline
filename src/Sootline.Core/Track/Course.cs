@@ -4,6 +4,8 @@ namespace Sootline.Core;
 public enum PadKind : byte { Slug, Hound, Turbo }
 /// <summary>A pick-up. Lat is metres right of the centre line.</summary>
 public readonly record struct Pad(PadKind Kind, int Route, float S, float Lat);
+/// <summary>A grate in the main road that blows burning gas on a clock. Lat is metres right of the centre line, Phase the share of the period it is ahead.</summary>
+public readonly record struct Vent(float S, float Lat, float Phase);
 /// <summary>Sump gate: pass between Lat-HalfGap and Lat+HalfGap (main route coordinates). Gates at the same S are alternatives: any one of them counts.</summary>
 public readonly record struct BuoyGate(float S, float Lat, float HalfGap);
 /// <summary>Solid upright cylinder: rig legs, tanker hull sections, pylon feet on the course.</summary>
@@ -30,6 +32,7 @@ public sealed class Course
     public Route Main => Routes[0];
     public required int Laps { get; init; }
     public Pad[] Pads { get; init; } = [];
+    public Vent[] Vents { get; init; } = [];
     public BuoyGate[] Gates { get; init; } = [];
     public Obstacle[] Obstacles { get; init; } = [];
     public Landmark[] Landmarks { get; init; } = [];

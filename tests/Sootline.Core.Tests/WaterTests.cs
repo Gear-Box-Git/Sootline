@@ -69,7 +69,7 @@ public class WaterTests
     [Fact] public void ARaceOnWaterStaysControlled()
     {
         var sim = RaceTests.Make(2, "sumptest"); var p = new CruisePilot(); var inp = new CraftInput[8];
-        var leaps = new int[4]; var good = new int[4]; int resets = 0; var vy = new float[8]; var hush = new int[8]; float worst = 0;
+        var leaps = new int[4]; var air = new float[4]; var good = new int[4]; int resets = 0; var vy = new float[8]; var hush = new int[8]; float worst = 0;
         for (int t = 0; t < 60 * 400 && !sim.Over; t++)
         {
             foreach (var c in sim.Craft) { inp[c.Index] = p.Think(sim, c); vy[c.Index] = c.Vel.Y; }
@@ -77,7 +77,7 @@ public class WaterTests
             foreach (var e in sim.Events)
             {
                 if (e.Kind == Ev.Reset) resets++;
-                if (e.Kind == Ev.Landed) { int l = Math.Clamp(sim.Craft[e.A].Lap, 1, 3); leaps[l]++; if (e.Value is >= .35f and <= 1.3f) good[l]++; }
+                if (e.Kind == Ev.Landed) { int l = Math.Clamp(sim.Craft[e.A].Lap, 1, 3); leaps[l]++; air[l] += e.Value; if (e.Value is >= .35f and <= 1.3f) good[l]++; }
                 if (e.Kind is Ev.Bump or Ev.WallHit) { hush[e.A] = t + 20; if (e.B >= 0) hush[e.B] = t + 20; }
             }
             foreach (var c in sim.Craft)
@@ -87,8 +87,9 @@ public class WaterTests
             }
         }
         Assert.All(sim.Results(), r => Assert.True(r.Finished)); Assert.Equal(0, resets);
+        // At this speed every hill throws the craft from lap 2 on, so the growth shows in the time spent in the air.
         // Lap 1 stays down, lap 2 hops, lap 3 leaps from most hills of the lap and lands from nearly all within 1.3 s.
-        Assert.True(leaps[1] <= 8 * 3, $"lap 1 leaps {leaps[1]}"); Assert.True(leaps[2] > leaps[1] && leaps[3] > leaps[2] * 1.4f, $"{leaps[1]} {leaps[2]} {leaps[3]}"); Assert.InRange(leaps[3], 8 * 20, 8 * 36); Assert.True(good[3] > leaps[3] * .85f, $"{good[3]} of {leaps[3]}");
+        Assert.True(leaps[1] <= 8 * 3, $"lap 1 leaps {leaps[1]}"); Assert.True(leaps[2] > leaps[1] && leaps[3] > leaps[2] && air[3] > air[2] * 1.4f, $"leaps {leaps[1]} {leaps[2]} {leaps[3]}, air {air[1]:F0} {air[2]:F0} {air[3]:F0}"); Assert.InRange(leaps[3], 8 * 20, 8 * 36); Assert.True(good[3] > leaps[3] * .85f, $"{good[3]} of {leaps[3]}");
         Assert.True(worst < 150, $"worst vertical acceleration {worst}");
     }
 

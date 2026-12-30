@@ -13,7 +13,7 @@ public sealed class CourseBuilder
 
     readonly string _id, _name, _blurb; readonly Place _place; readonly bool _closed;
     readonly List<Node> _nodes = []; readonly List<Station> _stations = []; readonly List<Range> _kinds = []; readonly List<ZoneRange> _zones = [];
-    readonly List<BranchDef> _branches = []; readonly List<Pad> _pads = []; readonly List<BuoyGate> _gates = [];
+    readonly List<BranchDef> _branches = []; readonly List<Pad> _pads = []; readonly List<Vent> _vents = []; readonly List<BuoyGate> _gates = [];
     readonly List<Func<Route, Obstacle>> _obstacles = []; readonly List<Landmark> _marks = [];
     WaterSpec? _water; int _seed = 7; bool _storm; float _bankGain = 26f; int _laps = 3; float _runoff = 60;
 
@@ -51,6 +51,8 @@ public sealed class CourseBuilder
     /// <summary>A row of pads across the road.</summary>
     public CourseBuilder PadRow(float s, float spacing, params PadKind[] kinds)
     { for (int i = 0; i < kinds.Length; i++) _pads.Add(new(kinds[i], 0, s, (i - (kinds.Length - 1) * .5f) * spacing)); return this; }
+    /// <summary>A burning vent in the road.</summary>
+    public CourseBuilder Vent(float s, float lat, float phase = 0) { _vents.Add(new(s, lat, phase)); return this; }
     public CourseBuilder Gate(float s, float lat, float halfGap) { _gates.Add(new(s, lat, halfGap)); return this; }
     public CourseBuilder Block(float s, float lat, float radius, float height, string look)
     { _obstacles.Add(m => { var f = m.At(s); return new(f.Pos + f.Right * lat, radius, height, look); }); return this; }
@@ -104,7 +106,7 @@ public sealed class CourseBuilder
         }
         return new Course
         {
-            Id = _id, Name = _name, Blurb = _blurb, Place = _place, Routes = [.. routes], Laps = _laps, Pads = [.. _pads],
+            Id = _id, Name = _name, Blurb = _blurb, Place = _place, Routes = [.. routes], Laps = _laps, Pads = [.. _pads], Vents = [.. _vents],
             Gates = [.. _gates.OrderBy(g => g.S)], Obstacles = [.. _obstacles.Select(o => o(main))], Landmarks = [.. _marks],
             Water = _water, SceneSeed = _seed, HasStorm = _storm, Runoff = _runoff
         };

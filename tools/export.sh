@@ -25,5 +25,5 @@ text() { sed -e "s/@VERSION@/$v/g" -e 's/\r$//' -e 's/$/\r/' "$1" >"$2"; }
 text docs/player/README.txt build/windows/README.txt; text CHANGELOG.md build/windows/CHANGELOG.txt; text CREDITS.md build/windows/CREDITS.txt
 for f in README CHANGELOG CREDITS licences/{godot-LICENSE,godot-THIRD-PARTY,dotnet-LICENSE,dotnet-THIRD-PARTY-NOTICES,OFL-BigShouldersStencil,OFL-BarlowCondensed}; do test -s "build/windows/$f.txt" || { echo "missing: $f.txt" >&2; exit 1; }; done
 rm -f build/windows/licences/CREDITS.txt
-say "Zip"; (cd build && rm -f Sootline-*.zip Sootline-*.zip.sha256 && mv windows Sootline && zip -qr "Sootline-$v-windows.zip" Sootline && mv Sootline windows && sha256sum "Sootline-$v-windows.zip" > "Sootline-$v-windows.zip.sha256")
+say "Zip"; (cd build && rm -f Sootline-*.zip Sootline-*.zip.sha256 && mv windows "Sootline Test" && zip -qr "Sootline-$v-windows.zip" "Sootline Test" && mv "Sootline Test" windows && sha256sum "Sootline-$v-windows.zip" > "Sootline-$v-windows.zip.sha256")
 (cd build && sha256sum -c "Sootline-$v-windows.zip.sha256"); ls -la build
