@@ -14,9 +14,10 @@ public sealed class CruisePilot : IPilot
         var f = r.At(s);
         var to = f.Pos + f.Right * lane - me.Pos;
         float ang = MathF.Atan2(System.Numerics.Vector3.Dot(to, me.Right), System.Numerics.Vector3.Dot(to, me.Fwd));
-        float curv = MathF.Abs(r.At(me.S + 60 + me.Speed * .6f).Curvature);
-        float safe = MathF.Sqrt(120f / MathF.Max(1e-4f, curv)) ;
-        float ab = MathX.Clamp01((MathF.Abs(ang) - .16f) * 5);
-        return new CraftInput { Accel = me.Speed > safe * 1.15f ? 0 : 1, Brake = me.Speed > safe * 1.35f ? .6f : 0, Steer = Math.Clamp(ang * 3.6f, -1, 1), AirLeft = ang < 0 ? ab : 0, AirRight = ang > 0 ? ab : 0, Turbo = MathF.Abs(curv) < .002f && me.TurboTank > .5f };
+        // Tightest bend within braking distance, not just at one point ahead.
+        float curv = 0; for (int i = 0; i < 6; i++) curv = MathF.Max(curv, MathF.Abs(r.At(me.S + me.Speed * i * .24f).Curvature));
+        float safe = Handling.CornerSpeed(curv, 1, 1);
+        var (steer, ab) = Handling.Pursue(ang, look, me.Speed, me.Stats.Grip);
+        return new CraftInput { Accel = me.Speed > safe * 1.06f ? 0 : 1, Brake = me.Speed > safe * 1.12f ? .7f : 0, Steer = steer, AirLeft = MathF.Max(0, -ab), AirRight = MathF.Max(0, ab), Turbo = MathF.Abs(curv) < .002f && me.TurboTank > .5f };
     }
 }

@@ -1,0 +1,42 @@
+namespace Sootline.Core;
+
+public static partial class CourseLibrary
+{
+    static Course Works1() => new CourseBuilder("works1", "Long Acre", Place.Works, "One long bend after another. Room to line up a mast, and nowhere to hide from one.").Storm()
+        .Via(.5f, 20, 22).Via(.7f, 20, 22)
+        .Corner(-600, -680, 480, 36, 21).Via(.55f, 56, 20).Corner(660, -960, 150, 40, 21).Via(.5f, 20, 20).Corner(-60, 0, 560, 44, 20)
+        .Via(.42f, 24, 20).Via(.47f, 32, 20).Via(.52f, 24, 20).Corner(579, 908, 86, 30, 19).Via(.5f, 14, 21).Corner(-600, 680, 480, 20, 21)
+        .Cut("Cable Cut", 1270, 1910, 1, 1, 8, SpeedClass.Overdue, (.5f, -100, 38, 105))
+        .Cut("Ridge Line", 2010, 3000, -1, -1, 9, SpeedClass.Rated, (.5f, 0, 62, 200))
+        .PadRow(260, 9, PadKind.Slug, PadKind.Hound, PadKind.Slug).Pad(PadKind.Turbo, 1080, -16).PadRow(1360, 9, PadKind.Hound, PadKind.Slug).PadRow(1900, 9, PadKind.Slug, PadKind.Hound, PadKind.Slug)
+        .Pad(PadKind.Turbo, 2502, -15).Pad(PadKind.Turbo, 520, 0, 2).PadRow(3239, 9, PadKind.Hound, PadKind.Slug, PadKind.Hound).Pad(PadKind.Turbo, 3952, 16).PadRow(4446, 10, PadKind.Slug, PadKind.Slug)
+        .Mark("controlhouse", 60, 52, 28, 0, "Gate Office").Mark("giantpylon", 480, -62, 34).Mark("giantpylon", 760, -62, 34).Mark("lightningarray", 1020, 0, 64, 0, "The Harp").Mark("coolingtower", 1570, -115, 100, 0, "Big Kettle")
+        .Mark("giantpylon", 2300, 75, 40).Mark("giantpylon", 2624, 75, 40, 0, "Long Tom").Mark("coilring", 3189, 0, 60, 0, "First Ring").Mark("transformeryard", 3559, -115, 110, 0, "Hum Yard").Mark("substation", 4495, -90, 80, 0, "Number Four")
+        .Seed(21)
+        .Build();
+    static Course Works2() => new CourseBuilder("works2", "The Coil", Place.Works, "Wound right-handed, twice round and under itself. The charge always comes back.").Storm()
+        .Via(.4f, 20, 19).Via(.6f, 20, 19)
+        .Corner(0, -375, 220, 34, 18).Corner(690, -440, 90, 62, 15).Corner(800, 260, 200, 86, 18).Corner(175, 320, 70, 90, 14)
+        .Corner(200, -130, 165, 68, 18).Corner(540, -170, 165, 46, 18).Via(.25f, 42, 18).Via(.6f, 12, 18).Corner(570, 760, 170, 12, 18).Corner(0, 760, 200, 14, 18)
+        .Cut("Short Circuit", 1531, 2184, 1, 1, 8, SpeedClass.Unsafe)
+        .Cut("Earth Wire", 3752, 4312, 1, 1, 8, SpeedClass.Rated, (.5f, 0, 27, 200))
+        .PadRow(330, 8, PadKind.Slug, PadKind.Hound, PadKind.Slug).Pad(PadKind.Turbo, 948, -14).PadRow(1611, 8, PadKind.Hound, PadKind.Slug).PadRow(2234, 8, PadKind.Slug, PadKind.Turbo, PadKind.Slug)
+        .Pad(PadKind.Turbo, 2883, -14).PadRow(3442, 8, PadKind.Hound, PadKind.Slug, PadKind.Hound).PadRow(4022, 8, PadKind.Slug, PadKind.Hound).Pad(PadKind.Turbo, 235, 0, 2).Pad(PadKind.Turbo, 4702, 14)
+        .Mark("giantpylon", 250, -58, 34).Mark("controlhouse", 639, -62, 28, 0, "Watch Hut").Mark("substation", 1204, -88, 80, 0, "Outer Feed").Mark("transformeryard", 1878, -100, 100, 0, "Cinder Yard")
+        .Mark("coilring", 2194, 0, 52, 0, "Upper Ring").Mark("coolingtower", 2756, 155, 100, 0, "The Core").Mark("lightningarray", 3362, 0, 56, 0, "The Teeth").Mark("coilring", 3702, 0, 52, 0, "Lower Ring").Mark("giantpylon", 4482, -62, 34)
+        .Seed(22)
+        .Build();
+    static Course Works3() => new CourseBuilder("works3", "Spillway", Place.Works, "Climb to the top of the dam, count to three, fall off it.").Storm()
+        .Via(.4f, 20, 18).Via(.65f, 20, 18)
+        .Corner(-60, -420, 260, 40, 17).Corner(150, -1000, 150, 110, 17).Corner(-620, -1000, 150, 110, 17).Via(.25f, 107, 17).Via(.8f, 26, 18).Corner(-640, -160, 200, 24, 18)
+        .Corner(-955, 222, 100, 40, 16).Corner(-700, 680, 150, 20, 17).Via(.34f, 20, 17).Via(.415f, 28, 17).Via(.49f, 20, 17).Corner(-14, 790, 66, 20, 14)
+        .Cut("Gantry Stair", 982, 1532, -1, -1, 8, SpeedClass.Overdue)
+        .Cut("Penstock", 1702, 2212, -1, -1, 8, SpeedClass.Unsafe).BranchSurface(195, 240, SurfaceKind.Gap)
+        .Cut("Switchyard", 2963, 3462, -1, -1, 8, SpeedClass.Rated, (.5f, 0, 22, 200))
+        .PadRow(282, 8, PadKind.Slug, PadKind.Hound, PadKind.Slug).Pad(PadKind.Turbo, 852, 13).PadRow(1622, 7, PadKind.Hound, PadKind.Slug, PadKind.Hound).Pad(PadKind.Turbo, 2122, 13)
+        .PadRow(2602, 8, PadKind.Slug, PadKind.Hound).Pad(PadKind.Turbo, 3228, 12).Pad(PadKind.Slug, 225, 0, 3).PadRow(3632, 7, PadKind.Slug, PadKind.Hound).Pad(PadKind.Turbo, 4209, -12).PadRow(4772, 8, PadKind.Slug, PadKind.Slug)
+        .Mark("lightningarray", 462, 0, 50, 0, "The Comb").Mark("controlhouse", 1272, 58, 28, 0, "Sluice House").Mark("dam", 1622, 0, 460, 0, "Mercy Dam").Mark("giantpylon", 1952, 60, 34).Mark("giantpylon", 2432, 58, 34)
+        .Mark("substation", 2742, -85, 80, 0, "Wet Feed").Mark("transformeryard", 3237, 95, 100, 0, "Switchyard Two").Mark("coilring", 3889, 0, 48).Mark("coolingtower", 4402, 105, 100, 0, "The Urn")
+        .Seed(23)
+        .Build();
+}

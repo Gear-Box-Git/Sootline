@@ -18,7 +18,7 @@ public sealed partial class RaceSim
             float d = Course.Main.Closed && p.Route == 0 ? MathX.LoopDelta(p.S, c.S, Course.LapLength) : c.S - p.S;
             if (MathF.Abs(d) > 2.5f || MathF.Abs(c.Height) > 6) continue;
             bool took = true;
-            if (p.Kind == PadKind.Turbo) c.TurboTank = MathF.Min(c.TurboCapacity, c.TurboTank + Tuning.TurboPadGain); else took = c.TryLoad(p.Kind);
+            if (p.Kind == PadKind.Turbo) c.TurboTank = MathF.Min(c.TurboCapacity, c.TurboTank + Tuning.TurboPadGain); else took = !c.Salvage && c.TryLoad(p.Kind);
             if (took) { PadTimers[i] = Tuning.PadRespawn; Emit(Ev.PadTaken, c.Index, v: (int)p.Kind, pos: c.Pos, c: i); }
         }
 
@@ -44,14 +44,18 @@ public sealed partial class RaceSim
 
     void Fire(Craft c)
     {
-        var k = c.TakeShot(); c.FireCd = Tuning.FireCooldown;
+        var k = c.TakeShot(); Launch(c, k, k == PadKind.Hound ? HoundTarget(c) : SlugTarget(c));
+    }
+    void Launch(Craft c, PadKind k, int aim)
+    {
+        c.FireCd = Tuning.FireCooldown;
         float baseSpeed = MathF.Max(c.ForwardSpeed, TopSpeed * .5f);
-        var r = new Rocket
+        var r = new Rocket(Craft.Length)
         {
             Id = _nextRocket++, Kind = k, Owner = c.Index, Pos = c.Pos + c.Fwd * 4.5f, RouteId = c.RouteId, S = c.S, Lat = c.Lat,
-            Vel = c.Fwd * (baseSpeed + (k == PadKind.Slug ? Tuning.SlugSpeed : Tuning.HoundSpeed) * c.Stats.Rockets)
+            Vel = c.Fwd * (baseSpeed + Tuning.RocketDrop), Top = baseSpeed + (k == PadKind.Slug ? Tuning.SlugSpeed : Tuning.HoundSpeed) * c.Stats.Rockets, Burn = k == PadKind.Slug ? Tuning.SlugBurn : Tuning.HoundBurn
         };
-        r.Target = k == PadKind.Hound ? HoundTarget(c) : SlugTarget(c);
+        r.Target = r.Aim = aim;
         Rockets.Add(r); Emit(Ev.Fired, c.Index, r.Target, (int)k, r.Pos, r.Id);
     }
     /// <summary>Nearest rival ahead by race distance on this lap. Public so the HUD can show the lock.</summary>
@@ -60,7 +64,7 @@ public sealed partial class RaceSim
         int best = -1; float bd = Tuning.HoundRange; float L = Course.LapLength; float s = Course.Routes[c.RouteId].ToMain(c.S);
         foreach (var o in Craft)
         {
-            if (o == c || !o.Active || SameTeam(c, o)) continue;
+            if (o == c || !o.Fair || SameTeam(c, o)) continue;
             float os = Course.Routes[o.RouteId].ToMain(o.S);
             float d = Course.Main.Closed ? MathX.LoopDelta(s, os, L) : os - s;
             if (d > 4 && d < bd) { bd = d; best = o.Index; }
@@ -72,12 +76,33 @@ public sealed partial class RaceSim
         int best = -1; float bd = 260;
         foreach (var o in Craft)
         {
-            if (o == c || !o.Active) continue;
+            if (o == c || !o.Fair) continue;
             var d = o.Pos - c.Pos; float a = Vector3.Dot(d, c.Fwd);
             if (a < 3 || a > bd) continue;
             if (MathF.Abs(Vector3.Dot(d, c.Right)) < 4 + a * .03f) { bd = a; best = o.Index; }
         }
         return best;
+    }
+    /// <summary>Party payback pays in turbo. The rules layer calls this right after Tick, so races stay deterministic.</summary>
+    public void GiftTurbo(int craft, float seconds) { var c = Craft[craft]; if (c.Active) c.TurboTank = MathF.Min(c.TurboCapacity, c.TurboTank + seconds); }
+    float _quiet; int _drills;
+    /// <summary>
+    /// Nobody can learn the shield without a rocket on the way. From lap 2 on, when none has come for a while, the nearest rival behind on a clear road sends a
+    /// Hound: it is seen coming and always arrives, so there is time to answer it. It stops once two have been answered.
+    /// </summary>
+    void StepDrill(Craft me, float dt)
+    {
+        foreach (var e in Events) if (e.Kind is Ev.RocketReflected || e.Kind == Ev.RocketBlocked && e.Value == 0) if (e.A == me.Index) _drills += 2;
+        foreach (var r in Rockets) if (r.Impact[me.Index] < Rocket.Never) { _quiet = 0; return; }
+        if (me.Lap < 2 || me.State != CraftState.Racing || me.Protect > 0 || me.HitSlow > 0 || _drills >= Tuning.DrillShots || (_quiet += dt) < Tuning.DrillQuiet) return;
+        Craft? by = null; float gap = Tuning.DrillFar;
+        foreach (var o in Craft)
+        {
+            if (o == me || o.State != CraftState.Racing || o.Charged || o.ShieldUp || o.FireCd > 0 || o.RouteId != me.RouteId || SameTeam(o, me)) continue;
+            float d = Course.Main.Closed && me.RouteId == 0 ? MathX.LoopDelta(o.S, me.S, Course.LapLength) : me.S - o.S; if (d > Tuning.DrillNear && d < gap && Vector3.Dot(o.Fwd, me.Fwd) > .985f && Vector3.Dot(o.Fwd, Vector3.Normalize(me.Pos - o.Pos)) > .985f && HoundTarget(o) == me.Index) { gap = d; by = o; }
+        }
+        if (by == null) return;
+        _quiet = 0; _drills++; Launch(by, PadKind.Hound, me.Index);
     }
     static bool SameTeam(Craft a, Craft b) => a.Team >= 0 && a.Team == b.Team;
 
@@ -88,29 +113,30 @@ public sealed partial class RaceSim
             var r = Rockets[i]; r.Age += dt;
             var route = Course.Routes[r.RouteId];
             float speed = r.Vel.Length(); var dir = r.Vel / speed;
-            Craft? t = r.Target >= 0 ? Craft[r.Target] : null;
-            if (t != null && !t.Active) { r.Target = -1; t = null; }
-            r.TimeToTarget = 99;
+            Craft? t = r.Aim >= 0 ? Craft[r.Aim] : null;
+            if (t != null && !t.Fair) { r.Aim = -1; t = null; }
+            r.Target = r.Kind == PadKind.Hound ? r.Aim : -1; r.TimeToTarget = 99; if (r.Kind == PadKind.Hound && t != null) r.Top = MathF.Max(r.Top, t.Speed + Tuning.HoundSpeed * .75f);
+            if (r.Burn <= 0) speed = MathF.Max(speed, r.Top); else speed = MathF.Max(speed, MathF.Min(r.Top, speed + r.Burn * dt));
             if (t != null)
             {
                 var to = t.Pos - r.Pos; float dist = to.Length();
                 float closing = Vector3.Dot(r.Vel - t.Vel, to / MathF.Max(.1f, dist));
-                if (closing > 5) r.TimeToTarget = dist / closing;
+                float gain = MathF.Max(0, r.Top - speed); if (closing + gain > 5 && r.Kind == PadKind.Hound) r.TimeToTarget = Flight.Time(dist - 2.5f, MathF.Max(0, closing), MathF.Max(0, closing) + gain, r.Burn);
                 if (r.Kind == PadKind.Hound)
                 {
-                    speed = MathF.Max(speed, t.Speed + Tuning.HoundSpeed * .75f);
                     Vector3 want;
-                    if (dist < 110) want = Vector3.Normalize(to + t.Vel * MathF.Min(.4f, dist / speed));
+                    if (dist < 110) want = MathX.SafeNormalize(to + t.Vel * MathF.Min(.4f, dist / speed), dir);
                     else
                     {
                         // Follow the road toward the target instead of cutting through buildings.
                         float ahead = r.Reflected && Vector3.Dot(to, route.At(r.S).Fwd) < 0 ? -30 : 30;
-                        var g = route.At(r.S + ahead); want = Vector3.Normalize(g.Pos + g.Right * MathX.Lerp(r.Lat, t.Lat, .5f) + g.Up * 1.4f - r.Pos);
+                        var g = Ahead(r, t, ahead); want = Vector3.Normalize(g.Pos + g.Right * MathX.Lerp(r.Lat, t.Lat, .5f) + g.Up * 1.4f - r.Pos);
                     }
                     float maxTurn = Tuning.HoundTurn * dt * (dist < 110 ? 1.6f : 2.5f), ang = MathF.Acos(Math.Clamp(Vector3.Dot(dir, want), -1, 1));
                     if (ang > 1e-4f) dir = ang <= maxTurn ? want : MathX.SafeNormalize(Vector3.Lerp(dir, want, maxTurn / ang), want);
                 }
             }
+            FindThreatened(r, dir, speed);
             // Hug the surface
             r.S = route.Project(r.Pos, r.S);
             var f = route.At(r.S); r.Lat = Vector3.Dot(r.Pos - f.Pos, f.Right);
@@ -133,13 +159,53 @@ public sealed partial class RaceSim
             if (wall || r.Age > Tuning.RocketLife) { r.Dead = true; Emit(Ev.RocketExpired, r.Owner, v: wall ? 1 : 0, pos: r.Pos, c: r.Id); Rockets.RemoveAt(i); }
         }
     }
+    /// <summary>
+    /// Works out who this rocket can really meet and warns each of them, whoever it was meant for. Every craft is carried forward along its own road to the
+    /// moment the rocket draws level. Those whose gap could be small enough are in its path, up to the first one it cannot miss: that one stops it.
+    /// </summary>
+    void FindThreatened(Rocket r, Vector3 dir, float speed)
+    {
+        bool hound = r.Kind == PadKind.Hound; float stop = hound ? MathF.Min(r.TimeToTarget, Tuning.HoundLook) : Tuning.SlugLook, likely = 1e9f; int best = r.Target;
+        for (int i = 0; i < r.Impact.Length; i++)
+        {
+            var o = Craft[i]; float before = r.Impact[i]; r.Impact[i] = Rocket.Never;
+            if (i == r.Owner || i == r.Aim && hound || !o.Fair || SameTeam(Craft[r.Owner], o)) continue;
+            var to = o.Pos - r.Pos; float ahead = Vector3.Dot(to, dir), u = speed - Vector3.Dot(o.Vel, dir), top = u + MathF.Max(0, r.Top - speed);
+            if (ahead < -Tuning.RocketHitRadius || top < 5) continue;
+            float t = Flight.Time(ahead - 2.5f, MathF.Max(1, u), MathF.Max(5, top), r.Burn); if (t >= (hound ? stop : Tuning.SlugLook)) continue;
+            // Where it will be then: that much farther along its road, and as far across as its sideways speed takes it.
+            var road = Course.Routes[o.RouteId]; var f = road.At(o.S); float v = Vector3.Dot(o.Vel, f.Fwd), side = Vector3.Dot(o.Vel, f.Right), far = o.S + v * t;
+            var g = road.Closed || far < road.Length ? road.At(far) : f; var there = (road.Closed || far < road.Length ? g.Pos + g.Right * o.Lat : o.Pos + f.Fwd * (v * t)) + g.Right * (side * t) - r.Pos;
+            // Rockets hug the surface, so only the sideways gap counts.
+            float miss = MathF.Abs(Vector3.Dot(there, MathX.SafeNormalize(Vector3.Cross(dir, f.Up), f.Right)));
+            // The farther off, the less sure, so the net is wider then. Whoever was in it stays a little longer, or the ring would flicker.
+            if (miss > Tuning.RocketHitRadius + Tuning.ThreatSpread * t + (before < Rocket.Never ? 1 : 0)) continue;
+            r.Impact[i] = t; if (miss < Tuning.RocketHitRadius - 1 && t < stop) stop = t;
+            // The likeliest victim: soon and square on.
+            if (!hound && t + miss * .15f < likely) { likely = t + miss * .15f; best = i; }
+        }
+        // Whoever is beyond a sure hit is safe behind it.
+        for (int i = 0; i < r.Impact.Length; i++) if (r.Impact[i] > stop) { r.Impact[i] = Rocket.Never; if (best == i) best = -1; }
+        if (!hound) { r.Target = -1; for (int i = 0; i < r.Impact.Length; i++) if (r.Impact[i] == stop) best = i; if (best >= 0) { r.Target = best; r.TimeToTarget = r.Impact[best]; } }
+        else if (r.Target >= 0) r.Impact[r.Target] = r.TimeToTarget;
+        for (int i = 0; i < r.Impact.Length; i++)
+            if (r.Impact[i] < Tuning.WarnTime && (r.Told & 1 << i) == 0) { r.Told |= 1 << i; Emit(Ev.Warning, r.Owner, i, (int)r.Kind, Craft[i].Pos, r.Id); }
+    }
+    /// <summary>The road some metres on from a rocket. Where the target has taken a side road, that is the side road.</summary>
+    TrackFrame Ahead(Rocket r, Craft t, float ahead)
+    {
+        var road = Course.Routes[r.RouteId]; var side = Course.Routes[t.RouteId];
+        if (!road.IsMain || side.IsMain || ahead < 0) return road.At(r.S + ahead);
+        float past = (Course.Main.Closed ? MathX.LoopDelta(side.MainStart, r.S, Course.LapLength) : r.S - side.MainStart) + ahead;
+        return past < 0 || past > side.MainEnd - side.MainStart ? road.At(r.S + ahead) : side.At(side.FromMain(side.MainStart + past));
+    }
     bool RocketOnOther(Rocket r)
     {
         float ms = Course.Routes[r.RouteId].ToMain(r.S);
         foreach (var o in Course.Routes)
         {
             if (o.Id == r.RouteId) continue;
-            float hint = o.IsMain ? ms : ms - o.MainStart;
+            float hint = o.IsMain ? ms : Course.Main.Closed ? MathX.LoopDelta(o.MainStart, ms, Course.LapLength) : ms - o.MainStart;
             if (!o.IsMain && (hint < 0 || hint > o.MainEnd - o.MainStart)) continue;
             float s = o.Project(r.Pos, hint); var f = o.At(s); var d = r.Pos - f.Pos;
             if (MathF.Abs(Vector3.Dot(d, f.Right)) < f.Half && MathF.Abs(Vector3.Dot(d, f.Up)) < 7) { r.RouteId = o.Id; r.S = s; return true; }
@@ -152,40 +218,46 @@ public sealed partial class RaceSim
         var seg = r.Pos - prev; float len2 = MathF.Max(1e-6f, seg.LengthSquared());
         foreach (var c in Craft)
         {
-            if ((c.Index == r.Owner && !(r.Reflected && r.Age > .3f)) || c.State is not (CraftState.Racing or CraftState.Spinning)) continue;
-            if (c.Index == r.Owner) continue;
+            if (c.Index == r.Owner || !c.Fair) continue; // rockets pass salvage by, so it can neither soak them up nor waste them
             // Sweep against the craft's own motion so fast rockets never tunnel.
             float t = MathX.Clamp01(Vector3.Dot(c.Pos - prev, seg) / len2);
             if (Vector3.Distance(prev + seg * t, c.Pos) > Tuning.RocketHitRadius) continue;
             var owner = Craft[r.Owner];
-            if (SameTeam(owner, c)) continue;
+            if (SameTeam(owner, c) || r.Age < Tuning.RocketArm && c.Index != r.Aim) continue;
             if (c.ShieldUp)
             {
                 if (c.ShieldAge <= Tuning.PerfectWindow)
                 {
                     Emit(Ev.RocketReflected, c.Index, r.Owner, pos: c.Pos, c: r.Id);
-                    Rockets.Add(new Rocket { Id = _nextRocket++, Kind = PadKind.Hound, Owner = c.Index, Target = r.Owner, Reflected = true, Pos = c.Pos + Vector3.Normalize(owner.Pos - c.Pos) * 5, Vel = Vector3.Normalize(owner.Pos - c.Pos) * MathF.Max(90, r.Vel.Length() * .8f), RouteId = c.RouteId, S = c.S, Lat = c.Lat });
+                    // It leaves gently and burns up to speed, so the shooter gets a fair look at their own rocket coming home.
+                    var home = MathX.SafeNormalize(owner.Pos - c.Pos, -c.Fwd); float back = MathF.Max(25, Vector3.Dot(c.Vel, home) + 25);
+                    Rockets.Add(new Rocket(Craft.Length) { Top = MathF.Max(90, r.Vel.Length() * .8f), Burn = Tuning.ReflectBurn, Id = _nextRocket++, Kind = PadKind.Hound, Owner = c.Index, Target = r.Owner, Aim = r.Owner, Reflected = true, Pos = c.Pos + home * 5, Vel = home * back, RouteId = c.RouteId, S = c.S, Lat = c.Lat });
                     c.ShieldTank = MathF.Min(c.ShieldCapacity, c.ShieldTank + .4f);
                     return true;
                 }
-                c.ShieldTank -= Tuning.ShieldRocketCost / c.Stats.Shield; Emit(Ev.RocketBlocked, c.Index, r.Owner, pos: c.Pos, c: r.Id);
-                if (c.ShieldTank <= 0) { c.ShieldTank = 0; c.ShieldLocked = true; Emit(Ev.ShieldEmpty, c.Index); }
-                return true;
-            }
-            foreach (var g in Craft)
-            {
-                if (g == c || g.Index == r.Owner || !g.ShieldUp || g.State != CraftState.Racing || Vector3.Distance(g.Pos, c.Pos) > Tuning.CoverRadius) continue;
-                g.ShieldTank = MathF.Max(0, g.ShieldTank - Tuning.ShieldRocketCost / g.Stats.Shield);
-                Emit(Ev.RocketCovered, g.Index, c.Index, pos: c.Pos, c: r.Owner);
+                Emit(Ev.RocketBlocked, c.Index, r.Owner, pos: c.Pos, c: r.Id); Drain(c, Tuning.ShieldRocketCost / c.Stats.Shield);
                 return true;
             }
             if (!c.CanBeHit) { Emit(Ev.RocketExpired, r.Owner, c.Index, 2, c.Pos, r.Id); return true; }
+            foreach (var g in Craft)
+            {
+                if (g == c || g.Index == r.Owner || !g.ShieldUp || g.State != CraftState.Racing || Vector3.Distance(g.Pos, c.Pos) > Tuning.CoverRadius) continue;
+                Emit(Ev.RocketCovered, g.Index, c.Index, pos: c.Pos, c: r.Owner); Drain(g, Tuning.ShieldRocketCost / g.Stats.Shield);
+                return true;
+            }
             Emit(Ev.RocketHit, r.Owner, c.Index, r.Reflected ? 1 : 0, c.Pos, r.Id);
             Hit(c, r.Owner, Tuning.HitDamage);
             c.Vel += Vector3.Normalize(r.Vel) * 6;
             return true;
         }
         return false;
+    }
+
+    /// <summary>Takes from a raised shield. One that runs dry drops, and stays down until the button is let go, or holding on would earn a fresh perfect window.</summary>
+    void Drain(Craft c, float cost)
+    {
+        c.ShieldTank -= cost; if (c.ShieldTank > 0) return;
+        c.ShieldTank = 0; c.ShieldUp = false; c.ShieldLocked = true; Emit(Ev.ShieldEmpty, c.Index);
     }
 
     /// <summary>A proper hit: slows, damages, then protects and gives a little turbo back.</summary>
@@ -198,20 +270,20 @@ public sealed partial class RaceSim
     }
     void Damage(Craft c, float dmg, int by)
     {
-        if (!c.Active) return;
+        if (!c.Fair) return;
         c.Hull -= dmg;
         if (c.Hull > 0) return;
         c.Hull = 0; c.State = CraftState.Wrecked; c.StateTime = 0; c.Wrecks++; c.SpinAngle = 0; c.DropShots(); c.ShieldUp = false;
-        if (c.Charged) Ground(c);
+        if (c.Charged) Ground(c, 1);
         Emit(Ev.Wrecked, by, c.Index, pos: c.Pos);
     }
 
     void Slam(Craft c)
     {
-        c.SlamCd = Tuning.SlamCooldown / c.Stats.Slam; c.SlamAnim = .5f; c.Vel *= Tuning.SlamSelfSlow;
+        c.SlamCd = (c.Salvage ? Tuning.SalvageSlam : Tuning.SlamCooldown) / c.Stats.Slam; c.SlamAnim = .5f; c.Vel *= Tuning.SlamSelfSlow;
         Emit(Ev.Slammed, c.Index, pos: c.Pos);
         var kind = Course.Routes[c.RouteId].At(c.S).Kind;
-        if (kind == SurfaceKind.Water && Water != null) { Water.AddWall(c.Pos, c.Fwd, c.Index); Emit(Ev.WaterWall, c.Index, pos: c.Pos); }
+        if (kind == SurfaceKind.Water && Water != null && !c.Salvage) { Water.AddWall(c.Pos, c.Fwd, c.Index); Emit(Ev.WaterWall, c.Index, pos: c.Pos); }
         if (c.Airborne) c.Vel -= Vector3.UnitY * 22;
         if (c.Charged) Ground(c);
         foreach (var o in Craft)
@@ -219,38 +291,47 @@ public sealed partial class RaceSim
             if (o == c || !o.CanBeHit || SameTeam(c, o)) continue;
             var d = o.Pos - c.Pos; float l = d.Length();
             if (l > Tuning.SlamRadius * MathF.Sqrt(c.Stats.Slam)) continue;
-            if (o.ShieldUp) { o.ShieldTank = MathF.Max(0, o.ShieldTank - .4f); Emit(Ev.RocketBlocked, o.Index, c.Index, 1, o.Pos); continue; }
+            if (o.ShieldUp) { Emit(Ev.RocketBlocked, o.Index, c.Index, 1, o.Pos); Drain(o, Tuning.ShieldSlamCost); continue; }
             var fr = Course.Routes[o.RouteId].At(o.S);
             float side = Vector3.Dot(d, fr.Right); side = MathF.Abs(side) < .4f ? ((o.Index + c.Index) % 2 == 0 ? 1 : -1) : MathF.Sign(side);
             o.Vel += fr.Right * (side * Tuning.SlamShove * MathX.Lerp(1.1f, .7f, l / Tuning.SlamRadius)) - o.Fwd * 7f;
-            o.ShoveTime = .9f; o.ShoveBy = c.Index; o.Wobble = .7f; o.HitsTaken++; c.HitsLanded++;
+            o.ShoveTime = .9f; o.ShoveBy = c.Salvage ? -1 : c.Index; o.Wobble = .7f; o.HitsTaken++; c.HitsLanded++;
             Emit(Ev.SlamHit, c.Index, o.Index, pos: o.Pos);
-            Damage(o, Tuning.SlamDamage * c.Stats.Slam, c.Index);
+            // Salvage can push, but it cannot wreck anyone who still has a race to win.
+            if (!c.Salvage) Damage(o, Tuning.SlamDamage * c.Stats.Slam, c.Index);
             if (o.State == CraftState.Racing) o.Protect = MathF.Max(o.Protect, .6f);
         }
     }
 
+    /// <summary>Someone shoved a moment ago has met something hard at this sideways speed. That hurts more than the slam did.</summary>
+    void IntoWall(Craft c, float into)
+    {
+        if (c.ShoveTime <= 0 || c.ShoveBy < 0 || into <= Tuning.WallSlamSpeed || !c.Active) return;
+        c.ShoveTime = 0; Emit(Ev.WallSlam, c.ShoveBy, c.Index, Tuning.WallSlamDamage, c.Pos); Damage(c, Tuning.WallSlamDamage, c.ShoveBy);
+    }
+
     void HitWaterWalls(Craft c)
     {
-        if (!c.CanBeHit) return;
+        if (!c.CanBeHit || c.Salvage) return;
         for (int i = 0; i < Water!.Walls.Count; i++)
         {
             var w = Water.Walls[i];
-            if (w.Owner == c.Index || w.Spent || w.Age < .1f || WaterField.WallAmp(w) < 2.2f) continue;
+            if (w.Owner == c.Index || w.Spent || SameTeam(Craft[w.Owner], c) || w.Age < .1f || WaterField.WallAmp(w) < 2.2f) continue;
             float dx = c.Pos.X - w.Pos.X, dz = c.Pos.Z - w.Pos.Y;
             float along = dx * w.Dir.X + dz * w.Dir.Y, across = dx * -w.Dir.Y + dz * w.Dir.X;
-            if (MathF.Abs(along) > 4 || MathF.Abs(across) > Tuning.WallHalfWidth || c.Height > 3f || c.Airborne) continue;
+            // Contact starts at the foot of the wall, before the slope can throw the craft over it.
+            if (along is < -6.5f or > 4 || MathF.Abs(across) > Tuning.WallHalfWidth || c.Height > 3f || c.Airborne) continue;
             // The first rival is stopped; the wall then sags into a ramp for the next.
             w.Spent = true; Water.Walls[i] = w;
-            if (c.ShieldUp) { c.ShieldTank = MathF.Max(0, c.ShieldTank - .8f); Emit(Ev.RocketBlocked, c.Index, w.Owner, 2, c.Pos); return; }
+            if (c.ShieldUp) { Emit(Ev.RocketBlocked, c.Index, w.Owner, 2, c.Pos); Drain(c, Tuning.ShieldWallCost); return; }
             Emit(Ev.WaterWallHit, w.Owner, c.Index, pos: c.Pos);
-            c.Vel *= .6f; Hit(c, w.Owner, Tuning.SlamDamage);
+            c.Vel *= Tuning.WallStop; Hit(c, w.Owner, Tuning.SlamDamage);
             return;
         }
     }
 
     // ---------------------------------------------------------------- storm
-    float _strikeWait = 4f; int _strikeTarget = -1; float _strikeWarn;
+    const float FirstStrike = 4f; float _strikeWait = FirstStrike; int _strikeTarget = -1; float _strikeWarn;
     /// <summary>Craft about to be struck, or -1, and seconds until the strike.</summary>
     public (int craft, float time) PendingStrike => (_strikeTarget, _strikeWarn);
 
@@ -263,7 +344,7 @@ public sealed partial class RaceSim
         {
             var c = Craft[_strikeTarget]; _strikeWarn -= dt;
             if (!CanTakeCharge(c)) _strikeTarget = -1;
-            else if (_strikeWarn <= 0) { Give(c, -1, Tuning.ChargeTime); Emit(Ev.Strike, -1, c.Index, pos: c.Pos); _strikeTarget = -1; _strikeWait = Tuning.StrikeGap; }
+            else if (_strikeWarn <= 0) { Give(c, -1, Tuning.ChargeTime); Emit(Ev.Strike, -1, c.Index, pos: c.Pos); _strikeTarget = -1; _strikeWait = Tuning.StrikeGap / allowed; }
         }
         else if (live < allowed)
         {
@@ -284,14 +365,15 @@ public sealed partial class RaceSim
             if (c.ChargeLeft > 0) continue;
             int from = c.ChargeFrom; c.Charged = false; c.ChargeFrom = -1; c.ChargeImmune = 4;
             Emit(Ev.ChargeBurst, from, c.Index, pos: c.Pos);
-            c.State = CraftState.Spinning; c.StateTime = 0; c.HitsTaken++; c.Protect = Tuning.ChargeBurstSpin + Tuning.ProtectTime;
+            c.State = CraftState.Spinning; c.StateTime = 0; c.ShieldUp = false; c.TurboOn = false; c.HitsTaken++; c.Protect = Tuning.ChargeBurstSpin + Tuning.ProtectTime;
             if (from >= 0) Craft[from].HitsLanded++;
             Damage(c, Tuning.HitDamage, from);
         }
     }
-    bool CanTakeCharge(Craft c) => c.State == CraftState.Racing && c.HasMast && !c.Charged && c.Protect <= 0 && c.ChargeImmune <= 0 && c.Lap >= 1 && Course.Routes[c.RouteId].At(c.S).Zone == Place.Works;
+    bool CanTakeCharge(Craft c) => c.State == CraftState.Racing && !c.Salvage && c.HasMast && !c.Charged && c.Protect <= 0 && c.ChargeImmune <= 0 && c.Lap >= 1 && Course.Routes[c.RouteId].At(c.S).Zone == Place.Works;
     static void Give(Craft c, int from, float time) { c.Charged = true; c.ChargeFrom = from; c.ChargeLeft = time; }
-    void Ground(Craft c) { c.Charged = false; c.ChargeFrom = -1; c.ChargeImmune = 2; Emit(Ev.ChargeGrounded, c.Index, pos: c.Pos); }
+    /// <summary>how is 0 for a slam and 1 when the holder was wrecked or sent out.</summary>
+    void Ground(Craft c, int how = 0) { c.Charged = false; c.ChargeFrom = -1; c.ChargeImmune = 2; Emit(Ev.ChargeGrounded, c.Index, v: how, pos: c.Pos); }
 
     /// <summary>Craft a charge would jump to right now, or -1. Masts align when a rival is nearly in line ahead or behind.</summary>
     public int PassTarget(Craft c)
@@ -299,7 +381,7 @@ public sealed partial class RaceSim
         int best = -1; float bd = Tuning.ChargePassRange;
         foreach (var o in Craft)
         {
-            if (o == c || !o.HasMast || o.Charged || o.State != CraftState.Racing || o.ChargeImmune > 0 || o.Protect > 0) continue;
+            if (o == c || !o.HasMast || o.Charged || o.State != CraftState.Racing || o.Salvage || o.ChargeImmune > 0 || o.Protect > 0) continue;
             var d = o.Pos - c.Pos; float l = d.Length();
             if (l < bd && MathF.Abs(Vector3.Dot(d, c.Right)) < Tuning.ChargePassLat) { bd = l; best = o.Index; }
         }

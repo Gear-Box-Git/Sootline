@@ -2,6 +2,101 @@
 
 Read this first when resuming. Newest at the top.
 
+## 2026-12-30
+- Version is 1.0.0-rc.1. The download has an icon, exe details, a README for players, and all licence texts. How to release: `ARCHITECTURE.md`, Releasing.
+- The export and the smoke test now fail on shader errors, script errors and missing imports. Both used to pass them.
+- A race that cannot be built returns to the menu with a message. Before, the player was stuck. Bad controls files, locked saves and bad settings are all survived and explained.
+- The 3D picture is native on 1440p and 4K. See `RENDER_COST.md`.
+- The shipped game ignores developer switches unless `SOOTLINE_DEV=1` is set.
+- Open: `release.yml` has never run. Neither has the new smoke test on Windows. It was run on Linux against a Linux export.
+- Open: starting from a folder with letters beyond ASCII is new in the smoke test. Nobody has seen it pass on Windows.
+- Open: automatic quality aims at 60 pictures a second, also on faster screens.
+- Open: the zip still has a few .NET debugging files. Taking them out means editing `Sootline.deps.json`, and only Windows can prove that.
+- Open: no licence has been chosen for our own code and content. That is the owner's choice.
+- Audit A fixes on `work/hud`. Knockout races among friends: one goes out after lap 1, then one every half lap. Whoever is out is back in 2.4 s as salvage. Salvage cannot win, carries no rockets and does no damage, but it can shove, shield and collect debts. Races end after 150 to 235 s in the runs so far, always with a winner.
+- See it: `--mode party --players 4 --knockout --race stacks1 --until Salvaged --by 1.2`. `--until` waits for any event of a player.
+- Not hitting back no longer makes a friend. Stopping a rocket, shielding, returning a part or winning as a pair does. Table in `BALANCE.md`.
+- A party duel is between two players whenever one owes another 2 or more.
+- Lessons about rockets show only while a rocket is coming, and count only a rocket really stopped. If none has come by lap 2, one training Hound does.
+- Each ending has its own opening and closing picture. See `--screen end-feuds-0,end-allies-9`. Page 9 is the last word.
+- The Long Haul still asks for a win. The page now says that the next try asks for less, and the results say what it asks.
+- Rival tags no longer cover each other. "Swell" shows only near water. Radio lines leave with the page they belong to. At 150% text the event and grudge pages keep everything and scroll with "Read on".
+- Open: no people have played a knockout night. Everything above was driven by the computer.
+- Open: ending pictures were seen at 960x540 in software rendering only.
+- The Sump builds for real. Lap 1 is nearly flat, lap 2 has hills of 2 to 3 m, lap 3 of 4 to 5 m and up to 8. Half of lap 3 on Slick Field is spent in the air. Numbers under "Water" in `BALANCE.md`.
+- New look for the sea: dark feet, green light through the tops, bone crests, spray when a craft leaves a crest. The slam wall is 7.8 m tall.
+- `WaterLab` prints the height and spacing of the hills twice a lap, on any course with water.
+- Open: "Swell" still shows on the land part of The Long Haul. That belongs to the HUD.
+- Open: Dead Fleet at Unlicensed has 3.4 wall hits a race, was .4.
+- Open: 12 Burnoff races at Unsafe averaged 3.9 wall hits. Another run of 12 had .2. Most likely one rival pressed against a rig leg. Not traced.
+- Open: nobody has felt the new water with a pad in hand.
+- Season goals are kinder. Misses for an average player: Easy 1.0, Normal 3.8, Hard 8.2. Before: 2.2, 10.8, 21.8. Tables in `BALANCE.md`. Season two was not measured.
+- Rockets warn whoever is in their path, person or rival, not only the target. 98 to 100% of bystanders hit by a slug were warned.
+- Quill makes one long turbo burn a lap. He is named 99% of the time after three races, was 44%.
+- Rivals show the parts they carry, near and far, and race with the same list (`Entrant.Parts`). A part lost to Seven leaves their craft. Scars carry Seven's own paint.
+- See it: `--mode "seasonduel 14" --robbed vex --scars`, or the craft bench with `--act 4 --robbed`.
+- An average player has 3.4 duels a season on Normal, was 2.0. On Easy still 2.0.
+- New tool: `sootsim goals`, how often each driver takes each place in every event.
+- Open: Vex, Nan and Hob are now the hardest to tell apart, at 63 to 70%.
+- Open: guests at a party show borrowed parts too, but nobody has looked at that in a frame.
+
 ## 2026-12-29
+- Balance pass on `work/rivals`. All tables in `BALANCE.md` are new. `reports/campaign.md` is older than this pass, so use `BALANCE.md`.
+- Rockets under .8 s: 10 to 16%, was four in ten. Dead Fleet's wrecks no longer trap rivals. Hopper Lane has about 10 wall hits a race at Unlicensed, was 60.
+- Six road courses have tighter signature bends. Maps, lengths and times in `COURSES.md` are redrawn. Nobody has looked at the changed bends in the game yet.
+- Season: dearer late parts, duels at about three wins in five, softer rivals from event 8.
+- New tools: `sootsim who`, `duels`, `spots`, and `race --follow vex --from 20 --to 30`.
+- Open: Hob wins no more than one duel in five against an average player.
+- Open: no human has driven any of these numbers.
+- Every part now shows on Seven's craft. All 30 parts you can buy or win have a model of their own, and so do the starter coil, rack and second engine. Parts won from a rival keep the rival's colours. `ReferenceTests` fails if a part has no model, near or far.
+- See them all: `tools/art/craft_shot.sh out.png --view sheet`, and every paint with `--view paints`. `--fit main.kettle,coil.doc` puts parts on any craft on the bench.
+- Each earned paint has a pattern as well as colours, because several pairs could not be told apart.
+- The distance model is joined from the fitted parts. Borrowed engines and parts take scars, dirt, rain and storm light.
+- The parts page walks round to the right side for second engines and racks.
+- Open: Seven's craft is 25,800 triangles with starter parts and more with big ones. The others are under 25,000.
+- Sound pass on real races. `tools/audio/cases.sh folder [case ...]` records whole races, duels, parties and pages in real time, one file per bus. `tools/audio/listen.py folder/works2.wav --pic out` reads them: balance over time, warnings against everything else in their own band, radio, hum, leaps, harshness, limiter. `tools/audio/repeat.py` shows how much each loop repeats itself. Run the Python with NumPy and SciPy (`/opt/tools/bvenv/bin/python` here).
+- Seven's four notes (five, one, two, three) are the main theme. They open the title, call the last lap, ride over every last lap, and come back in the duel and all three endings.
+- Over the Sump everything falls to near silence in the air and slams back on landing. Warnings have a bus of their own and do not fall with it.
+- Open: the sound was judged by numbers and spectrograms. Nobody has listened to it on real speakers yet.
+- Each course has its own hour, haze, rain, lamp and sign colour, set in `game/src/World/Mood.cs`. The Long Haul changes along the way and ends at sunrise.
+- The Works has yards of plant beside the road (`WorksYards.cs`): transformers, coils, control houses, switchgear, spill lights.
+- Every course has a grand finish gate (`FinishGate.cs`). The Last Light now stands beyond the finish of The Long Haul, in line with it.
+- Render cost, card memory and how to measure them: `docs/RENDER_COST.md`. Still no numbers from a real graphics card.
+- First launch picks the quality by itself, and "Hold the speed" in the settings adapts the resolution. Try them in a staged race with `--live`.
+- Scenery grows in at the edge of its reach instead of popping up.
+- Fixed: the cream blob low in the picture was the road's reflection of the craft's own flame. The yellow smear after the finish was a barrier right at the lens.
+- The road check in `--stats` finds nothing in the way on all ten courses.
+- Open: full-rate shimmer was not judged. Motion was looked at in strips at 4 to 10 pictures a second. Of the side roads, only one each on the three Works courses was filmed again after the yards went in.
+- Party review. `tools/walk.sh party2 party3 party4 controls` plays whole nights with made-up pads, keys and the mouse. They pull cables out, play the duel and compare the solo save files byte for byte. `controls` covers rebinding, one hand, full driving help and a mouse tour. Without names `tools/walk.sh` runs all 22.
+- Party duels: `sootsim nights --cases 12 --races 8` plays 36 whole evenings. A duel follows 49 to 50% of races. The old number, 319 of 360, came from first races only.
+- Count flashes with `--mode race --flash 3`. `--storm` adds a hit, burst or strike four times a second, `--calm` reduces flashes. Large flashes in the worst second, limit 3: one player 2, reduced 1. Four players: storm 0.
+- Comfort switches for any staged race: `--textscale 1.5 --safe --calm --nosubs --assist steer+brake+auto`. Before this `--mode` ignored `--textscale`.
+- Driving help was measured alone on `stacks2`, 60 s: steering help took a throttle-only drive from 54 to 76 m/s, braking help took a driver who never lifts from 2 wall hits to 0, automatic throttle drives with nothing pressed. Steering help alone still touches the walls.
+- The finish card stands clear of the craft and the radio card stands under the goal card. The yellow lines across the finish shot were most likely sparks from craft ahead. They now fade before they reach the lens.
+- HUD logic costs about 0.01 ms and no garbage per frame. A whole race makes 3.5 to 4.3 KB of garbage per frame, or one collection in three minutes. Measured headless, so drawing is not in it.
+- The fourth quarter with three players shows the road, the order and the biggest debt.
+- Open: pads were only injected as events. No real pad, no real vibration and no real shared keyboard has been tried.
+- Rules audit done: every rule, its proof and its verdict are in `docs/RULES_AUDIT.md`. The campaign is in `docs/reports/campaign.md`.
+- Open: the race and season tables in `BALANCE.md` are older than the audit fixes. `reports/campaign.md` has the current numbers.
+- Open: rivals in Unlicensed sometimes press into the wreck near 2,958 m on `sump2` until the rescue comes.
+- `tools/walk.sh` plays the game through its own menus and the real races: 18 walks side by side, each with a user folder of its own. They cover all three endings, season two, duels won, lost, tied and walked away from, all part choices, shop, paint, restart, quit and return, three misses, damaged and newer saves, ghosts, practice, every kind of race in every class, and settings after a restart. A walk fails on a page that will not open, a page showing through another, a stray node, or any error, warning or leak at exit. Name one walk to run only that: `tools/walk.sh duels`.
+- The solo pages were looked at in 1280x720, most of them also at 150% text, and the main ones at 21:9 and 16:10. `--screen hub,map,board --shot out.png` takes several pages in one go.
+- The first race teaches the throttle during the countdown. Steering and air brake prompts end once the player does it. A prompt comes up three times in a race at most.
+- Grudges and the season map show what decides the ending and how it stands.
+- Motion pass: the game was judged as film strips and camera numbers. Make them with `tools/clip.sh` and `tools/clip_read.py`. `--tour` photographs every alternate route.
+- The chase camera has weight. The craft slides on screen when it steers, runs ahead under turbo, and is thrown by hits. Its spring gives the same view at 30, 60 and 144 Hz.
+- Rockets leave slowly from the side rail and burn up to speed, so there is time to answer. See BALANCE.md.
+- No unseen wall over a jump any more. Wreck hulls collide where they are drawn.
+- Open: shimmer and popping were only looked for in strips at 4 to 10 pictures a second, not at full rate on a real graphics card.
+- `RaceHost` runs every mode from curtain to flag: fly-by, countdown, grudges and radio on the HUD, lessons, goals, ghosts, pause, party duel, finish. It owns the running race. The front end only builds a `RaceRequest` and waits for `Done`.
+- Stage a hosted race with `--mode race|duel|elimination|teams|timeattack|practice|party|partyduel|season N|seasonduel N`. Add `--shot`, `--soak N` or `--poke`. The full list is at the top of `RaceStage.cs`.
+- Measured headless: a restart takes 11 to 22 ms. Eight season races in a row end at the same memory and node counts, with no orphans and nothing in use at exit.
+- Measured with software rendering: a race at Flare Row compiles no shader pipeline after the start. A race at `sump1` still compiles one, not traced yet. Frame times on a real graphics card are not measured yet.
+- `RaceHost.OpenPause` uses `PauseMenu.Open`.
+- Front end in (`game/src/Ui`, `game/src/App`): boot, first run, main menu, season, parts, paint, grudges, map, results, duels, act breaks, endings, quick race, duel, time trial, practice, party, settings, pause menu. It uses the race host only through `RaceRequest` and `Done`.
+- Look at any page: `tools/shot.sh out.png --screen hub`. Options: `--textscale 1.5`, `--night 7`, `--at 4`, and `RES=1720x720`. An unknown name prints the list.
+- Test the menus: run the game with `--walk --quality 0 --events 3`. It presses real keys from a new save through season, free play and party. It ends with "walk passed" or an error.
 - Foundation in: core sim (handling, rockets, shield, slam, storm, water), first course Flare Row, Godot shell with split screen, Windows export.
-- In progress: art, world, HUD and menus, audio, rivals, season and grudges, courses, tests.
+- All first versions merged: craft art, world, water, effects, HUD, audio, rivals, meta rules, ten courses. A full race runs in the engine.
+- Look pass done on all ten courses: dark wet road, engine light on road and sea, shaped flames, storm sky, one Sump sky with a low sun. Every look string in COURSES.md has a model. Not yet seen on a real graphics card.
+- In progress: front end, race glue, look pass, handling and balance pass, Windows smoke test.

@@ -12,7 +12,9 @@
 - **Core decides, game shows.** The game reads `RaceSim` state and drains `RaceSim.Events` after each tick. It never writes state back except through `CraftInput`.
 - **Everyone drives through `CraftInput`.** Rivals get no hidden help.
 - **Deterministic:** no `System.Random`, clock or threads in Core. Use `RaceSim.Rng` or your own seeded `Rng`.
-- **One water.** `WaterField.Height` is the only surface. The shader reproduces it: BaseY + capTanh(grid + swell) + walls.
+- **One water.** `WaterField.Height` is the only surface. The shader copy is `water_field.gdshaderinc`: BaseY + capTanh(grid + swell) + walls. Change both together, then run `--watercheck`.
+- **All tuning** of the race lives in `Sim/Tuning.cs`. Scores, scrap and season rules live in `Meta/MetaRules.cs`.
+- **One water.** `WaterField.Height` is the only surface. The shader copy is `water_field.gdshaderinc`: BaseY + capTanh(grid + swell) + walls. Change both together, then run `--watercheck`. `RaceSim.Rollers` decides where hills stand and how tall they may be.
 - **All tuning** lives in `Sim/Tuning.cs`.
 - +Y up, forward is local -Z, metres, seconds. Positive lateral and steer are right.
 - Presentation interpolates between ticks (`CraftVisual.Shown`). Never read `Craft.Pos` for drawing a moving craft.
@@ -22,5 +24,35 @@
 ## Running
 `tools/setup.sh` installs the toolchain (Linux). Then:
 - `dotnet test` for rules; `dotnet run -c Release --project tools/Sim -- race stacks1 Rated` for a race report.
+- Balance tools: `sootsim threat` (rockets), `handling`, `spots` (where craft hit walls), `who` (can the rivals be told apart), `duels`, `season`, `goals` (places by rival level, for choosing goals). BALANCE.md says which table comes from which.
+- `sootsim batch --mode all --difficulty all --class all --races 3` runs the campaign. `sootsim fuzz` sends bad driving and broken input to every course and checks each tick. `--cases 1 --from K` repeats one case.
 - `tools/shot.sh out.png --race stacks1 --players 1 --at 12` renders one real frame without a display.
-- `tools/export.sh` builds the Windows download.
+- `tools/clip.sh out/name --race stacks1 --at 12 --secs 4` films with a fixed clock: a strip of pictures and a table of camera numbers. `MP4=1` makes a film, `TRACE=1` only the numbers, `--tour` every alternate route. Switches are listed in `ClipStage.cs`.
+- `tools/audio/build.py` makes all sound, `check.py` checks the files, `cases.sh` and `listen.py` record and judge the real mix.
+- `tools/import.sh` imports the assets, once, under a lock. Every tool calls it. Run it with `--force` after a broken import.
+- `tools/export.sh` builds the Windows download and fails on any error Godot reports. It also loads every shader and asset from the pack (`tools/ci/check_pack.gd`), reads the icon and strings back out of the exe (`exe_info.py`) and has the game write the `licences` folder.
+
+## Releasing
+1. Set the version in `Directory.Build.props`, `game/project.godot` and `game/export_presets.cfg`. `VersionTests` fails if they differ. The title page and the credits show it.
+2. Write the section in `CHANGELOG.md`. A candidate such as 1.0.0-rc.2 uses the section of 1.0.0.
+3. Push the tag `v` plus the version. `.github/workflows/release.yml` tests, exports, runs that zip on Windows (`tools/ci/windows_smoke.ps1`), and only then makes the release. A tag with a hyphen makes a prerelease.
+
+The texts for players are `docs/player/README.txt`, `CHANGELOG.md` and `CREDITS.md`. If the export notes that a .NET licence text has changed, copy the new one into `licences/`.
+
+## What a player's machine keeps
+Everything is in `%APPDATA%\Sootline`: `saves`, `settings.json`, `input.json`, `logs`.
+- `UserFile` writes settings and controls so that a crash leaves one whole file, with a `.bak`. `SaveStore` does the same for saves, with three backups. A locked file is not a damaged one.
+- `logs/sootline.log` is flushed after every line, so it survives a crash. Ten are kept. An exception on one of our own threads goes to `logs/crash.txt`.
+- The shipped game ignores all developer switches unless `SOOTLINE_DEV=1` is set. `LaunchArgs` is the only place that reads them.
+- A race that cannot be built ends as `RaceExit.Failed`, and the menu says so. `--walk broken` plays it.
+
+## Sump scenery names
+`SumpWorld.Build(RaceSim)` dresses any course with water.
+- `Mood` holds the hour and weather of each course. `FrameGovernor` and `QualityProbe` decide resolution and quality from the card's time. `tools/bench.sh` prints the cost table, see RENDER_COST.md.
+- `WorldEnv` owns sky, sun, haze, rain and lens for every place. Shaders share them through `world_common.gdshaderinc` and the `soot_*` globals, including the eight craft lights.
+- `Course.Obstacles` looks: `rigleg`, `hull` (a row becomes one long wreck), `tanker`, `pile`, `wreck`.
+- `Course.Landmarks` looks and what Size means: `rig` (deck length), `tanker` (hull length), `crane` and `pumpjack` (height), `tank` and `sunkentank` (diameter), `flareboom`, `lighthouse` and `wreckyard` (footprint), `smoke` (plume height).
+- A `rig` whose Lat lies inside the course gets no legs. Its deck stands on nearby `rigleg` obstacles.
+- Render layers 17 to 20 hold each player's next-gate signs.
+
+Water tools: `dotnet run -c Release --project tools/WaterLab -- Rated cruise` reports the ride per lap. Game switches `--wall`, `--eye`, `--spy`, `--watercheck` and `--waterstats` are described in `WaterDev.cs`.

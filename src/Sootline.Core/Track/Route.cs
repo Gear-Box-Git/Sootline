@@ -30,6 +30,11 @@ public sealed class Route
     /// <summary>For a branch, the main-route distances where it leaves and rejoins. MainEnd may exceed the lap length.</summary>
     public float MainStart { get; init; }
     public float MainEnd { get; init; }
+    /// <summary>Branch distances where its ribbon has fully left the main road and where it first touches it again, with the main-route distances there.</summary>
+    public float JoinIn { get; init; }
+    public float JoinOut { get; init; }
+    public float MainIn { get; init; }
+    public float MainOut { get; init; }
     public SpeedClass MinClass { get; init; }
     public bool IsMain => Id == 0;
 
@@ -94,6 +99,11 @@ public sealed class Route
         return Project(p, best * SampleStep);
     }
 
-    /// <summary>Converts distance on this route to distance on the main route.</summary>
-    public float ToMain(float s) => IsMain ? s : MainStart + Math.Clamp(s / Length, 0, 1) * (MainEnd - MainStart);
+    /// <summary>Converts distance on this route to distance on the main route. Joins map metre for metre, so changing over never jumps the race order.</summary>
+    public float ToMain(float s) => IsMain ? s : s < JoinIn ? Map(s, 0, JoinIn, MainStart, MainIn) : s <= JoinOut ? Map(s, JoinIn, JoinOut, MainIn, MainOut) : Map(s, JoinOut, Length, MainOut, MainEnd);
+    /// <summary>Inverse of ToMain.</summary>
+    public float FromMain(float m) => IsMain ? m : m < MainIn ? Map(m, MainStart, MainIn, 0, JoinIn) : m <= MainOut ? Map(m, MainIn, MainOut, JoinIn, JoinOut) : Map(m, MainOut, MainEnd, JoinOut, Length);
+    static float Map(float v, float a, float b, float c, float d) => c + MathX.Clamp01((v - a) / MathF.Max(.01f, b - a)) * (d - c);
 }
+/// <summary>A rounded corner of an alternate route, in world metres.</summary>
+public readonly record struct Turn(float X, float Z, float Y, float R = 200);
