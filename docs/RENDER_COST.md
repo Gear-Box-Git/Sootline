@@ -45,6 +45,7 @@ Ranked by share of the picture on `stacks1`: road about 20 to 25%, sun and shado
 
 ## What was cut
 - Screen-space reflections are gone. They took 29% of the picture and side by side nobody could tell. Road and sea paint their own.
+- The new sea shading reads no extra textures. `sump1` with four views took 1,662 to 1,885 ms with it and 1,704 to 1,807 without, so the difference is noise.
 - The sea leaves out the engine's light loops and works out its own light. Far water uses fewer samples.
 - Far road counts four lamps beyond 110 m and two beyond 220 m. Craft light stops at 260 m.
 - Lens samples: 14 alone, 11 with two views, 7 with three or four, 6 on Low.

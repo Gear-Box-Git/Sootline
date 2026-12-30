@@ -3,6 +3,13 @@
 Read this first when resuming. Newest at the top.
 
 ## 2026-12-30
+- The Sump builds for real. Lap 1 is nearly flat, lap 2 has hills of 2 to 3 m, lap 3 of 4 to 5 m and up to 8. Half of lap 3 on Slick Field is spent in the air. Numbers under "Water" in `BALANCE.md`.
+- New look for the sea: dark feet, green light through the tops, bone crests, spray when a craft leaves a crest. The slam wall is 7.8 m tall.
+- `WaterLab` prints the height and spacing of the hills twice a lap, on any course with water.
+- Open: "Swell" still shows on the land part of The Long Haul. That belongs to the HUD.
+- Open: Dead Fleet at Unlicensed has 3.4 wall hits a race, was .4.
+- Open: 12 Burnoff races at Unsafe averaged 3.9 wall hits. Another run of 12 had .2. Most likely one rival pressed against a rig leg. Not traced.
+- Open: nobody has felt the new water with a pad in hand.
 - Season goals are kinder. Misses for an average player: Easy 1.0, Normal 3.8, Hard 8.2. Before: 2.2, 10.8, 21.8. Tables in `BALANCE.md`. Season two was not measured.
 - Rockets warn whoever is in their path, person or rival, not only the target. 98 to 100% of bystanders hit by a slug were warned.
 - Quill makes one long turbo burn a lap. He is named 99% of the time after three races, was 44%.

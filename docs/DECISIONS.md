@@ -126,3 +126,10 @@
 | 2026-12-30 | Quill saves the whole tank for one long burn a lap | He could only be recognised in the Works. One long flame can be seen anywhere. |
 | 2026-12-30 | What a rival carries is one list of parts. Speed and looks both come from it | A part won in a duel has to be missing from their craft. |
 | 2026-12-30 | Grudges cool on their own only from +1, a sold part leaves +3, one race of rest after a duel, Vex opens at +2 and Doc at +1. This replaces the +3 rule above | Average play saw two duels a season. The aim is three to six. |
+| 2026-12-30 | Every pass pulls the water a share of the way toward full-grown hills, up to 30 m to each side. The height it works toward rises with the leader's lap | Adding metres per pass made narrow humps that stopped at 2.4 m. This way hills are wide, never steeper than planned, and a lone driver gets them too. |
+| 2026-12-30 | Hills stand 132 m apart, was 108 | Five metres of height must still be smooth at 80 m/s. |
+| 2026-12-30 | Hills are lower in bends and before long wrecks, and there are none at ramps and the slipway | A craft in the air cannot turn. Without this rivals hit the bows in Dead Fleet ten times a race. |
+| 2026-12-30 | The jets work on the water during a leap too | Otherwise crests stop growing as soon as they throw craft. |
+| 2026-12-30 | The Long Haul starts with the hills of earlier races, growing toward the finish | It has no laps to build them in, and the last sea should be the tallest. |
+| 2026-12-30 | At sea the camera sits .75 m lower, leans with half of the slope and lets the craft rise out of the picture's middle | From above, five metres look flat. "Reduced shake" keeps a fifth of the slope. |
+| 2026-12-30 | Water is shaded by height: dark feet, green light through thin tops, foam by height alone | Height has to be seen before it is felt. |

@@ -551,7 +551,7 @@ public sealed partial class RaceSim
         if (!Course.Main.Closed) lap = 1 + Craft[Order[0]].Quarter * 2 / 3;
         LeaderLap = lap;
         // Without laps the sea grows with the way the leader has come over it.
-        if (Water != null) Water.SetLeaderLap(Course.Main.Closed ? lap : 1 + (int)(2.99f * MathX.Clamp01(((float)Craft[Order[0]].Progress + StartLine - _seaFrom) / (_raceLength + StartLine - _seaFrom))));
+        if (Water != null) Water.SetLeaderLap(Course.Main.Closed ? lap : 1 + (int)(2.99f * MathX.Clamp01(((float)Craft[Order[0]].Progress + StartLine - _seaFrom) / (_raceLength + StartLine - _seaFrom) * 1.4f)));
     }
     static bool Ahead(Craft a, Craft b)
     {
