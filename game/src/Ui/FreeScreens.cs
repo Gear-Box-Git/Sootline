@@ -98,7 +98,7 @@ public partial class TrialScreen(Front f) : RoadScreen(f)
     void Start()
     {
         SettingsFile.Save(); var course = Road; var cls = (SpeedClass)Cls; F.Run(course.Name, $"Time trial, {Words.Class(cls)} class, " + (course.Main.Closed ? $"{course.Laps} laps" : "one run"), course, course.Blurb, () => { var g = F.Career == null ? null : F.Store.LoadGhost(F.Slot, course, cls, course.Main.Closed ? course.Laps : 1); return new RaceRequest { Config = Modes.TimeTrial(course, cls), Record = true, Ghosts = _ghost && g != null ? [g] : [] }; },
-            (req, o) => { float old = F.Career?.Data.BestTimes.GetValueOrDefault($"{course.Id}/{cls}") ?? 0; bool best = false; if (o.Ghost != null && F.EnsureSave()) { best = F.Store.OfferGhost(F.Slot, o.Ghost, course, F.Career!.Data); F.Save(); } Sound.PlayMusic(best ? "victory" : "results"); var s = new TrialResultScreen(F, o, old, best, Start); if (H.Top is TrialResultScreen) H.Swap(s); else H.Go(s); }, () => { });
+            (req, o) => { float old = F.Career?.Data.BestTimes.GetValueOrDefault($"{course.Id}/{cls}") ?? 0; bool best = false; if (o.Ghost != null && F.EnsureSave()) { best = F.Store.OfferGhost(F.Slot, o.Ghost, course, F.Career!.Data); F.Save(); if (best && !F.Store.GhostKept) H.Toast("The time is saved, but its ghost could not be written.", true); } Sound.PlayMusic(best ? "victory" : "results"); var s = new TrialResultScreen(F, o, old, best, Start); if (H.Top is TrialResultScreen) H.Swap(s); else H.Go(s); }, () => { });
     }
 }
 public partial class TrialResultScreen(Front f, RaceOutcome o, float old, bool best, Action again) : Screen
@@ -121,7 +121,7 @@ public partial class PracticeScreen(Front f) : RoadScreen(f)
     static readonly Skill[] Basic = [Skill.Throttle, Skill.Steer, Skill.AirBrake, Skill.Turbo, Skill.Rockets, Skill.Shield, Skill.Reflect, Skill.Slam], Works = [Skill.PassCharge, Skill.GroundCharge, Skill.Cover], Sump = [Skill.Swell, Skill.Gates, Skill.WaterWall];
     protected override IEnumerable<Control> Extra()
     {
-        var l = SeasonPlan.Events.SelectMany(e => e.Lessons).ToDictionary(x => x.Skill); var place = Road.Place; var want = Basic.Concat(place is Place.Works ? Works : place is Place.Sump ? Sump : []); yield return Ui.Label("What to try", Ui.Small, Ui.Ash); foreach (var s in want.Take(Settings.TextScale > 1.2f ? 7 : 11)) yield return Para(Words.Buttons(l[s].Prompt) + ".", Ui.Small - 1);
+        var l = SeasonPlan.Events.SelectMany(e => e.Lessons).ToDictionary(x => x.Skill); var place = Road.Place; var want = Basic.Concat(place is Place.Works ? Works : place is Place.Sump ? Sump : []); yield return Ui.Label("What to try", Ui.Small, Ui.Ash); if (Settings.TextScale > 1.2f) want = want.Where(s => s != Skill.Throttle && s != Skill.Steer); foreach (var s in want.Take(Settings.TextScale > 1.2f ? 7 : 11)) yield return Para(Words.Buttons(l[s].Prompt) + ".", Ui.Small - 1);
     }
     protected override void Build() { Cls = _class; Title("Practice"); Rows("Start", Start, RoadRow().Say("Every road is open here, also those your season has not reached."), ClassRow(), new ChoiceRow("Company", Words2, _company, i => _company = i) { Help = "Rivals shoot at you, which is the only way to learn the shield." }, SettingRows.Level()); }
     protected override void Picked() { _class = Cls; ShowRoad(); }

@@ -43,6 +43,9 @@ public sealed class WaterField
     /// <summary>Keeps the rollers stamped so far as this sea's starting state.</summary>
     public void Lay() { _laid = (float[])_deep.Clone(); Reset(); }
 
+    /// <summary>Forgets every hill, for pictures of a quiet sea.</summary>
+    public void Calm() { _laid = null; Reset(); }
+
     /// <summary>Label for the HUD: 0 calm, 1 building, 2 heavy.</summary>
     public int SwellLevel { get; private set; }
     /// <summary>The natural swell grows with the race. It eases to its new size, so no craft is ever lifted by a step.</summary>

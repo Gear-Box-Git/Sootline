@@ -142,7 +142,7 @@ public partial class RaceHost(RaceRequest request) : Node
     {
         if (Config.Mode == RaceMode.Duel) return [Request.PartyDuel ? "Winner borrows a part" : Request.Campaign != null ? "The loser hands over a part" : "First over the line"];
         if (Request.Campaign is { } c && Request.Event is { } e) return ["Goal: " + c.TargetText(e, Config.Course), "Bonus: " + e.Bonus.Text];
-        return Config.Mode switch { RaceMode.Elimination => Config.Entrants.Count(e => e.Player >= 0) > 1 ? ["After lap one, last place goes out every half lap", "Out? Come back as salvage and settle scores"] : ["Each time the leader starts a lap, last place goes out"], RaceMode.Teams => ["Your points and your partner’s count together"], _ => [] };
+        return Config.Mode switch { RaceMode.Elimination => Config.Entrants.Count(e => e.Player >= 0) > 1 ? ["After lap one, last place goes out three times a lap", "Out? Come back as salvage and settle scores"] : ["Each time the leader starts a lap, last place goes out"], RaceMode.Teams => ["Your points and your partner’s count together"], _ => [] };
     }
     void StartIntro()
     {
@@ -197,7 +197,7 @@ public partial class RaceHost(RaceRequest request) : Node
                 foreach (var p in View.Panes) View.Fx.Warm(p.Camera);
                 if (++_frames >= 6 && (_jit?.IsCompleted ?? true) && WorldEnv.Current is not { Probing: true }) { _top.Warming = null; if (Request.Intro && Rush == 0) StartIntro(); else ToGrid(); }
                 break;
-            case Phase.Intro: if (_fly[0].Over) ToGrid(); break;
+            case Phase.Intro: if (_fly[0].Over || View.PadGone) ToGrid(); break; // The message about a lost pad hangs on the race picture, which the fly-by hides.
             case Phase.Race: Clock(); break;
             case Phase.Over: _over += dt; if (_over >= FinishHold) { Finish(RaceExit.Finished); return; } break;
         }

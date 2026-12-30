@@ -205,7 +205,7 @@ public static class Party
     {
         var n = f.Night!; var d = n.S.Duel!; string raced = n.Pick == RoadPick.InTurn ? DuelRoad ?? n.Course : n.Course; var course = CourseLibrary.Get(Modes.DuelCourse(raced)); string a = n.S.NameOf(d.Owed), b = n.S.NameOf(d.Debtor); string[] who = [d.Owed, d.Debtor];
         f.Run($"{a} against {b}", $"One lap of {course.Name}. A minute at most", course, "The loser lends a part for the rest of the night. Whoever backed the winner starts the next race on full turbo.", () => { var cfg = n.S.BuildDuel(course, n.Class); return new RaceRequest { Config = cfg, Difficulty = Front.Level, Party = n.S, PartyDuel = true, Look = i => n.Look(who[i]) }; },
-            (req, o) => { int w = PartySession.DuelWinner(o.Sim); Sound.PlayMusic("victory"); f.ShowYard(YardShot.Crew, true); f.Host.Swap(new SpoilsScreen(f, w < 0 ? null : who[w], d)); }, () => { });
+            (req, o) => { int w = PartySession.DuelWinner(o.Sim); Sound.PlayMusic("victory"); f.ShowYard(YardShot.Crew, true); f.Host.Swap(new SpoilsScreen(f, w < 0 ? null : who[w], d)); }, () => { if (f.Host.Top is BackingScreen b) b.Again(); });
     }
     /// <summary>The road just raced, for a duel on the same tarmac.</summary>
     public static string? DuelRoad;
@@ -291,6 +291,8 @@ public partial class BackingScreen(Front f) : Screen
         if (_go || H.Top != this || H.Frozen) return; var open = Watchers.Where(i => n9(i)).ToList(); foreach (int i in open) N.S.Bet(N.S.Seats[i].Id, id); if (open.Count == 0 && N.Seat(id) is >= 0 and var me) _ready[me] = true; Sound.Ui("confirm"); Callable.From(() => { if (IsInstanceValid(this) && H.Top == this) Rebuild(); }).CallDeferred();
         bool n9(int i) => N.S.BetOf(N.S.Seats[i].Id) == null;
     }
+    /// <summary>The duel was left before it was over, so the question stands again: drive it or skip it.</summary>
+    public void Again() { _go = false; _left = Time9; Array.Clear(_ready); Sound.PlayMusic("duel"); Rebuild(); }
     public override void Tick(float dt)
     {
         if (_go) return; _left -= dt; bool all = true, change = false; for (int i = 0; i < N.S.Seats.Count; i++)

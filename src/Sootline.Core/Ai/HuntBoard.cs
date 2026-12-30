@@ -62,7 +62,7 @@ public sealed class HuntBoard
         for (int i = 0; i < _n; i++) if (_quarry[i] >= 0 && _until[i] <= now) _quarry[i] = -1;
         // A shot in the air is still a hunt.
         foreach (var r in _sim.Rockets)
-            if (!r.Reflected && r.Aim >= 0 && (_quarry[r.Owner] < 0 || _quarry[r.Owner] == r.Aim)) { _quarry[r.Owner] = r.Aim; _until[r.Owner] = MathF.Max(_until[r.Owner], now + .1f); }
+            if (!r.Reflected && r.Aim >= 0) { if (_quarry[r.Owner] != r.Aim) Claim(r.Owner, r.Aim); _until[r.Owner] = MathF.Max(_until[r.Owner], now + .1f); }
 
         _head = (_head + 1) % Memory; _filled = Math.Min(_filled + 1, Memory);
         int at = _head * _n;
@@ -77,6 +77,14 @@ public sealed class HuntBoard
             s.Shaken = c.HitSlow > 0 || c.Protect > 0;
         }
     }
+
+    /// <summary>A shot can go to someone else than was meant, when they slip into the sights as it leaves. It counts at once, and whoever is one too many and has nothing in the air lets go.</summary>
+    void Claim(int hunter, int target)
+    {
+        _quarry[hunter] = target; _until[hunter] = 0;
+        for (int i = 0; i < _n && Hunters(target) > MaxHunters; i++) if (i != hunter && _quarry[i] == target && !Shooting(i, target)) _quarry[i] = -1;
+    }
+    bool Shooting(int hunter, int target) { foreach (var r in _sim.Rockets) if (r.Owner == hunter && r.Aim == target && !r.Reflected) return true; return false; }
 
     /// <summary>Craft i as it looked some ticks ago.</summary>
     public ref readonly Sighting See(int i, int ticksAgo)

@@ -112,9 +112,22 @@ public partial class Walk
     {
         var c = await ToYard(); c.Garage.Scrap = 777; f.Save(); f.Save(); await Home(); string main = File("profile1.json"); var good = System.IO.File.ReadAllBytes(main); async Task<bool> Saves() { await Home(); await Pick("Season"); return await Pick("Saves"); }
         async Task Open(string what, Action hurt, string want) { if (_fail != "" || !await Saves()) return; hurt(); f.Host.Restyle(); await Frames(5); string line = string.Join(" | ", f.Host.Top!.Items().OfType<PlateButton>().Take(1).Select(b => b.Note)); await To("s1"); await Press(Act.Accept); string said = string.Join(" | ", Texts(f.Host.Top!)); Say($"{what}: list says \"{line}\". Then: {said}"); Check(said.Contains(want) || line.Contains(want), $"{what} is not explained: {said}"); }
+        // Another program holds the save for a moment, at the start and between the list and the choice. The season must still be there after it lets go.
+        foreach (bool late in new[] { false, true })
+        {
+            using (var held = new FileStream(main, FileMode.Open, System.IO.FileAccess.ReadWrite, FileShare.None))
+            {
+                if (late) { if (!await Saves()) return; } else await Home();
+                Check(!f.OpenSlot(1) && f.Career == null, "a held save was opened"); f.Hub(); await Settle(); Check(f.Host.Top is SavesScreen, $"a held save leads to {At}"); if (!late) await Home();
+            }
+            if (_fail != "") return; if (late) { f.Host.Restyle(); await Frames(5); await To("s1"); await Press(Act.Accept); } else await Pick("Season"); for (int i = 0; i < 4 && f.Host.Top is AskScreen; i++) await Press(Act.Accept);
+            f.Save(); Check(f.Host.Top is HubScreen && f.Career?.Garage.Scrap == 777 && f.Store.LoadProfile(1).Value?.Garage.Scrap == 777, $"a save that was held for a moment is lost, at {At}"); Say($"held {(late ? "at the choice" : "at the start")}: {f.Career?.Garage.Scrap} scrap still there"); if (_fail != "") return;
+        }
         await Open("one bad file", () => System.IO.File.WriteAllText(main, "{ not a save"), "damaged"); await Press(Act.Accept); Check(f.Host.Top is HubScreen && f.Career?.Garage.Scrap == 777, $"the backup was not used, at {At}"); System.IO.File.WriteAllBytes(main, good);
         await Open("a newer save", () => System.IO.File.WriteAllBytes(main, Newer(good)), "newer"); Check(f.Host.Top is SavesScreen, "a newer save was opened"); System.IO.File.WriteAllBytes(main, good);
         await Open("nothing readable", () => { foreach (var p in Directory.GetFiles(Path.GetDirectoryName(main)!, "profile1.*")) System.IO.File.WriteAllText(p, "?"); }, "damaged"); if (_fail != "") return; await Press(Act.Accept); Check(f.Host.Top is SavesScreen, "Leave it does not leave it"); await To("s1"); await Press(Act.Accept); await Press(Act.MenuRight); await Press(Act.Accept); Check(f.Host.Top is HubScreen && System.IO.File.Exists(main + ".damaged") | System.IO.File.Exists(File("profile1.damaged")), $"starting again did not work, at {At}");
+        // Deleting the save in use, from the yard.
+        if (_fail != "" || !await Pick("Saves")) return; await To("s1"); await Press(Act.Extra); await Press(Act.MenuRight); await Press(Act.Accept); Check(f.Host.Top is SavesScreen && f.Career == null, $"the save in use was not deleted, at {At}"); await Press(Act.Back); Check(f.Host.Top is TitleScreen && f.Host.Top.GetChildCount() > 0, $"Back from an empty slot leads to {At}");
     }
     /// <summary>Two halves of one test: change things, close the game, look again.</summary>
     async Task SetSettings()

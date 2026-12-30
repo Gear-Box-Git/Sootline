@@ -37,7 +37,7 @@ public partial class PartsScreen(Front f) : Screen
     public override IEnumerable<(Act, string)> Hints => _tab == 0 && _on is { Essential: false } ? [(Act.Extra, $"Sell for {_on.SellPrice}")] : [];
     protected override void Build()
     {
-        var g = C.Garage; _card = null; _on = null; Title("Parts", $"{g.Scrap} scrap"); _bar = new TabBar9(["On the craft", "Marl's shelf"], _tab, n => { _tab = n; Focus = null; f.Dress(); Rebuild(); if (n == 1) f.Radio.Say(f.Lines.Pick(Speech.Marl, Moment.Shop)); }); float y = Top + 14; AddChild(At(_bar, 0, 0, 0, 0, Edge, y, Edge + _bar.GetCombinedMinimumSize().X, y + Ui.Px(Ui.Body) * 1.7f)); y += Ui.Px(Ui.Body) * 1.7f + 16; var v = Col(0); float w = 720 * (1 + (Settings.TextScale - 1) * .6f);
+        var g = C.Garage; _card = null; _on = null; Title("Parts", $"{g.Scrap} scrap"); _bar = new TabBar9(["On the craft", "Marl's shelf"], _tab, n => { _tab = n; Focus = null; f.Dress(); Rebuild(); if (n == 1 && !Big.Loud) f.Radio.Say(f.Lines.Pick(Speech.Marl, Moment.Shop)); }); float y = Top + 14; AddChild(At(_bar, 0, 0, 0, 0, Edge, y, Edge + _bar.GetCombinedMinimumSize().X, y + Ui.Px(Ui.Body) * 1.7f)); y += Ui.Px(Ui.Body) * 1.7f + 16; var v = Col(0); float w = 720 * (1 + (Settings.TextScale - 1) * .6f);
         if (_tab == 0)
             foreach (var slot in Enum.GetValues<PartSlot>()) { var own = g.OwnedIn(slot).ToList(); int at = own.FindIndex(p => p.Id == g.Fit(slot).Id); v.AddChild(new ChoiceRow(Words.Slot(slot), [.. own.Select(p => p.Name)], at, i => { g.TryFit(own[i].Id); f.Save(); f.Dress(); f.Yard.Weld(slot, .7f, false); Sound.Ui("fit"); Show(own[i]); }) { MinWide = w, Key = slot.ToString(), OnFocus = () => Show(g.Fit(slot)), Hint = own.Count > 1 ? "Change" : null }); }
         else

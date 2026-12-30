@@ -74,7 +74,7 @@ public partial class SavesScreen(Front f) : Screen
     public override bool Pressed(Act a)
     {
         if (a != Act.Extra) return false; int n = _slot; if (f.Store.LoadProfile(n).Status == LoadStatus.Missing) { Sound.Ui("error"); return true; }
-        H.Ask($"Delete save {n}?", "The season, parts, paints, best times and ghosts of this save will be gone for good.", ("Keep it", null), ("Delete", () => { var r = f.Store.DeleteProfile(n); if (n == f.Slot) f.OpenSlot(n); Rebuild(); H.Toast(r.Ok ? $"Save {n} deleted." : r.Message, !r.Ok); })); return true;
+        H.Ask($"Delete save {n}?", "The season, parts, paints, best times and ghosts of this save will be gone for good.", ("Keep it", null), ("Delete", () => { var r = f.Store.DeleteProfile(n); if (n == f.Slot) f.OpenSlot(n); if (f.Career == null) H.Reset(new TitleScreen(f), new SavesScreen(f)); else Rebuild(); H.Toast(r.Ok ? $"Save {n} deleted." : r.Message, !r.Ok); })); return true;
     }
     void Pick(int n, LoadResult<ProfileSave> r) { if (r.Status is LoadStatus.Missing or LoadStatus.Lost) { if (r.Status == LoadStatus.Lost) { H.Ask("This save is damaged", "No backup could be read. Starting again in this slot keeps the damaged file beside the new one.", ("Leave it", null), ("Start again", () => { f.NewSeason(n); f.Hub(); })); return; } f.NewSeason(n); } else { f.OpenSlot(n); SettingsFile.Save(); } f.TellNotes(() => f.Hub()); }
 }
