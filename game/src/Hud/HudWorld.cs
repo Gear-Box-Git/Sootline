@@ -35,24 +35,58 @@ public partial class HudWorld : Control
         _toLocal = Size.X / Math.Max(1, _pane.View.Size.X); _placedCount = 0;
         if (_h.Me.State == CraftState.Eliminated || !_h.Sim.Started && _h.Sim.Clock < -3.2f) return;
         _passTo = _h.Me.Charged ? _h.Sim.PassTarget(_h.Me) : -1;
-        DrawGate(); DrawDemoGate(); DrawNames(); if (_h.Me.Active) { DrawLocks(); DrawThreat(); } DrawPraise();
+        DrawGate(); DrawDemoGate(); LayTags(); DrawNames(); if (_h.Me.Active) { DrawLocks(); DrawThreat(); } DrawPraise();
     }
 
     // ---------------------------------------------------------------- rivals
     void DrawNames()
     {
-        // Near craft claim their spot first, then grudge tags always win over plain names.
-        for (int pass = 0; pass < 2; pass++)
-            foreach (var c in _h.Sim.Craft)
-            {
-                if (c == _h.Me || c.State is CraftState.Eliminated or CraftState.Waiting || (pass == 1 && (c.Index == _shooter || c.Index == _passTo || !_h.Me.Active)) || (_tags[c.Index] != "") != (pass == 0)) continue;
-                bool tag = pass == 0; var at = PosOf(c.Index); float d = at.DistanceTo(PosOf(_h.Me.Index)), reach = tag ? 260 : 120;
-                if (d > reach || !Project(at + _h.Race.Visuals[c.Index].Shown.Basis.Y * 2.3f, out var p) || p.X < 0 || p.X > Size.X || p.Y < 0 || p.Y > Size.Y) continue;
-                // Alongside, the tag would cover the craft itself; let go of it.
-                float a = Mathf.Clamp((reach - d) / 40, 0, 1) * (tag ? 1 : Mathf.Clamp((d - 7) / 5, 0, 1)); if (a <= .02f) continue;
-                if (tag) DrawTag(c.Index, p, a); else DrawName(c, p, a * .95f);
-            }
+        if (!_h.Me.Active) return;
+        foreach (var c in _h.Sim.Craft)
+        {
+            // Alongside, the name would cover the craft itself; let go of it.
+            if (_tags[c.Index] != "" || c.Index == _shooter || c.Index == _passTo || !InView(c, 120, out var p, out float d)) continue; float a = Keep((120 - d) / 40, 0, 1) * Keep((d - 7) / 5, 0, 1); if (a > .02f) DrawName(c, p, a * .95f);
+        }
     }
+    bool InView(Craft c, float reach, out Vector2 p, out float d)
+    {
+        p = default; d = 0; if (c == _h.Me || c.State is CraftState.Eliminated or CraftState.Waiting) return false;
+        var at = PosOf(c.Index); d = at.DistanceTo(PosOf(_h.Me.Index)); return d <= reach && Project(at + _h.Race.Visuals[c.Index].Shown.Basis.Y * 2.3f, out p) && p.X >= 0 && p.X <= Size.X && p.Y >= 0 && p.Y <= Size.Y;
+    }
+    struct Laid { public int I; public float D, A; public Vector2 P; public Rect2 R; }
+    readonly Laid[] _laid = new Laid[16];
+    /// <summary>
+    /// Grudge tags. All find their place first, nearest craft first, so a stack reads from near to far. Then all pointers are drawn, then all plates: a pointer
+    /// may pass behind a plate but never through its words.
+    /// </summary>
+    void LayTags()
+    {
+        int n = 0, size = Ui.Px(M.Tag);
+        foreach (var c in _h.Sim.Craft)
+        {
+            if (_tags[c.Index] == "" || n == _laid.Length || !InView(c, 260, out var p, out float d)) continue; float a = Keep((260 - d) / 40, 0, 1); if (a <= .02f) continue;
+            int k = n++; for (; k > 0 && _laid[k - 1].D > d; k--) _laid[k] = _laid[k - 1]; _laid[k] = new() { I = c.Index, D = d, A = a, P = p };
+        }
+        float tip = size * .62f, gap = size * .25f; int kept = 0;
+        for (int k = 0; k < n; k++)
+        {
+            var t = _laid[k]; var sz = Ui.TagSize(_tags[t.I], size); int before = _placedCount;
+            t.R = Place(new Rect2(Keep(t.P.X - sz.X * .5f, 6, Size.X - sz.X - 6), Mathf.Max(6, t.P.Y - gap - tip - sz.Y), sz));
+            // Off the top there is only the pile itself to cover, so the furthest give way.
+            if (t.R.Position.Y < 4 && before > 0 || Blocked(ref t.R, t.P.Y + sz.Y * .4f, true)) { _placedCount = before; continue; }
+            _laid[kept++] = t;
+        }
+        for (int k = kept - 1; k >= 0; k--)
+        {
+            // It leaves its plate where no lower plate is in the way, if there is such a spot.
+            ref var t = ref _laid[k]; float lo = t.R.Position.X + tip, hi = t.R.End.X - tip, x = Keep(t.P.X, lo, hi);
+            for (int j = 0; j < k; j++) { ref var q = ref _laid[j].R; if (q.Position.Y < t.R.Position.Y || x < q.Position.X - tip || x > q.End.X + tip) continue; float l = q.Position.X - tip, r = q.End.X + tip; if (l >= lo && (r > hi || x - l < r - x)) x = l; else if (r <= hi) x = r; }
+            float w = tip * (k == 0 ? .75f : .5f); Ui.Tri(this, new(x - w, t.R.End.Y - .5f), new(x + w, t.R.End.Y - .5f), new(t.P.X, Mathf.Max(t.R.End.Y + tip * .5f, t.P.Y - gap)), _tagColours[t.I] with { A = t.A });
+        }
+        for (int k = kept - 1; k >= 0; k--) { ref var t = ref _laid[k]; Ui.Tag(this, _tags[t.I], t.R.GetCenter(), size, _tagColours[t.I], Ui.On(_tagColours[t.I]), t.A); }
+    }
+    /// <summary>Clamp that settles for the middle when there is no room. Panes can be any shape, and Math.Clamp throws when they are too narrow.</summary>
+    static float Keep(float v, float lo, float hi) => lo > hi ? (lo + hi) * .5f : v < lo ? lo : v > hi ? hi : v;
     Rect2 Place(Rect2 r)
     {
         for (int k = 0; k < 4; k++) { bool hit = false; for (int i = 0; i < _placedCount; i++) if (_placed[i].Grow(3).Intersects(r)) { r.Position = new(r.Position.X, _placed[i].Position.Y - r.Size.Y - 6); hit = true; } if (!hit) break; }
@@ -64,16 +98,9 @@ public partial class HudWorld : Control
         foreach (var b in _h.Busy) { if (!b.Grow(4).Intersects(r)) continue; if (!under || b.End.Y + 6 + r.Size.Y > floor) return true; r.Position = new(r.Position.X, b.End.Y + 6); }
         return false;
     }
-    void DrawTag(int i, Vector2 p, float a)
-    {
-        int size = Ui.Px(M.Tag); string s = _tags[i]; var c = _tagColours[i] with { A = a }; var sz = Ui.TagSize(s, size); float tip = size * .62f, gap = size * .25f;
-        var r = Place(new Rect2(Mathf.Clamp(p.X - sz.X * .5f, 6, Size.X - sz.X - 6), Mathf.Max(6, p.Y - gap - tip - sz.Y), sz)); if (Blocked(ref r, p.Y + sz.Y * .4f, true)) return;
-        Ui.Tag(this, s, r.GetCenter(), size, _tagColours[i], Ui.On(_tagColours[i]), a);
-        float x = Mathf.Clamp(p.X, r.Position.X + tip, r.End.X - tip); Ui.Tri(this, new(x - tip * .75f, r.End.Y - .5f), new(x + tip * .75f, r.End.Y - .5f), new(p.X, Mathf.Max(r.End.Y + tip * .5f, p.Y - gap)), c);
-    }
     void DrawName(Craft c, Vector2 p, float a)
     {
-        int size = Ui.Px(M.Name); string s = _h.Names[c.Index]; bool friend = c.Team >= 0 && c.Team == _h.Me.Team; float w = Ui.Width(Ui.Text, s, size), pip = size * .34f, gap = size * .3f;
+        int size = Ui.Px(M.Name); string s = c.Salvage ? _salvage[c.Index] ??= _h.Names[c.Index] + ", salvage" : _h.Names[c.Index]; bool friend = c.Team >= 0 && c.Team == _h.Me.Team; float w = Ui.Width(Ui.Text, s, size), pip = size * .34f, gap = size * .3f;
         var r = Place(new Rect2(p.X - (w + pip + gap) * .5f, p.Y - size * 1.5f, w + pip + gap, size));
         // The pip wears the craft's paint, so the name teaches the colour. Team mates get a shield instead.
         var paint = c.Team >= 0 ? TeamPaint[c.Team & 3] : c.Player >= 0 && _h.Panes > 1 ? Ui.PlayerColour(c.Player) : _paint[c.Index] ??= new Color(Pilots.Get(c.PilotId).Paint).Lightened(.18f);
@@ -82,7 +109,7 @@ public partial class HudWorld : Control
         float cy = r.GetCenter().Y; if (friend) Ui.Icon(this, UiIcon.Shield, new(r.Position.X + pip * .4f, cy), size * .62f, Ui.Ally with { A = a }); else { Ui.Slant(this, r.Position.X - 2, cy - size * .38f, pip + 3, size * .76f, size * .2f, Ui.Ink with { A = a * .7f }); Ui.Slant(this, r.Position.X, cy - size * .3f, pip, size * .6f, size * .16f, paint with { A = a }); }
         Ui.Write(this, Ui.Text, s, new(r.Position.X + pip + gap, cy + Ui.Cap(Ui.Text, size) * .5f), size, Ui.Bone with { A = a });
     }
-    readonly Color?[] _paint = new Color?[20];
+    readonly string?[] _salvage = new string?[20]; readonly Color?[] _paint = new Color?[20];
     static readonly Color[] TeamPaint = [new("ff6a47"), new("ffc68c"), new("8fb8e8"), new("cda3e0")];
 
     // ---------------------------------------------------------------- locks
@@ -94,14 +121,14 @@ public partial class HudWorld : Control
         if (me.Charged)
         {
             int t = _passTo; if (t < 0 || !Project(PosOf(t), out var p)) return;
-            float r = Mathf.Clamp(ScreenRadius(PosOf(t), p, 3.4f), 26, Size.Y * .2f), spin = Settings.ReducedFlash ? 0 : _t * 2.2f;
+            float r = Keep(ScreenRadius(PosOf(t), p, 3.4f), 26, Size.Y * .2f), spin = Settings.ReducedFlash ? 0 : _t * 2.2f;
             for (int i = 0; i < 3; i++) DrawArc(p, r, spin + i * Mathf.Tau / 3, spin + i * Mathf.Tau / 3 + 1.35f, 18, Ui.Violet, M.Tag * .16f, true);
             return;
         }
         if (me.ShotCount == 0 || me.Shot(0) != PadKind.Hound || me.ShieldUp) return;
         int h = _h.Sim.HoundTarget(me); if (h < 0 || !Project(PosOf(h), out var c) || c.X < 0 || c.X > Size.X || c.Y < 0 || c.Y > Size.Y) return;
         // Four corners closing on the craft that the next Hound will follow.
-        float half = Mathf.Clamp(ScreenRadius(PosOf(h), c, 3f), 18, Size.Y * .18f), len = half * .42f, lw = Mathf.Max(3, M.Tag * .11f); var col = Ui.RedText;
+        float half = Keep(ScreenRadius(PosOf(h), c, 3f), 18, Size.Y * .18f), len = half * .42f, lw = Mathf.Max(3, M.Tag * .11f); var col = Ui.RedText;
         for (int i = 0; i < 4; i++)
         {
             var s = new Vector2(i % 2 == 0 ? -1 : 1, i < 2 ? -1 : 1); var k = c + new Vector2(s.X * half, s.Y * half * .72f);
@@ -121,7 +148,7 @@ public partial class HudWorld : Control
         foreach (var k in _h.Sim.Rockets) if (!k.Dead && k.Owner != me.Index && k.Impact[me.Index] < Lead && (r == null || k.Impact[me.Index] < r.Impact[me.Index])) r = k;
         if (r == null || !Project(PosOf(me.Index), out var c)) return;
         _shooter = r.Owner;
-        float t = r.Impact[me.Index], a = Mathf.Clamp((Lead - t) / .2f, 0, 1), rin = Mathf.Clamp(ScreenRadius(PosOf(me.Index), c, 2.9f), Size.Y * .08f, Mathf.Min(Size.X, Size.Y) * .16f), band = rin * .2f, w = Mathf.Max(3, M.Tag * .13f);
+        float t = r.Impact[me.Index], a = Keep((Lead - t) / .2f, 0, 1), rin = Keep(ScreenRadius(PosOf(me.Index), c, 2.9f), Size.Y * .08f, Mathf.Min(Size.X, Size.Y) * .16f), band = rin * .2f, w = Mathf.Max(3, M.Tag * .13f);
         c.Y = Mathf.Min(c.Y, Size.Y - rin * 1.45f);
         bool now = t <= Tuning.PerfectWindow, can = me.ShieldTank > Tuning.ShieldMinRaise && !me.ShieldLocked, up = me.ShieldUp;
         // Radius falls linearly with time, so the approach speed is the same every time and can be learned.
@@ -144,7 +171,7 @@ public partial class HudWorld : Control
 
         // Who fired. The leader goes to their craft if it is in view, otherwise to the arrow.
         int size = Ui.Px(M.Tag); string who = _h.Names[r.Owner]; var ts = Ui.TagSize(who, size); bool seen = Project(PosOf(r.Owner), out var op) && op.X > 0 && op.X < Size.X && op.Y > 0 && op.Y < Size.Y;
-        var tag = seen ? new Vector2(Mathf.Clamp(op.X - ts.X * 1.3f, ts.X, Size.X - ts.X), Mathf.Max(ts.Y * 2, op.Y - ts.Y * 1.6f)) : new Vector2(tip.X - ts.X * .5f - ah * 1.9f, Mathf.Clamp(tip.Y, ts.Y * 2, _h.Safe.End.Y - ts.Y * .5f));
+        var tag = seen ? new Vector2(Keep(op.X - ts.X * 1.3f, ts.X, Size.X - ts.X), Mathf.Max(ts.Y * 2, op.Y - ts.Y * 1.6f)) : new Vector2(tip.X - ts.X * .5f - ah * 1.9f, Keep(tip.Y, ts.Y * 2, _h.Safe.End.Y - ts.Y * (_h.PromptUp ? 2.3f : .5f)));
         Ui.Leader(this, new Rect2(tag - ts * .5f, ts), seen ? op : tip + dir * ah * .2f, Ui.Red with { A = a }, Mathf.Max(3, M.Tag * .11f)); Ui.Tag(this, who, tag, size, TagStyle.Red, a);
 
         // What to do about it.
@@ -164,7 +191,7 @@ public partial class HudWorld : Control
             float k = _perfectAge / .9f, r = Size.Y * (.13f + .16f * k); DrawArc(c, r, 0, Mathf.Tau, 80, Ui.White with { A = (1 - k) * .9f }, 10 * (1 - k) + 2, true);
             Praise("Perfect. Sent back", TagStyle.Bone, Mathf.Min(1, (1 - k) * 3));
         }
-        else if (_blockedAge < 2 && _teach > 0) Praise("Blocked. Later throws it back", TagStyle.Dark, Mathf.Min(1, (2 - _blockedAge) * 3));
+        else if (_blockedAge < 2 && _teach > 0) Praise("Blocked. Raise it later to throw it back", TagStyle.Dark, Mathf.Min(1, (2 - _blockedAge) * 3));
         void Praise(string s, TagStyle k, float a) { var z = Ui.TagSize(s, size); var r = new Rect2(c - new Vector2(0, Size.Y * .2f) - z * .5f, z); Blocked(ref r, 1e6f, true); Ui.Tag(this, s, r.GetCenter(), size, k, a); }
     }
 
@@ -188,7 +215,7 @@ public partial class HudWorld : Control
         if (front && box.Grow(inset * .5f).HasPoint(p)) return;
         // Off screen: a plate at the edge, level with the horizon, pointing the short way round.
         var local = _pane!.Camera.GlobalTransform.AffineInverse() * at; var dir = new Vector2(local.X, front ? -local.Y * .4f : 0).Normalized(); if (dir == Vector2.Zero) dir = Vector2.Right;
-        float h = M.Tag * 1.7f, bob = Settings.ReducedFlash ? 0 : Mathf.Sin(_t * 6) * 5; var c = new Vector2(dir.X < 0 ? box.Position.X : box.End.X, Mathf.Clamp(front ? p.Y : Size.Y * .42f, box.Position.Y, box.End.Y)); int s = Math.Sign(dir.X); if (s == 0) s = 1;
+        float h = M.Tag * 1.7f, bob = Settings.ReducedFlash ? 0 : Mathf.Sin(_t * 6) * 5; var c = new Vector2(dir.X < 0 ? box.Position.X : box.End.X, Keep(front ? p.Y : Size.Y * .42f, box.Position.Y, box.End.Y)); int s = Math.Sign(dir.X); if (s == 0) s = 1;
         var r = new Rect2(c - new Vector2(h, h) * .5f, new(h, h)); Ui.Plate(this, r, Ui.PanelColor); Ui.Icon(this, UiIcon.Gate, c, h * .6f, Ui.Amber);
         float x = c.X + s * (h * .72f + bob * s); Ui.Tri(this, new(x + s * h * .42f, c.Y), new(x, c.Y - h * .42f), new(x, c.Y + h * .42f), Ui.Amber);
     }

@@ -39,6 +39,7 @@ public sealed partial class RaceSim
         PadTimers = new float[Course.Pads.Length];
         Craft = new Craft[cfg.Entrants.Length]; Order = new int[Craft.Length];
         for (int i = 0; i < Craft.Length; i++) { Craft[i] = OnGrid(i); Order[i] = i; }
+        _together = Mode == RaceMode.Elimination && Craft.Count(c => c.Player >= 0) > 1;
     }
     /// <summary>A craft in its grid slot, ready to go.</summary>
     Craft OnGrid(int i)
@@ -61,7 +62,7 @@ public sealed partial class RaceSim
     public void Restart()
     {
         Rng.Reset(Config.Seed); Water?.Reset(); Rockets.Clear(); Events.Clear(); Array.Clear(PadTimers);
-        Time = 0; Over = false; LeaderLap = 1; _finished = _nextRocket = 0; _overTimer = -1; _elimLap = 1; _grace = _sinceWinner = 0;
+        Time = 0; Over = false; LeaderLap = 1; _finished = _nextRocket = 0; _overTimer = -1; _outs = 0; _quiet = 0; _drills = 0; _grace = _sinceWinner = 0;
         _strikeWait = FirstStrike; _strikeTarget = -1; _strikeWarn = 0;
         for (int i = 0; i < Craft.Length; i++) { Craft[i].ResetTo(OnGrid(i)); Order[i] = i; }
     }
@@ -87,12 +88,12 @@ public sealed partial class RaceSim
             foreach (var c in Craft) StepCraft(c, dt);
             Collide();
             for (int i = 0; i < PadTimers.Length; i++) PadTimers[i] = MathF.Max(0, PadTimers[i] - dt);
-            if (Config.Weapons) { foreach (var c in Craft) Combat(c, dt); StepRockets(dt); }
+            if (Config.Weapons) { foreach (var c in Craft) Combat(c, dt); StepRockets(dt); if (Config.Drill >= 0) StepDrill(Craft[Config.Drill], dt); }
             if (Course.HasStorm && Config.Weapons) StepStorm(dt);
         }
         if (Started && Config.Wait is { } w && Craft[w.Craft].State == CraftState.Waiting) StepWait(w);
         Rank();
-        if (Mode == RaceMode.Elimination) StepElimination();
+        if (Mode == RaceMode.Elimination) StepElimination(dt);
         CheckOver(dt);
     }
     RaceMode Mode => Config.Mode;
@@ -199,7 +200,7 @@ public sealed partial class RaceSim
         if (c.State == CraftState.Spinning) cap *= .35f;
         float acc = Tuning.Accel * c.Stats.Accel + (c.TurboOn ? Tuning.TurboAccel : 0);
         // Open courses have a run-off to stop on; loops just ease away.
-        if (c.Finished) cap *= Course.Main.Closed ? .8f : .8f * MathX.Clamp01((Course.LapLength - 40 - c.S) / MathF.Max(1, Course.Runoff - 40));
+        if (c.Finished || c.Salvage && !Course.Main.Closed && c.Progress > _raceLength) cap *= Course.Main.Closed ? .8f : .8f * MathX.Clamp01((Course.LapLength - 40 - c.S) / MathF.Max(1, Course.Runoff - 40));
         if (vf < cap) vf = MathF.Min(cap, vf + acc * MathX.Clamp01(inp.Accel) * Math.Clamp((1 - vf / cap) * 5f, .06f, 1f) * dt);
         else vf = MathX.Damp(vf, cap, c.HitSlow > 0 || c.WaterSlow > 0 ? 3.2f : .9f, dt);
         if (inp.Accel < .1f) vf = MathX.Damp(vf, 0, c.State == CraftState.Wrecked ? .55f : Tuning.CoastDrag, dt);
@@ -317,7 +318,7 @@ public sealed partial class RaceSim
         else delta = now - StartLine - (float)c.Progress;
         double prev = c.Progress;
         c.Progress += delta;
-        if (!c.Finished && c.State != CraftState.Eliminated)
+        if (!c.Finished && !c.Out)
         {
             if (main.Closed)
             {
@@ -368,7 +369,7 @@ public sealed partial class RaceSim
                 }
                 c.NextGate = (last + 1) % Course.Gates.Length;
                 if (through) Emit(Ev.GatePassed, c.Index, v: i, pos: c.Pos);
-                else if (!c.Finished) { c.GatesMissed++; c.WaterSlow = Tuning.MissedGateSlow; Emit(Ev.GateMissed, c.Index, v: i, pos: c.Pos); }
+                else if (!c.Finished && !c.Salvage) { c.GatesMissed++; c.WaterSlow = Tuning.MissedGateSlow; Emit(Ev.GateMissed, c.Index, v: i, pos: c.Pos); }
                 i = last;
             }
 
@@ -440,27 +441,32 @@ public sealed partial class RaceSim
     void StepWait(HoldBack w)
     {
         var q = Craft[w.Quarry]; if (q.Finished || q.Progress < w.AppearAt * _raceLength) return;
-        var c = Craft[w.Craft]; float from = MathX.Wrap((float)q.Progress + StartLine, Course.LapLength), best = -1; TrackFrame at = default;
-        for (int k = 0; k < 5 && best < 14; k++)
-            for (int j = 0; j < 5; j++)
-            {
-                float s = from + w.Lead + k * 12; s = Course.Main.Closed ? MathX.Wrap(s, Course.LapLength) : MathF.Min(s, StartLine + _raceLength - 60);
-                var f = Course.Main.At(s); if (f.Kind == SurfaceKind.Gap) continue;
-                // Middle first, then further out on either side.
-                float lat = (j + 1) / 2 * (j % 2 == 0 ? -1 : 1) * MathF.Min(6, f.Half * .3f), room = 999; var p = f.Pos + f.Right * lat;
-                foreach (var o in Craft) if (o.State is not (CraftState.Waiting or CraftState.Eliminated)) room = MathF.Min(room, Vector3.Distance(o.Pos, p));
-                foreach (var o in Course.Obstacles) room = MathF.Min(room, Vector2.Distance(new(o.Pos.X, o.Pos.Z), new(p.X, p.Z)) - o.Radius);
-                if (room > best + .1f) { best = room; at = f; c.S = s; c.Lat = lat; c.Pos = p + f.Up * Tuning.HoverHeight; }
-            }
-        if (best < 0) return; // Only road over a jump ahead: try again next tick.
-        if (at.Kind == SurfaceKind.Water && Water != null) c.Pos.Y = Water.Height(c.Pos.X, c.Pos.Z, Time) + Tuning.HoverHeight;
-        c.State = CraftState.Racing; c.StateTime = 0; c.RouteId = 0; c.Fwd = at.Fwd; c.Up = at.Up; c.Vel = at.Fwd * TopSpeed * .92f; c.Speed = c.ForwardSpeed = TopSpeed * .92f;
-        double gone = Course.Main.Closed ? q.Progress + MathX.LoopDelta(from, c.S, Course.LapLength) : c.S - StartLine;
-        c.Progress = gone; c.Lap = Course.Main.Closed ? (int)(gone / Course.LapLength) + 1 : 1; c.Quarter = Course.Main.Closed ? 0 : (int)(gone / (_raceLength / 4));
-        c.LapStart = Clock; c.Protect = Tuning.ProtectTime; c.TurboTank = c.TurboCapacity;
+        var c = Craft[w.Craft]; if (!DropIn(c, q, w.Lead)) return; // Only road over a jump ahead: try again next tick.
+        double gone = c.Progress; c.Lap = Course.Main.Closed ? (int)(gone / Course.LapLength) + 1 : 1; c.Quarter = Course.Main.Closed ? 0 : (int)(gone / (_raceLength / 4));
+        c.LapStart = Clock; c.TurboTank = c.TurboCapacity;
         for (int i = 0; i < Course.Gates.Length; i++) if (Course.Gates[i].S > c.S) { c.NextGate = i; break; }
         for (int i = 0; i < w.Shots; i++) c.TryLoad(i == 0 ? PadKind.Hound : PadKind.Slug);
         Emit(Ev.Arrived, c.Index, w.Quarry, pos: c.Pos);
+    }
+    /// <summary>Sets a craft down rolling and protected on the emptiest stretch near lead metres ahead of another. False if there is only a jump there.</summary>
+    bool DropIn(Craft c, Craft q, float lead)
+    {
+        float from = MathX.Wrap((float)q.Progress + StartLine, Course.LapLength), best = -1; TrackFrame at = default;
+        for (int k = 0; k < 5 && best < 14; k++)
+            for (int j = 0; j < 5; j++)
+            {
+                float s = from + lead + k * 12; s = Course.Main.Closed ? MathX.Wrap(s, Course.LapLength) : MathF.Min(s, StartLine + _raceLength - 60);
+                var f = Course.Main.At(s); if (f.Kind == SurfaceKind.Gap) continue;
+                // Middle first, then further out on either side.
+                float lat = (j + 1) / 2 * (j % 2 == 0 ? -1 : 1) * MathF.Min(6, f.Half * .3f), room = 999; var p = f.Pos + f.Right * lat;
+                foreach (var o in Craft) if (o != c && o.State is not (CraftState.Waiting or CraftState.Eliminated)) room = MathF.Min(room, Vector3.Distance(o.Pos, p));
+                foreach (var o in Course.Obstacles) room = MathF.Min(room, Vector2.Distance(new(o.Pos.X, o.Pos.Z), new(p.X, p.Z)) - o.Radius);
+                if (room > best + .1f) { best = room; at = f; c.S = s; c.Lat = lat; c.Pos = p + f.Up * Tuning.HoverHeight; }
+            }
+        if (best < 0) return false;
+        if (at.Kind == SurfaceKind.Water && Water != null) c.Pos.Y = Water.Height(c.Pos.X, c.Pos.Z, Time) + Tuning.HoverHeight;
+        c.State = CraftState.Racing; c.StateTime = 0; c.RouteId = 0; c.Fwd = at.Fwd; c.Up = at.Up; c.Vel = at.Fwd * TopSpeed * .92f; c.Speed = c.ForwardSpeed = TopSpeed * .92f;
+        c.Progress = Course.Main.Closed ? q.Progress + MathX.LoopDelta(from, c.S, Course.LapLength) : c.S - StartLine; c.Protect = Tuning.ProtectTime; return true;
     }
 
     void Collide()
@@ -472,11 +478,13 @@ public sealed partial class RaceSim
                 var d = b.Pos - a.Pos; float rr = Tuning.CraftRadius * 2, l2 = d.LengthSquared();
                 if (l2 > rr * rr || l2 < 1e-6f) continue;
                 float l = MathF.Sqrt(l2); var n = d / l; float pen = rr - l;
-                a.Pos -= n * pen * .5f; b.Pos += n * pen * .5f;
+                // Salvage gives way: it cannot block or push a craft that is still in the running, only slam it.
+                float ma = a.Salvage == b.Salvage ? .5f : a.Salvage ? 1 : 0, mb = 1 - ma;
+                a.Pos -= n * pen * ma; b.Pos += n * pen * mb;
                 float rel = Vector3.Dot(b.Vel - a.Vel, n);
                 if (rel < 0)
                 {
-                    var imp = n * (rel * Tuning.CraftMassPush * 1.15f); a.Vel += imp; b.Vel -= imp;
+                    var imp = n * (rel * Tuning.CraftMassPush * 2.3f); a.Vel += imp * ma; b.Vel -= imp * mb;
                     if (rel < -2) Emit(Ev.Bump, i, j, MathX.Clamp01(-rel / 25f), (a.Pos + b.Pos) * .5f);
                 }
             }
@@ -507,29 +515,72 @@ public sealed partial class RaceSim
     {
         if (a.Finished != b.Finished) return a.Finished;
         if (a.Finished) return a.FinishTime < b.FinishTime;
-        bool ae = a.State == CraftState.Eliminated, be = b.State == CraftState.Eliminated;
+        bool ae = a.Out, be = b.Out;
         if (ae != be) return be;
         if (ae) return a.OutTime > b.OutTime;
         return a.Progress > b.Progress;
     }
 
-    int _elimLap = 1;
-    /// <summary>Each time the leader starts a new lap, whoever is last goes out.</summary>
-    void StepElimination()
+    int _outs;
+    /// <summary>True when friends share a knockout race. Then the rhythm is quicker, and a player who goes out comes back as salvage.</summary>
+    bool _together;
+    /// <summary>How far the leader must be for the next craft to go out. Every lap for one player alone, every half lap after the first when friends share the race.</summary>
+    float OutMark(int k)
     {
-        if (LeaderLap <= _elimLap) return;
-        _elimLap = LeaderLap;
-        for (int i = Order.Length - 1; i > 0; i--)
+        float at = Course.Main.Closed ? Course.LapLength * (_together ? 1 + k * .5f : k + 1) : _raceLength * (_together ? (k + 1) / 8f : k < 2 ? .5f + k * .25f : 1);
+        return at < _raceLength - 1 ? at : float.PositiveInfinity;
+    }
+    /// <summary>Who goes out next as things stand, or -1, and how many metres the leader has left until then.</summary>
+    public (int craft, float metres) NextOut
+    {
+        get
         {
-            var c = Craft[Order[i]];
-            if (c.State == CraftState.Eliminated || c.Finished) continue;
-            if (c.Charged) Ground(c, 1);
-            c.State = CraftState.Eliminated; c.OutTime = Clock; c.Vel = default; c.TurboOn = c.ShieldUp = false; c.SpinAngle = 0; Emit(Ev.Eliminated, c.Index, pos: c.Pos);
-            break;
+            if (Mode != RaceMode.Elimination || _finished > 0 || float.IsInfinity(OutMark(_outs))) return (-1, 0);
+            int last = LastIn(); return last < 0 ? (-1, 0) : (last, MathF.Max(0, OutMark(_outs) - (float)Craft[Order[0]].Progress));
         }
+    }
+    /// <summary>The last craft still in the running, or -1 when nobody is behind the leader.</summary>
+    int LastIn() { for (int i = Order.Length - 1; i > 0; i--) if (Craft[Order[i]] is { Out: false, Finished: false }) return Order[i]; return -1; }
+
+    /// <summary>
+    /// Each time the leader passes a mark, whoever is last goes out. The race ends when one craft is left. With friends in it, it also ends once one
+    /// player at most is left and the field is down to the last few, so nobody has to drive on alone.
+    /// </summary>
+    void StepElimination(float dt)
+    {
+        if (_overTimer >= 0 || Over) return;
+        if (_finished == 0 && Craft[Order[0]].Progress >= OutMark(_outs))
+        {
+            _outs++;
+            if (LastIn() is >= 0 and var i)
+            {
+                var c = Craft[i]; if (c.Charged) Ground(c, 1);
+                c.State = CraftState.Eliminated; c.StateTime = 0; c.OutTime = Clock; c.Vel = default; c.Speed = c.ForwardSpeed = 0; c.TurboOn = c.ShieldUp = false; c.SpinAngle = 0; c.Salvage = _together && c.Player >= 0; Emit(Ev.Eliminated, i, pos: c.Pos);
+                Rank();
+            }
+        }
+        int left = 0, people = 0; foreach (var c in Craft) if (!c.Out) { left++; if (c.Player >= 0) people++; }
         // Outlasting everyone else is winning: the last craft left need not drive the remaining laps alone.
-        int left = 0; foreach (var c in Craft) if (c.State != CraftState.Eliminated) left++;
-        if (left == 1 && Craft[Order[0]] is { Finished: false } last) Finish(last, Clock);
+        if (_finished == 0 && _outs > 0 && (left == 1 || _together && (people == 0 || people == 1 && left <= Tuning.LastFew)))
+        {
+            Finish(Craft[Order[0]], Clock); if (_together) _overTimer = 1.6f; return;
+        }
+        if (_together) foreach (var c in Craft) if (c.Salvage) StepSalvage(c, left, dt);
+    }
+    /// <summary>Puts a knocked out player among the field after a moment to take it in, and again whenever they have lost it, so there is always somebody near.</summary>
+    void StepSalvage(Craft c, int left, float dt)
+    {
+        bool first = c.State == CraftState.Eliminated;
+        if (first) { c.StateTime += dt; if (c.StateTime < Tuning.SalvageWait) return; }
+        else
+        {
+            float near = 1e9f, s = Course.Routes[c.RouteId].ToMain(c.S), L = Course.LapLength;
+            foreach (var o in Craft) if (!o.Out) near = MathF.Min(near, MathF.Abs(Course.Main.Closed ? MathX.LoopDelta(s, Course.Routes[o.RouteId].ToMain(o.S), L) : Course.Routes[o.RouteId].ToMain(o.S) - s));
+            c.Astray = near > Tuning.SalvageRange ? c.Astray + dt : 0; if (c.Astray < Tuning.SalvageLost) return;
+        }
+        var q = Craft[Order[left / 2]]; if (!DropIn(c, q, Tuning.SalvageLead)) return;
+        c.Astray = 0; c.HitSlow = c.WaterSlow = c.Wobble = c.ShoveTime = c.StuckTime = 0; c.Airborne = false; c.AirTime = 0; c.DropShots(); c.Hull = c.HullCapacity; if (first) { c.TurboTank = c.TurboCapacity; c.ShieldTank = c.ShieldCapacity; c.SlamCd = 0; }
+        Emit(Ev.Salvaged, c.Index, q.Index, first ? 0 : 1, c.Pos);
     }
 
     void CheckOver(float dt)
@@ -539,22 +590,21 @@ public sealed partial class RaceSim
         int humans = 0, humansDone = 0, running = 0;
         foreach (var c in Craft)
         {
-            bool done = c.Finished || c.State == CraftState.Eliminated;
-            if (c.Player >= 0) { humans++; if (done) humansDone++; }
+            bool done = c.Finished || c.Out;
+            if (c.Player >= 0 && !c.Salvage) { humans++; if (done) humansDone++; }
             if (!done) running++;
         }
         if (Mode == RaceMode.Practice) return;
-        // One player home starts a clock for the other players, so nobody waits long. A knockout race runs on a lap longer, or the first one out would end it for everybody.
+        // One player home starts a clock for the other players, so nobody waits long. Salvage does not count: it is still driving.
         if (humans > 0 && humansDone > 0) _grace += dt;
         if (_finished > 0) _sinceWinner += dt;
-        bool enough = humans > 0 ? humansDone == humans || _grace > Patience : running == 0;
+        bool enough = humans > 0 ? humansDone == humans || _grace > Tuning.WaitHome : running == 0;
         if (Mode == RaceMode.Duel && _finished > 0) enough = true;
         if (enough || _sinceWinner > Tuning.WaitWinner || Clock > 900) _overTimer = humans > 0 ? 1.6f : 0f;
     }
     float _grace, _sinceWinner;
-    float Patience => Mode == RaceMode.Elimination && _finished == 0 ? Tuning.WaitOut : Tuning.WaitHome;
     /// <summary>Seconds until the race stops for those still driving, or infinity while no clock runs.</summary>
-    public float EndsIn => Over || _overTimer >= 0 ? 0 : MathF.Min(_grace > 0 ? Patience - _grace : float.PositiveInfinity, _finished > 0 ? Tuning.WaitWinner - _sinceWinner : float.PositiveInfinity);
+    public float EndsIn => Over || _overTimer >= 0 ? 0 : MathF.Min(_grace > 0 ? Tuning.WaitHome - _grace : float.PositiveInfinity, _finished > 0 ? Tuning.WaitWinner - _sinceWinner : float.PositiveInfinity);
 
     public static readonly int[] PlacePoints = [15, 12, 10, 8, 6, 4, 2, 1];
     /// <summary>Final table. Unfinished craft get an estimated time from their pace. Dead heats share place and points.</summary>
@@ -577,7 +627,7 @@ public sealed partial class RaceSim
         return [.. rows];
         float Estimate(Craft c)
         {
-            if (c.State == CraftState.Eliminated) return float.PositiveInfinity;
+            if (c.Out) return float.PositiveInfinity;
             float pace = Math.Clamp((float)(c.Progress / Math.Max(1, Clock)), TopSpeed * .4f, TopSpeed * 1.1f);
             return Clock + (float)Math.Max(0, _raceLength - c.Progress) / pace;
         }

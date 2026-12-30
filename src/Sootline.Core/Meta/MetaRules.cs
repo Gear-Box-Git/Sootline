@@ -9,8 +9,10 @@ public static class MetaRules
     public const int MinScore = -3, MaxScore = 5, DuelAt = 4;
     /// <summary>A race can move one rival this far at most, counted from their score on the grid.</summary>
     public const int RaceSwing = 2;
-    /// <summary>Taking a hit and not hitting back warms that rival by one after the race, down to here. Only shielding them goes further.</summary>
-    public const int LetGoFloor = -2;
+    /// <summary>Taking a hit and not hitting back cools that rival by one after the race, down to here. Being shot makes no friends: going below takes a rocket stopped and not answered, a shield raised for them, a part given back, or a team race won together.</summary>
+    public const int LetGoFloor = 0;
+    /// <summary>Stopping a rival's rocket with the shield and not hitting them in that race is a deed, not luck, so it goes one step further.</summary>
+    public const int HeldFloor = -1;
     /// <summary>Grudges below this cool by one after a race in which Seven left them alone. From here up they are remembered.</summary>
     public const int CoolBelow = 2;
     /// <summary>Races a rival waits after a duel before asking for another.</summary>
@@ -59,6 +61,8 @@ public static class Speech
     static bool He(string id) => id is "doc" or "hob" or "silas" or "quill";
     public static string Subject(string id) => She(id) ? "she" : He(id) ? "he" : "they";
     public static string Object(string id) => She(id) ? "her" : He(id) ? "him" : "them";
+    /// <summary>"her left engine" for Vex and "Vex's left engine", so a name is not said twice in one line. Other things keep their name.</summary>
+    public static string Of(string id, string thing) => thing.StartsWith(Short(id) + "'s ") ? (She(id) ? "her" : He(id) ? "his" : "their") + thing[(Short(id).Length + 2)..] : thing;
     public static string Short(string id) => id == Marl ? "Marl" : Array.Find(Pilots.All, p => p.Id == id)?.Short ?? id;
     public static string Cap(string s) => s.Length == 0 ? s : char.ToUpperInvariant(s[0]) + s[1..];
     public static string Signed(int v) => v > 0 ? "+" + v : v.ToString();

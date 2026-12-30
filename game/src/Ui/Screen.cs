@@ -69,7 +69,7 @@ public abstract partial class Screen : Control
     /// <summary>Page title in the top left corner, as on the workshop picture, with an optional line under it.</summary>
     protected Control Title(string s, string? under = null)
     {
-        var v = Col(2, Big.Head(s, Ui.Title)); if (under != null) v.AddChild(Ui.Label(under, Ui.Small + 4, Ui.Bone with { A = .86f })); AddChild(At(v, 0, 0, 0, 0, Edge, 26, Edge + 900, 26)); return v;
+        var v = Col(2, Big.Head(s, Ui.Title)); if (under != null) { var l = Ui.Label(under, Ui.Small + 4, Ui.Bone); if (Shade == Shade.Full) v.AddChild(l); else { var p = Panel(l, 10, 1, .72f); p.SizeFlagsHorizontal = SizeFlags.ShrinkBegin; v.AddChild(p); } } AddChild(At(v, 0, 0, 0, 0, Edge, 26, Edge + 900, 26)); return v;
     }
     /// <summary>Height left clear for the title and the hint line at the current text size.</summary>
     protected static float Top => 40 + Ui.PxBig(Ui.Title) * 1.12f + Ui.Px(Ui.Small + 4) * 1.3f;
@@ -82,6 +82,10 @@ public partial class ScrollBox : ScrollContainer
     float _to = -1; int _hold = -1;
     public ScrollBox(Control inside) { HorizontalScrollMode = ScrollMode.Disabled; VerticalScrollMode = ScrollMode.ShowNever; inside.SizeFlagsHorizontal = SizeFlags.ExpandFill; MouseFilter = MouseFilterEnum.Pass; AddChild(inside); }
     public ScrollBox() { }
+    /// <summary>True when some of the text is out of sight.</summary>
+    public bool More => IsInsideTree() && GetVScrollBar().MaxValue > Size.Y + 2;
+    /// <summary>Turns to the next part, and from the end back to the top. For text with nothing in it to focus.</summary>
+    public void Page() { float max = (float)(GetVScrollBar().MaxValue - Size.Y); _to = ScrollVertical >= max - 2 ? 0 : Math.Min(max, ScrollVertical + Size.Y * .8f); Sound.Ui("move"); }
     public override void _Ready() { GetVScrollBar().ValueChanged += _ => QueueRedraw(); Resized += QueueRedraw; }
     public void Ensure(Control c, bool now)
     {

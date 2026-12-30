@@ -92,7 +92,7 @@ public readonly record struct Attitude(float AimAtSeven, float SlamSeven, float 
 public sealed class GrudgeTracker
 {
     readonly GrudgeState _state; readonly string[] _id; readonly int[] _team; readonly bool _scores, _on; readonly int _seven;
-    readonly int[] _start, _live, _by, _on7, _fav; readonly MarkKind[] _why; readonly string[] _reason; readonly bool[] _moved;
+    readonly int[] _start, _live, _by, _on7, _fav, _held; readonly MarkKind[] _why; readonly string[] _reason; readonly bool[] _moved;
     readonly List<(int on, int by, MarkKind kind, float size)> _scars = [];
     readonly HitReader _hits = new(); bool _done;
     /// <summary>Everything so far this race, oldest first.</summary>
@@ -104,7 +104,7 @@ public sealed class GrudgeTracker
     {
         _state = state; int n = entrants.Count; _id = [.. entrants.Select(e => e.PilotId)]; _team = [.. entrants.Select(e => e.Team)];
         _seven = Array.IndexOf(_id, MetaRules.Seven); _on = mode != RaceMode.Practice; _scores = _on && mode != RaceMode.Duel;
-        _start = [.. _id.Select(state.Score)]; _live = [.. _start]; _by = new int[n]; _on7 = new int[n]; _fav = new int[n];
+        _start = [.. _id.Select(state.Score)]; _live = [.. _start]; _by = new int[n]; _on7 = new int[n]; _fav = new int[n]; _held = new int[n];
         _why = new MarkKind[n]; _reason = new string[n]; _moved = new bool[n];
     }
     public int Score(int craft) => craft == _seven ? 0 : _live[craft];
@@ -121,6 +121,7 @@ public sealed class GrudgeTracker
         {
             var e = events[i];
             if (e.Kind == Ev.RocketCovered) { Favour(e.A, e.B, e.C, clock); continue; }
+            if (e.Kind == Ev.RocketBlocked && e.Value == 0 && e.A == _seven && e.B >= 0 && e.B != _seven) _held[e.B]++;
             if (!_hits.TryRead(e, out var kind, out bool reflected) || reflected) continue;
             if (_team[e.A] >= 0 && _team[e.A] == _team[e.B]) continue;
             Mark(e.A, e.B, kind, clock);
@@ -169,17 +170,28 @@ public sealed class GrudgeTracker
     }
 
     /// <summary>
-    /// After a race in which Seven left this rival alone. A hit taken and not returned earns some respect, and small grudges cool.
+    /// After a race in which Seven left this rival alone. A hit taken and not returned settles something, a rocket stopped and not returned earns respect, and small grudges cool.
     /// Anyone angry enough for a duel stays angry, and the grudge a season opens with waits for its first real reason.
     /// </summary>
     void Rest(int i, RivalGrudge g)
     {
         string id = _id[i], name = Speech.Short(id); int s = g.Score;
         if (s >= MetaRules.DuelAt || _team[i] >= 0 && _team[i] == _team[_seven]) return;
-        bool letGo = _on7[i] > 0 && s > MetaRules.LetGoFloor;
+        bool held = _held[i] > 0 && s > MetaRules.HeldFloor, letGo = held || _on7[i] > 0 && s > MetaRules.LetGoFloor;
         if (!letGo && (s is <= 0 or >= MetaRules.CoolBelow || g.LastKind == MarkKind.Opening)) return;
-        var kind = letGo ? MarkKind.LetGo : MarkKind.Cooled; _state.Set(id, s - 1, kind, letGo ? $"You let {Speech.Object(id)} off." : "It is cooling."); _live[i] = s - 1;
-        Changes.Add(new(id, kind, -1, s - 1, letGo ? $"{name} -1: you did not hit back" : $"{name} -1: left alone, cooling off", false, -1));
+        var kind = letGo ? MarkKind.LetGo : MarkKind.Cooled; _state.Set(id, s - 1, kind, held ? $"You stopped {(Speech.Subject(id) == "she" ? "her" : "his")} rocket and left it at that." : letGo ? $"You let {Speech.Object(id)} off." : "It is cooling."); _live[i] = s - 1;
+        Changes.Add(new(id, kind, -1, s - 1, held ? $"{name} -1: you blocked and did not hit back" : letGo ? $"{name} -1: you did not hit back" : $"{name} -1: left alone, cooling off", false, -1));
+    }
+
+    /// <summary>A team race won with someone makes them a friend. Call after Commit, once for each event.</summary>
+    public void WonTogether()
+    {
+        for (int i = 0; i < _id.Length; i++)
+        {
+            if (i == _seven || _team[i] < 0 || _team[i] != _team[_seven]) continue;
+            int was = _state.Score(_id[i]), now = Math.Max(MetaRules.MinScore, was - 1); _state.Set(_id[i], now, MarkKind.Favour, $"You won with {Speech.Object(_id[i])}."); _live[i] = now;
+            Changes.Add(new(_id[i], MarkKind.Favour, now - was, now, now < was ? $"{Speech.Short(_id[i])} -1: you won together" : $"{Speech.Short(_id[i])}: you won together", false, -1));
+        }
     }
 
     /// <summary>Writes the race into the saved state. Call once, when the race has been run to its end.</summary>

@@ -69,7 +69,7 @@ public partial class Hud : Control
     public void ShowPoints(int points, string why) => _centre.Toast($"+{points}", why, false, 0);
     /// <summary>Set when the grudge book announces hits itself, so nobody reads the same hit twice.</summary>
     public bool HitsAnnounced;
-    internal float BoardHeight => _board.Height; internal float GoalBottom => _board.GoalBottom; internal float RowsBottom => _board.RowsBottom;
+    internal float BoardHeight => _board.Height; internal float GoalBottom => _board.GoalBottom; internal bool PromptUp => _centre.PromptUp; internal bool GoalUp => _board.GoalUp; internal float RowsBottom => _board.RowsBottom;
     internal ReadOnlySpan<Rect2> Busy => _centre.Busy;
     internal bool ShowsBest => Sim.Config.Mode is Core.RaceMode.TimeAttack or Core.RaceMode.Practice && float.IsFinite(Me.BestLap);
 
@@ -82,7 +82,7 @@ public partial class Hud : Control
         switch (e.Kind)
         {
             case Ev.LapDone when byMe && !Me.Finished && !(Sim.Course.Main.Closed && Me.Lap >= Sim.Laps && Sim.Laps > 1): LapSplash(e.Value); break;
-            case Ev.FinalLap when byMe: _centre.Splash("Final lap", SplitText(Me.LastLap), 2.8f); break;
+            case Ev.FinalLap when byMe: _centre.Splash("Final lap", float.IsPositiveInfinity(_bestSeen) ? "Lap " + Ui.Clock(Me.LastLap) : SplitText(Me.LastLap), 2.8f); break;
             case Ev.PadTaken when byMe && (PadKind)(int)e.Value != PadKind.Turbo: _corners.Loaded(); break;
             case Ev.RocketHit when toMe: Note(e.A, e.Value > 0 ? "hit you with your own rocket" : "hit you", true); break;
             case Ev.RocketHit when byMe: Note(e.B, "took your rocket", false); break;
@@ -104,6 +104,8 @@ public partial class Hud : Control
             case Ev.Reset when byMe: Warn("Back on course"); break;
             case Ev.GateMissed when byMe: Warn("Gate missed. You are slowed"); break;
             case Ev.Finished when byMe: _centre.Finish(); break;
+            case Ev.WaterWall when byMe: _centre.Toast("Wall up", "behind you", false, 0); break;
+            case Ev.Salvaged when byMe: if (e.Value > 0) Warn("Back among the field"); else { _centre.Splash("Salvage", "You cannot win now, but you can settle scores", 3.4f); _world.Clear(); } break;
             case Ev.Eliminated when !byMe: Warn(_goneOut[e.A] ??= $"{Names[e.A]} is out"); break;
         }
     }
@@ -119,7 +121,7 @@ public partial class Hud : Control
     {
         bool first = float.IsPositiveInfinity(_bestSeen); float d = t - _bestSeen; _bestSeen = Mathf.Min(_bestSeen, t);
         int hundredths = Mathf.RoundToInt(Mathf.Abs(d) * 100);
-        return first ? "Lap " + Ui.Clock(t) : d < 0 ? $"Best lap, {hundredths / 100}.{hundredths % 100:00} faster" : $"{hundredths / 100}.{hundredths % 100:00} off your best";
+        return first ? "First lap" : d < 0 ? $"Best lap, {hundredths / 100}.{hundredths % 100:00} faster" : $"{hundredths / 100}.{hundredths % 100:00} off your best";
     }
 
     // ---------------------------------------------------------------- frame
@@ -134,11 +136,6 @@ public partial class Hud : Control
         _wrongFor = wrong ? _wrongFor + dt : 0; _centre.WrongWay = _wrongFor > .5f;
         _corners.Present(dt); _board.Present(dt); _centre.Present(dt); _world.Present(dt);
     }
-    /// <summary>True when this craft goes out if the leader crosses the line now.</summary>
-    internal bool InDanger()
-    {
-        if (Sim.Config.Mode != RaceMode.Elimination || !Me.Active || Me.Finished || !Sim.Started) return false;
-        for (int i = Sim.Order.Length - 1; i > 0; i--) { var c = Sim.Craft[Sim.Order[i]]; if (c.State == CraftState.Eliminated || c.Finished) continue; return c == Me; }
-        return false;
-    }
+    /// <summary>True when this craft goes out next as things stand.</summary>
+    internal bool InDanger() => Me.Active && Sim.Started && Sim.NextOut.craft == Me.Index;
 }

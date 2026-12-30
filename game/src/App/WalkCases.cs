@@ -93,7 +93,8 @@ public partial class Walk
     }
     async Task Paint()
     {
-        var c = await ToYard(); var tin = Paints.All.First(p => !c.Garage.Paints.Contains(p.Id)); if (!await Pick("Paint")) return; if (!await To(tin.Id)) return; await Press(Act.Accept); Check(c.Garage.Paint != tin.Id, "a paint not earned went on"); await Press(Act.Back);
+        await ToYard(); if (!Check(f.Radio.Busy, "Marl has nothing to say in the yard")) return; await Pick("Settings"); await Pause(.5f); if (!Check(!f.Radio.Busy, "a radio line covers the settings")) return; await Press(Act.Back);
+        var c = f.Career!; var tin = Paints.All.First(p => !c.Garage.Paints.Contains(p.Id)); if (!await Pick("Paint")) return; if (!await To(tin.Id)) return; await Press(Act.Accept); Check(c.Garage.Paint != tin.Id, "a paint not earned went on"); await Press(Act.Back);
         c.Garage.Paints.Add(tin.Id); if (!await Pick("Paint") || !await To(tin.Id)) return; await Press(Act.Accept); Check(c.Garage.Paint == tin.Id && f.Store.LoadProfile(f.Slot).Value!.Garage.Paint == tin.Id, "the paint is not on, or not saved"); Say($"painted {tin.Name}"); await Press(Act.Back);
         c.Garage.Scrap = 2000; if (!await Pick("Parts")) return; await Press(Act.PageRight); var p = c.Garage.Shop(c.Act).First(); if (!await To(p.Id)) return; await Press(Act.Accept); Check(c.Garage.Fit(p.Slot) == p, "a part was not bought"); await Press(Act.PageLeft); int had = c.Garage.Scrap; if (!await To(p.Slot.ToString())) return; await Press(Act.Extra); Check(f.Host.Top is AskScreen, "selling does not ask"); await Press(Act.MenuRight); await Press(Act.Accept); Check(c.Garage.Scrap == had + p.SellPrice && !c.Garage.Owned.Contains(p.Id), "a part was not sold"); Say($"bought {p.Name} for {p.Price}, sold it for {p.SellPrice}");
     }

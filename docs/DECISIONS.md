@@ -132,3 +132,10 @@
 | 2026-12-30 | Quality decides how many lines the 3D picture may have: 2160, 1440, 1080 | A 4K screen deserves a sharp picture, but a weak card must not start with four times the work. |
 | 2026-12-30 | A save that is locked counts as busy, not damaged, and is left alone | Falling back to a backup would have made an older save the newest one. |
 | 2026-12-30 | No company is named. The exe says "Sootline project" | There is no company. |
+| 2026-12-30 | A player knocked out among friends drives on as salvage: no win, no rockets, no damage, but slam, shield and debts | Nobody sits out. Watching is not playing, and dropping pads would need new controls. |
+| 2026-12-30 | Among friends one goes out after lap 1 and then every half lap | With one a lap, a night's knockout took five minutes. |
+| 2026-12-30 | A knockout among friends ends when one craft is left, when no player is left, or when one player is left among four or fewer | Ending as soon as one player is left would stop a race of two after one lap. |
+| 2026-12-30 | Letting a rival off stops at 0. Below that takes a deed. Three friends are enough for that ending, four enemies for the other | Doing nothing led to the friendly ending. |
+| 2026-12-30 | A party duel between two players comes before any debt with a computer driver | The rest of the room wants to watch people. |
+| 2026-12-30 | A lesson about rockets waits for a real one, and a training Hound comes if none has by lap 2 | Prompts without a rocket taught nothing, and empty raises passed them. |
+| 2026-12-30 | The Long Haul stays "win it" and says from the start that later tries ask for less | The brief asks for a win. Nobody should think they are stuck. |

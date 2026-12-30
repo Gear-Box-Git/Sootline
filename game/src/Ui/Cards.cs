@@ -62,7 +62,7 @@ public partial class PartCard : PanelContainer
     public PartCard(Part p, Garage g, string? foot = null, Part? against = null, float width = 560)
     {
         MouseFilter = MouseFilterEnum.Ignore; AddThemeStyleboxOverride("panel", new StyleBoxFlat { BgColor = Ui.PanelColor, ContentMarginLeft = 30, ContentMarginRight = 30, ContentMarginTop = 20, ContentMarginBottom = 24 }); CustomMinimumSize = new(width, 0);
-        var v = new VBoxContainer(); v.AddThemeConstantOverride("separation", 0); AddChild(v); var name = Big.Head(p.Name, 50, Ui.Amber); name.AutowrapMode = TextServer.AutowrapMode.WordSmart; v.AddChild(name); var then = g.Preview(p).then; var now = against == null ? g.Preview(p).now : g.Preview(against).then;
+        var v = new VBoxContainer(); v.AddThemeConstantOverride("separation", 0); AddChild(v); var name = Big.Head(p.Name, 50, Ui.Amber); name.AutowrapMode = TextServer.AutowrapMode.WordSmart; v.AddChild(name); v.AddChild(Text("Your craft with this part", Ui.Ash)); var then = g.Preview(p).then; var now = against == null ? g.Preview(p).now : g.Preview(against).then;
         for (int i = 0; i < Bars.Names.Length; i++) v.AddChild(new BarRow(Bars.Names[i], now[i], then[i] - now[i]));
         v.AddChild(new Control { CustomMinimumSize = new(0, 12) }); var e = Text(PartList.Effects(p) + ".", Ui.Bone); v.AddChild(e); v.AddChild(Text(foot ?? p.Flavour, Ui.Ash));
     }
@@ -109,15 +109,19 @@ public partial class RadioStrip : Control
     string _who = "", _text = ""; bool _hostile; float _t = 99, _life; readonly TextParagraph _p = new(); readonly Queue<(string, string, int)> _next = [];
     /// <summary>Where the strip hangs: its centre line as a share of the width.</summary>
     public float Centre = .5f; public bool Low; public float Lift = 118;
+    /// <summary>The page on top now, and the one whose line this is. A page that did not ask for the line must not be covered by it.</summary>
+    public Func<Screen?>? Page; Screen? _owner;
     public RadioStrip() { SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect); MouseFilter = MouseFilterEnum.Ignore; }
     public bool Busy => _t < _life; public string Speaker => Busy ? _who : "";
     public static float Seconds(string s) => 2.6f + s.Length * .062f;
     /// <summary>mood: below 0 hostile, 0 neutral, above 0 friendly.</summary>
     public void Say(string who, string text, int mood = 0, bool queue = false)
     {
-        if (queue && Busy) { _next.Enqueue((who, text, mood)); return; } _who = who; _text = text; _hostile = mood < 0; _t = 0; _life = Seconds(text); Sound.Radio(who, mood, Math.Clamp(text.Length * .05f, .9f, 4.5f)); QueueRedraw();
+        if (queue && Busy) { _next.Enqueue((who, text, mood)); return; } _owner = Page?.Invoke(); _who = who; _text = text; _hostile = mood < 0; _t = 0; _life = Seconds(text); Sound.Radio(who, mood, Math.Clamp(text.Length * .05f, .9f, 4.5f)); QueueRedraw();
     }
     public void Say(Line? l, int mood = 0, bool queue = false) { if (l != null) Say(l.Speaker, l.Text, mood, queue); }
+    /// <summary>Another page has come up. Its reader needs the space, so the line goes. A question on top of the same page changes nothing.</summary>
+    public void Turned() { if (Page?.Invoke() is { Overlay: false } p && p != _owner && (Busy || _next.Count > 0)) Hush(); }
     public void Hush() { _next.Clear(); if (!Busy) return; _t = Math.Max(_t, _life - .25f); Sound.RadioStop(); }
     public override void _Process(double delta) { if (_t > _life + .1f) { if (_next.Count > 0) { var (a, b, c) = _next.Dequeue(); Say(a, b, c); } return; } _t += (float)delta; QueueRedraw(); }
     public override void _Draw()

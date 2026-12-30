@@ -23,7 +23,7 @@ public partial class Front : Node
 
     public override void _Ready()
     {
-        AddChild(Stage); AddChild(Host); AddChild(Cover); var top = new CanvasLayer { Layer = 30 }; AddChild(top); top.AddChild(Radio); top.AddChild(new PadNotice(this)); PlayerInput.AssignDefaults(1); Store = new SaveStore(new DiskFiles(ProjectSettings.GlobalizePath(SaveFolder)));
+        AddChild(Stage); AddChild(Host); AddChild(Cover); var top = new CanvasLayer { Layer = 30 }; AddChild(top); top.AddChild(Radio); Radio.Page = () => Host.Top; Host.Changed += Radio.Turned; top.AddChild(new PadNotice(this)); PlayerInput.AssignDefaults(1); Store = new SaveStore(new DiskFiles(ProjectSettings.GlobalizePath(SaveFolder)));
     }
     public void Note(string? s) { if (!string.IsNullOrEmpty(s)) _notes.Add(s); }
     /// <summary>Loads everything the menus need. Called behind the boot title.</summary>
@@ -31,7 +31,7 @@ public partial class Front : Node
     {
         yield return "sound"; Sound.Init(); yield return "craft"; CraftVisual.Preload(); yield return "courses"; foreach (var id in CourseLibrary.Ids) CourseLibrary.Get(id); yield return "yard"; Yard = new YardScene { Name = "Yard" }; Stage.Home = Yard; Stage.Show(Yard, true); yield return "saves"; OpenSlot(Slot); LoadCrews();
     }
-    public void ShowYard(YardShot shot, bool cut = false) { if (Stage.Scene != Yard) { Stage.Show(Yard); cut = true; } if (shot is not (YardShot.Crew or YardShot.Join)) Yard.ClearGuests(); Yard.Go(shot, cut); }
+    public void ShowYard(YardShot shot, bool cut = false) { if (Stage.Scene != Yard) { Stage.Show(Yard); cut = true; } if (shot is not (YardShot.Crew or YardShot.Join)) Yard.ClearGuests(); Yard.Seven.SetDamage(shot == YardShot.Alone ? .8f : 0); Yard.Go(shot, cut); }
 
     /// <summary>Puts a real course behind the page. Asking for the same one again only moves the camera.</summary>
     public void ShowPlace(string course, PlaceShot shot, (string id, CraftLook look)[] craft, float at = 0) { if (Stage.Scene is PlaceScene p && p.CourseId == course) p.Aim(shot, craft, at); else Stage.Show(new PlaceScene(course, shot, craft, at) { Name = "Place" }); }
@@ -142,7 +142,9 @@ public partial class PadNotice : Control
 public static class Words
 {
     public static string Mode(RaceMode m) => m switch { RaceMode.TimeAttack => "Time attack", RaceMode.Elimination => "Elimination", RaceMode.Teams => "Pairs", RaceMode.Duel => "Duel", RaceMode.Practice => "Practice", _ => "Race" };
-    public static string ModeNote(RaceMode m) => m switch { RaceMode.TimeAttack => "Alone against the clock.", RaceMode.Elimination => "Each time the leader starts a lap, last place is out.", RaceMode.Teams => "Two to a pair. Points count together.", RaceMode.Duel => "Two craft, one lap.", _ => "First over the line." };
+    /// <summary>How a race ended for one craft. In a knockout most never reach a line, so say whether they were still in it.</summary>
+    public static string Fate(ResultRow x, RaceMode m) => x.Finished ? Ui.Clock(x.Time) : !float.IsFinite(x.Time) ? "Out" : m == RaceMode.Elimination ? "Still in" : "Still out";
+    public static string ModeNote(RaceMode m, int people = 1) => m switch { RaceMode.TimeAttack => "Alone against the clock.", RaceMode.Elimination when people > 1 => "Last place goes out every half lap. Whoever is out drives on as salvage and can still collect.", RaceMode.Elimination => "Each time the leader starts a lap, last place is out.", RaceMode.Teams => "Two to a pair. Points count together.", RaceMode.Duel => "Two craft, one lap.", _ => "First over the line." };
     public static string Class(SpeedClass c) => c.ToString(); public static string Place(Place p) => p switch { Core.Place.Works => "The Works", Core.Place.Sump => "The Sump", Core.Place.Haul => "City to sea", _ => "The Stacks" };
     public static string Level(Difficulty d) => d switch { Difficulty.Easy => "Easy", Difficulty.Hard => "Hard", _ => "Normal" };
     public static string LevelNote(Difficulty d) => d switch { Difficulty.Easy => "Rivals miss lines and shots.", Difficulty.Hard => "Rivals make few mistakes. They never get extra speed.", _ => "Rivals drive well and make mistakes." };

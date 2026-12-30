@@ -73,7 +73,7 @@ Verdicts: **holds**, **fixed** (was broken, now holds), **read** (checked by rea
 | Payback clears 1, gives 2 points and turbo, no new mark | `PartyGrudges` | `PaybackClearsOneAndPaysWithoutANewMark`, `PaybackTurboReachesTheCraftAndDuelsFitInAMinute` | holds |
 | Other hits 1 point, 0 at the cap | `PartyGrudges` | `ThreeIsTheMostAnyoneOwes`, `ReflectedRocketsPayButNeverMark` | holds |
 | Shielding clears 1 | `PartyGrudges` | `ShieldingClearsAMarkEitherWay` | holds |
-| Largest debt of 2+ becomes a duel under 60 s | `PartyGrudges`, `Modes.DuelClass` | `DuelGoesToTheLargestDebtWithAPlayerInIt`, `PaybackTurbo...`, campaign | holds |
+| Largest debt of 2+ becomes a duel under 60 s, two players first | `PartyGrudges`, `Modes.DuelClass` | `DuelsAreBetweenPlayersWheneverTwoOfThemOweEnough`, `PaybackTurbo...`, walk | holds |
 | Backers of the winner start on full turbo; winner borrows a part | `PartySession` | `RightGuessStartsFullOnceAndWinnerBorrowsAPart`, `LosingTheBorrowedPartGivesItBack` | holds |
 | Crews keep grudges, solo saves are untouched | `Crew`, `SaveStore` | `CrewsKeepDebtsBetweenNightsUntilWiped`, `CrewsLiveApartFromSoloSaves` | holds |
 
@@ -94,6 +94,7 @@ Verdicts: **holds**, **fixed** (was broken, now holds), **read** (checked by rea
 | 3 endings shaped by grudges | `Endings` | `EndingsFollowTheGrudges`, `HowYouRaceDecidesHowItEnds` | holds |
 | Harder replay | `SeasonPlan.ForSeason` | `SeasonTwoIsHarderAndKeepsTheParts` | holds |
 | Elimination ends with a winner | `RaceSim` | `TheLastOneLeftInAnEliminationWinsIt`, `AnEliminatedHolderGroundsTheChargeAndGoesQuiet` | fixed: the last craft was marked unfinished, and a charge left with its holder |
+| A player knocked out among friends drives on as salvage | `RaceSim.StepElimination` | `ANightOfKnockoutsKeepsEveryoneDrivingAndHasAWinner`, `SalvageShovesButNeitherHurtsNorBlocksAndRocketsPassIt`, `SalvageEarnsPointsForSettlingOnly`, walk | fixed: they sat out, and the race stopped without a winner |
 | Team mates cannot hurt each other | `RaceSim.Combat` | `TeamMatesPassThroughEachOthersAttacks` | fixed: a partner's wall of water still hit |
 | Six modes | `Modes` | `ModesBuildLegalRaces`, `GhostsAreSmallAndFollowTheRun`, fuzz, campaign | holds. Practice had rockets off in Core and on in the menu; now on in both |
 | Trade-offs in every part, few numbers | `PartList` | `PartsAreTradeOffs`, `StatsNeverLeaveTheBand` | holds |

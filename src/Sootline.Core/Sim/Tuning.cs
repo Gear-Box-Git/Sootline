@@ -51,12 +51,19 @@ public static class Tuning
 
     /// <summary>Speed lost per hit, sideways kick back, and speed lost per second while pressed along a wall. Dear enough that a wall is never a way round a bend.</summary>
     public const float WallScrub = 1f, WallBounce = .35f, WallGrind = 1f;
-    /// <summary>Seconds the others still get once a player is home, once a player is knocked out, and once any craft has won.</summary>
-    public const float WaitHome = 30f, WaitOut = 55f, WaitWinner = 75f;
+    /// <summary>Seconds the others still get once a player is home, and once any craft has won.</summary>
+    public const float WaitHome = 30f, WaitWinner = 75f;
+    /// <summary>Knockout races among friends. Seconds a player who went out watches before coming back as salvage, metres ahead of the middle of the field it lands,
+    /// and how far (m) and long (s) it may lose the field before it is put back. Its slam is slower and does no damage.</summary>
+    public const float SalvageWait = 2.4f, SalvageLead = 70f, SalvageRange = 320f, SalvageLost = 2.5f, SalvageSlam = 7f;
+    /// <summary>The race among friends stops with one player left once no more craft than this are in the running.</summary>
+    public const int LastFew = 4;
     public const float ResetTime = 1.7f, OffCourseDrop = 14f;
     /// <summary>Metres past the edge of open water that count as off course, and the run-up a rescued craft gets before a jump.</summary>
     public const float OffCourseSea = 8f, JumpRunUp = 120f;
 
+    /// <summary>Shield practice: quiet seconds before a rival sends a rocket, how far behind it must be (m, from and to), and how many it sends at most.</summary>
+    public const float DrillQuiet = 12f, DrillNear = 80f, DrillFar = 200f; public const int DrillShots = 4;
     // Water
     public const float WaterDrag = .085f, AirBoost = .09f;
     /// <summary>Metres each pass adds: deep rollers that last, fresh rollers, and the fresh V behind the skids. Caps bound the sums.</summary>

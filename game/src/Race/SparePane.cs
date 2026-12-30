@@ -24,7 +24,7 @@ public partial class SparePane : Control
     public override void _Draw() => DrawRect(new(Vector2.Zero, Size), new("1a1714"));
     public void Present(float dt)
     {
-        _dots.QueueRedraw(); if ((_wait -= dt) > 0) return; _wait = .2f; int key = Settings.ColourSafe ? 1 : 0; key = key * 31 + (int)(Settings.TextScale * 100); foreach (int i in _race.Sim.Order) key = key * 31 + i * 4 + (_race.Sim.Craft[i].State == CraftState.Eliminated ? 1 : _race.Sim.Craft[i].Finished ? 2 : 0);
+        _dots.QueueRedraw(); if ((_wait -= dt) > 0) return; _wait = .2f; int key = Settings.ColourSafe ? 1 : 0; key = key * 31 + (int)(Settings.TextScale * 100); foreach (int i in _race.Sim.Order) key = key * 31 + i * 4 + (_race.Sim.Craft[i].Out ? 1 : _race.Sim.Craft[i].Finished ? 2 : 0);
         var d = Debts?.Invoke(); if (key == _key && d == _debt) return; _key = key; _debt = d; _words.QueueRedraw();
     }
     static bool Off(Craft c) => c.State is CraftState.Eliminated or CraftState.Waiting;
@@ -42,9 +42,9 @@ public partial class SparePane : Control
         var order = _race.Sim.Order; float x = Size.X * .62f, end = Size.X - 22, foot = _debt == null ? 20 : 74, row = (Size.Y - foot - 20) / Math.Max(6, order.Length); int px = Math.Min(Ui.Px(29), (int)(row * .66f)); float y = 20 + row * .5f;
         for (int i = 0; i < order.Length; i++, y += row)
         {
-            var c = _race.Sim.Craft[order[i]]; bool me = c.Player >= 0, off = Off(c); var tint = _tint[c.Index]; var ink = off ? Ui.Ash : me ? Ui.On(tint) : Ui.Bone;
+            var c = _race.Sim.Craft[order[i]]; bool me = c.Player >= 0, off = Off(c) || c.Salvage; var tint = _tint[c.Index]; var ink = off ? Ui.Ash : me ? Ui.On(tint) : Ui.Bone;
             if (me && !off) b.DrawRect(new(x, y - row * .43f, end - x, row * .86f), tint); else Ui.Slant(b, x + px * 1.35f, y - px * .34f, px * .3f, px * .68f, px * .16f, off ? Ui.Ash : tint);
-            Ui.Write(b, Ui.Stencil, Num[i + 1], new(x + 12, y + px * .4f), px, ink, 0); string n = _names[c.Index]; int fit = px; string tail = off ? "Out" : c.Finished ? "Home" : ""; float tw = tail == "" ? 0 : Ui.Width(Ui.Text, tail, px) + 14; while (fit > 14 && Ui.Width(Ui.Text, n, fit) > end - x - px * 2 - tw - 8) fit--;
+            Ui.Write(b, Ui.Stencil, Num[i + 1], new(x + 12, y + px * .4f), px, ink, 0); string n = _names[c.Index]; int fit = px; string tail = c.Salvage ? "Salvage" : off ? "Out" : c.Finished ? "Home" : ""; float tw = tail == "" ? 0 : Ui.Width(Ui.Text, tail, px) + 14; while (fit > 14 && Ui.Width(Ui.Text, n, fit) > end - x - px * 2 - tw - 8) fit--;
             Ui.Write(b, Ui.Text, n, new(x + px * 1.95f, y + fit * .35f), fit, ink, 0); if (tw > 0) Ui.Write(b, Ui.Text, tail, new(end - tw, y + px * .35f), px, ink, 0);
         }
         if (_debt == null) return; int s = Ui.Px(28); while (s > 16 && Ui.Width(Ui.Text, _debt, s) > Size.X - 60) s--; b.DrawRect(new(22, Size.Y - 64, Size.X - 44, 2), Ui.Rule); Ui.WriteMid(b, Ui.Text, _debt, new(Size.X * .5f, Size.Y - 34), s, Ui.Lamp, 0);

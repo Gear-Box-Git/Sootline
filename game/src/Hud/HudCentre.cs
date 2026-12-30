@@ -90,6 +90,7 @@ public partial class HudCentre : Control
         }
         if (at < _prompt.Length) _bits.Add(new(_prompt[at..], false));
     }
+    public bool PromptUp => _promptLeft > 0;
     public void Reflow() => QueueRedraw();
 
     // ---------------------------------------------------------------- time
@@ -108,7 +109,7 @@ public partial class HudCentre : Control
         if (_card != null && !hold && (_cardAge += dt) > _card.Life) _card = null;
         while (_card == null && !hold && _queue.Count > 0) { var (c, at) = _queue.Dequeue(); if (_t - at < 12) { _card = c; _cardAge = 0; _aside = false; } }
         // On the grid and beside the goal card the radio keeps left, so that the road, the lamps and the goal all stay in view.
-        if (_h.Panes == 1 && (!_h.Sim.Started || _h.GoalBottom > 0)) _aside = true;
+        if (_h.Panes == 1 && (!_h.Sim.Started || _h.GoalUp)) _aside = true;
         bool any = !_h.Sim.Started || _goAge < 1.2f || DialOn || _card != null || _warnAge < 2.4f || WrongWay || _splashAge < _splashLife || _promptLeft > 0 || _finishAge >= 0 || _notes[0].Age < NoteLife || _notes[1].Age < NoteLife || _notes[2].Age < NoteLife
             || _h.Me.State is CraftState.Wrecked or CraftState.Eliminated || _h.Me.StuckTime > .7f || _h.InDanger() || _h.Race.PadGone || EndsIn <= 15;
         if (any || _drew) QueueRedraw(); else _busyN = 0; _drew = any;
@@ -223,6 +224,9 @@ public partial class HudCentre : Control
     static readonly string[] Ends = [.. Enumerable.Range(0, 16).Select(i => $"Race ends in {i}")];
     /// <summary>Seconds left once others are home. Only for someone still driving.</summary>
     float EndsIn => _h.Me.Finished || _h.Me.State == CraftState.Eliminated || _h.Sim.Over || _h.Sim.Config.Mode == RaceMode.Duel ? 99 : _h.Sim.EndsIn;
+    static readonly string[] LastIn = [.. Enumerable.Range(0, 11).Select(i => i == 0 ? "You are last. Out now" : $"You are last. Out in {i * 100} m")];
+    /// <summary>The leader's mark can be half a lap from the line, so the notice counts down to it.</summary>
+    string LastText() { int k = Mathf.CeilToInt(_h.Sim.NextOut.metres / 100); return k <= 10 ? LastIn[k] : "Last place goes out next"; }
     float DrawNotices(float cx, float y)
     {
         int size = Ui.Px(M.Tag); var me = _h.Me;
@@ -235,7 +239,7 @@ public partial class HudCentre : Control
         }
         if (WrongWay) Row("Wrong way", UiIcon.UTurn, true, 1);
         else if (me.StuckTime > .7f && me.State == CraftState.Racing) Row("Putting you back on course", UiIcon.UTurn, false, 1);
-        if (_h.InDanger()) Row("Last at the line goes out", UiIcon.Down, true, Settings.ReducedFlash ? 1 : .82f + .18f * Mathf.Sin(_t * 7));
+        if (_h.InDanger()) Row(LastText(), UiIcon.Down, true, Settings.ReducedFlash ? 1 : .82f + .18f * Mathf.Sin(_t * 7));
         if (EndsIn <= 15) Row(Ends[Mathf.Clamp(Mathf.CeilToInt(EndsIn), 0, 15)], UiIcon.Alert, false, 1);
         if (_warnAge < 2.4f) Row(_warn, UiIcon.Alert, false, Fade(_warnAge, 2.4f));
         return y;
@@ -307,7 +311,7 @@ public partial class HudCentre : Control
             DrawRect(new(lx, ry, rx - lx, 2), Ui.Rule); float b = ry + body * 1.05f;
             Ui.Write(this, Ui.Text, k, new(lx, b), body, Ui.Bone with { A = a }, 0); Ui.Write(this, Ui.Stencil, v, new(rx - Ui.Width(Ui.Stencil, v, body), b), body, c with { A = a }, 0); ry += body * 1.5f;
         }
-        if (!fin) { Row("Last at the line", "", Ui.Bone); return; }
+        if (!fin) { Row(_h.Sim.EndsIn <= 0 ? "And that settles the race" : me.Salvage ? "Back in a moment, as salvage" : "Last when it counted", "", Ui.Bone); return; }
         Row("Time", _finTime, Ui.Bone); if (lap) Row("Best lap", _finBest, Ui.Lamp); if (me.FinishedCharged) Row("Live charge", "Points doubled", Ui.Violet);
     }
 

@@ -36,13 +36,13 @@ public sealed record PartyDuel(int Owed, int Debtor, int Marks, string Reason);
 /// <summary>Live party grudges for one race. Every racer, human or not, lives by the same rules.</summary>
 public sealed class PartyGrudges
 {
-    readonly DebtBook _book; readonly PartyRacer[] _r; readonly int[,] _owes, _stamp; readonly string[,] _why; readonly int[] _points; readonly bool _on;
+    readonly DebtBook _book; readonly PartyRacer[] _r; readonly int[,] _owes, _stamp; readonly string[,] _why; readonly int[] _points; readonly bool _on; readonly bool[] _out;
     readonly HitReader _hits = new(); readonly PartyTag[]?[] _tags, _warn; readonly List<(int craft, float turbo)> _gifts = []; int _stampNow, _drained; bool _done;
     public List<PartyChange> Changes { get; } = [];
 
     public PartyGrudges(DebtBook book, IReadOnlyList<PartyRacer> racers, RaceMode mode = RaceMode.Race)
     {
-        _book = book; _r = [.. racers]; int n = _r.Length; _owes = new int[n, n]; _stamp = new int[n, n]; _why = new string[n, n]; _points = new int[n]; _tags = new PartyTag[n][]; _warn = new PartyTag[n][];
+        _book = book; _r = [.. racers]; int n = _r.Length; _owes = new int[n, n]; _stamp = new int[n, n]; _why = new string[n, n]; _points = new int[n]; _out = new bool[n]; _tags = new PartyTag[n][]; _warn = new PartyTag[n][];
         _on = mode is not (RaceMode.Duel or RaceMode.Practice);
         for (int a = 0; a < n; a++) for (int b = 0; b < n; b++) if (a != b && book.Find(_r[a].Id, _r[b].Id) is { } d) { _owes[a, b] = d.Marks; _stamp[a, b] = d.Stamp; _why[a, b] = d.Reason; _stampNow = Math.Max(_stampNow, d.Stamp); }
     }
@@ -65,6 +65,7 @@ public sealed class PartyGrudges
         for (int i = 0; i < events.Count; i++)
         {
             var e = events[i];
+            if (e.Kind == Ev.Eliminated) { _out[e.A] = true; continue; }
             if (e.Kind == Ev.RocketCovered) { if (e.A >= 0 && e.B >= 0 && e.A != e.B) Cover(e.A, e.B, clock); continue; }
             if (_hits.TryRead(e, out var kind, out bool reflected) && !(_r[e.A].Team >= 0 && _r[e.A].Team == _r[e.B].Team)) Hit(e.A, e.B, kind, reflected, clock);
         }
@@ -87,8 +88,9 @@ public sealed class PartyGrudges
         else if (reflected) { _points[by] += MetaRules.HitPoints; Changes.Add(new(PartyEvent.Reflected, by, on, kind, MetaRules.HitPoints, 0, _owes[by, on], $"{A} threw {B}'s rocket back", clock)); }
         else
         {
-            int m = ++_owes[by, on]; Touch(by, on); _why[by, on] = $"{A} hit {B} {Speech.Means(kind)}."; _points[by] += MetaRules.HitPoints;
-            Changes.Add(new(PartyEvent.NewMark, by, on, kind, MetaRules.HitPoints, 0, m, $"{A} owes {B} {m}", clock));
+            int m = ++_owes[by, on]; Touch(by, on); _why[by, on] = $"{A} hit {B} {Speech.Means(kind)}."; // Whoever is out of the race can still settle scores for points, but earns none by starting new ones.
+            int p = _out[by] ? 0 : MetaRules.HitPoints; _points[by] += p;
+            Changes.Add(new(PartyEvent.NewMark, by, on, kind, p, 0, m, $"{A} owes {B} {m}", clock));
         }
     }
     void Cover(int shield, int saved, float clock)
@@ -117,8 +119,8 @@ public sealed class PartyGrudges
     }
 
     /// <summary>
-    /// Largest debt of 2 or more that involves a player. Equal debts prefer two players, then the freshest wound.
-    /// Two computer rivals never hold up the evening.
+    /// A debt of 2 or more between two players, however large the debts to computer rivals are, because friends come to settle things with each other.
+    /// Without one, the largest that involves a player. Equal debts prefer the freshest wound. Two computer rivals never hold up the evening.
     /// </summary>
     public PartyDuel? FindDuel()
     {
@@ -126,7 +128,7 @@ public sealed class PartyGrudges
         for (int a = 0; a < _r.Length; a++) for (int b = 0; b < _r.Length; b++)
             {
                 if (_owes[a, b] < MetaRules.PartyDuelAt || !(_r[a].Human || _r[b].Human)) continue;
-                var k = (_owes[a, b], _r[a].Human && _r[b].Human ? 1 : 0, _stamp[a, b]);
+                var k = (_r[a].Human && _r[b].Human ? 1 : 0, _owes[a, b], _stamp[a, b]);
                 if (best == null || k.CompareTo(rank) > 0) { rank = k; best = new(b, a, _owes[a, b], _why[a, b] ?? ""); }
             }
         return best;

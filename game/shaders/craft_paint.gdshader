@@ -66,7 +66,7 @@ void vertex() {
 }
 
 void fragment() {
-	if (near_fade > .5 && !IN_SHADOW_PASS && -VERTEX.z < 2.2 + 2.4 * fract(52.9829189 * fract(dot(floor(FRAGCOORD.xy), vec2(.06711056, .00583715))))) discard;
+	if (near_fade > .5 && !IN_SHADOW_PASS && -VERTEX.z < 3.0 + 2.6 * fract(52.9829189 * fract(dot(floor(FRAGCOORD.xy), vec2(.06711056, .00583715))))) discard;
 	vec4 m = texture(masks, UV * .42);
 	vec4 f = texture(masks, UV * 1.7 + vec2(.31, .77));
 	vec3 n = texture(bumps, UV * .55).xyz;

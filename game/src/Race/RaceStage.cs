@@ -55,7 +55,7 @@ public partial class RaceStage(LaunchArgs args) : Node
     }
     static Ghost Record(RaceConfig cfg) { var rec = new GhostRecorder(0); Ghost? g = null; RunCore(cfg, s => { rec.Tick(s); if (s.Over) g ??= rec.Finish(s); }, .7f); return g ?? throw new InvalidOperationException("The ghost run did not finish."); }
 
-    static Setup Night(bool duel, Course course, SpeedClass cls, int players, ulong seed, int laps, bool intro)
+    Setup Night(bool duel, Course course, SpeedClass cls, int players, ulong seed, int laps, bool intro)
     {
         var night = PartySession.Guests(Party[..players], seed); night.Book.Set("p2", "p1", 2); night.Book.Set("p1", "vex", 1);
         if (duel)
@@ -66,7 +66,7 @@ public partial class RaceStage(LaunchArgs args) : Node
             return new(new() { Config = night.BuildDuel(course, cls), Party = night, PartyDuel = true, Intro = intro }, o =>
             { if (o.Exit != RaceExit.Finished) return Rows(o); int w = PartySession.DuelWinner(o.Sim); string? id = w < 0 ? null : w == 0 ? d.Owed : d.Debtor; var part = night.FinishDuel(id); return $"{Rows(o)}, winner {id ?? "nobody"} takes {part?.Id ?? "nothing"}"; });
         }
-        return new(new() { Config = night.BuildRace(course, cls, laps: laps), Party = night, Intro = intro }, o => Rows(o) + (o.Rows == null ? "" : $", duel next: {night.FinishRace(o.Rows)?.ToString() ?? "none"}"));
+        return new(new() { Config = night.BuildRace(course, cls, args.Has("knockout") ? RaceMode.Elimination : RaceMode.Race, laps), Party = night, Intro = intro }, o => Rows(o) + (o.Rows == null ? "" : $", duel next: {night.FinishRace(o.Rows)?.ToString() ?? "none"}"));
     }
     Setup Season(int number, bool duel, ulong seed, bool intro)
     {
@@ -96,6 +96,8 @@ public partial class RaceStage(LaunchArgs args) : Node
         {
             if (args.Has("again")) { v.FastForward(at); v.Advance(.5f); h.Restart(); }
             v.FastForward(Mathf.Max(0, at - 1.5f)); v.Advance(Mathf.Min(at, 1.5f));
+            // --until WaterWall goes on until that happens to the player. --by is how many seconds after it the picture is taken.
+            if (args.Has("until")) { var want = Enum.Parse<Ev>(args.Get("until", ""), true); bool seen = false; void Look(RaceSim s) { foreach (var e in s.Events) seen |= e.Kind == want && e.A >= 0 && s.Craft[e.A].Player >= 0; } v.Ticked += Look; for (int i = 0; i < 4000 && !seen && !v.Sim.Over; i++) v.Advance(.05f); v.Ticked -= Look; v.Advance(args.Num("by", .4f)); if (!seen) Say($"no {want}"); }
             // Light and air are worked out on drawn frames, so a few must pass before the world stops.
             if (args.Has("pause")) { for (int i = 0; i < 5; i++) await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw); h.Pause(); v.Refresh(); }
         }
@@ -165,7 +167,7 @@ public partial class RaceStage(LaunchArgs args) : Node
     {
         try
         {
-            int runs = Math.Max(1, (int)args.Num("soak", 1)), restarts = (int)args.Num("restarts", 0);
+            LessonDesk.Told = (t, at) => Say($"lesson at {at:0.0} s: {t}"); int runs = Math.Max(1, (int)args.Num("soak", 1)), restarts = (int)args.Num("restarts", 0);
             for (int run = 0; run < runs; run++)
             {
                 var setup = Make(run); _worst = 0; _slow = _count = 0; var h = Open(setup, false); var open = Stopwatch.StartNew(); while (!h.Racing) await Frames(1); double load = open.Elapsed.TotalSeconds;

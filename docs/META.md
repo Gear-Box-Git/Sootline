@@ -72,6 +72,9 @@ store.SaveProfile(1, career.Data);
 - `career.EncounterFor(ev)` is set for The Long Haul only. Race code holds that rival back until Seven reaches `AppearAt`, then lets them race under normal rules.
 - Parts on rivals: `Build` and `BuildDuel` set `Entrant.Stats` and `Entrant.Parts` from one list. The game reads `Parts` in `RaceLooks.cs`.
 - Scars: `GrudgeState.ScarsOn(pilot)`. Colour is `Pilots.Get(scar.By).Paint`. `Spot` is one of 24 places.
+- Goals ease after misses. `EaseNote(ev)` explains it before the race, `NextTry(ev, course)` after a miss. Both are null when there is nothing to say.
+- Friends: a rival Seven leaves alone settles at 0. Below 0 takes a stopped rocket (-1 at most), a shielded craft, a returned part or a pair's win (`WonTogether`).
+- Lessons: `Lesson.Shows(event, me)` says what counts as done. `Build` sets `RaceConfig.Drill` on the night that teaches the shield.
 - Ending: `report.Ending`, `Endings.Card(ending)`, `Lines.EndingMoment(ending)`. Then `StartNextSeason()`.
 
 ## A party night
@@ -96,6 +99,8 @@ if (night.FinishRace(sim.Results()) is { } duel)
 }
 store.SaveCrews(crews);
 ```
+
+`FindDuel` picks the largest debt of 2 or more between two players, and only then one with a computer driver. In a knockout a player who is out (`Craft.Salvage`) earns points for payback only.
 
 `Modes.DuelCourse(id)` swaps The Long Haul for a lapped course. `crew.Book.Wipe()` clears a crew's debts. `SkipDuel()` keeps them. After a duel or a skipped one, `FinishRace` returns null once (`MetaRules.PartyDuelRest`).
 

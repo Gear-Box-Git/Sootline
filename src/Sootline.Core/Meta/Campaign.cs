@@ -106,7 +106,8 @@ public sealed class Campaign(ProfileSave data)
             }
             grid = [.. l];
         }
-        return new() { Course = course, Class = e.Class, Mode = e.Mode, Laps = e.Laps, Entrants = grid, Weapons = e.Weapons, Seed = seed, Wait = wait };
+        return new() { Course = course, Class = e.Class, Mode = e.Mode, Laps = e.Laps, Entrants = grid, Weapons = e.Weapons, Seed = seed, Wait = wait,
+            Drill = e.Lessons.Any(l => l.Skill is Skill.Shield or Skill.Reflect && !Knows(l.Skill)) ? Array.FindIndex(grid, x => x.PilotId == MetaRules.Seven) : -1 };
     }
     public RaceConfig BuildDuel(Course course, ulong seed)
     {
@@ -132,6 +133,8 @@ public sealed class Campaign(ProfileSave data)
         float needTime = SeasonPlan.NeededTime(e, cfg.Course.LapLength, cfg.Laps > 0 ? cfg.Laps : cfg.Course.Laps, misses);
         bool met = e.Goal.Kind == GoalKind.Time ? me.Finished && me.Time <= needTime : place <= SeasonPlan.NeededPlace(e, misses);
         bool bonus = (me.Finished || e.Mode == RaceMode.Elimination) && e.Bonus.Met(watch.Tally);
+
+        if (e.Mode == RaceMode.Teams && place == 1 && !rec.Done) watch.Grudges.WonTogether();
 
         var lines = new List<ScrapLine>();
         float share = e.Solo ? 1 : MetaRules.PlaceShare[Math.Clamp(place, 1, 8) - 1]; if (!met) share *= MetaRules.MissShare; if (rec.Done) share *= MetaRules.ReplayShare;
@@ -172,6 +175,20 @@ public sealed class Campaign(ProfileSave data)
         int m = Record(e.Number)?.Misses ?? 0;
         return e.Goal.Kind == GoalKind.Time ? $"Beat {Clock(SeasonPlan.NeededTime(e, course.LapLength, e.Laps > 0 ? e.Laps : course.Laps, m))}" : Goal(e, m);
     }
+    /// <summary>Under the goal: the goal gives way a little after each miss, and nobody is stuck. Null when there is nothing to say yet.</summary>
+    public string? EaseNote(SeasonEvent e)
+    {
+        int m = Record(e.Number)?.Misses ?? 0; if (Passed(e.Number)) return null; bool haul = e.CourseId == "haul";
+        if (m == 0) return haul ? "If it slips away, the next try asks for less." : null;
+        return haul || m > MetaRules.EaseAfter ? $"Eased after {(m == 1 ? "one try" : m == 2 ? "two tries" : "a few tries")}. Nobody gets this road in one go." : null;
+    }
+    /// <summary>After a miss: what the next try asks, if it asks for less than this one did.</summary>
+    public string? NextTry(SeasonEvent e, Course course)
+    {
+        int m = Record(e.Number)?.Misses ?? 0; if (m == 0 || Passed(e.Number)) return null;
+        string s = e.CourseId == "haul" || m > MetaRules.EaseAfter ? SeasonPlan.JustArrive(e, m) ? "Next try: reach the sea and it is yours." : $"Next try asks for less: {char.ToLowerInvariant(TargetText(e, course)[0])}{TargetText(e, course)[1..]}." : "";
+        return e.CourseId != "haul" && m == MetaRules.VouchAfter - 1 ? (s + " One more miss and Marl signs you through.").Trim() : s == "" ? null : s;
+    }
     static string Nth(int n) => n switch { 1 => "1st", 2 => "2nd", 3 => "3rd", _ => n + "th" };
     static string Goal(SeasonEvent e, int misses) { int n = SeasonPlan.NeededPlace(e, misses); return SeasonPlan.JustArrive(e, misses) ? "Reach the sea" : e.Goal.Kind == GoalKind.TeamPlace ? $"Your pair {Nth(n)} or better" : n == 1 ? "Win" : $"{Nth(n)} or better"; }
     static string Clock(float t) { int tenths = (int)MathF.Round(t * 10); return $"{tenths / 600}:{tenths / 10 % 60:00}.{tenths % 10}"; }
@@ -210,14 +227,14 @@ public sealed class Campaign(ProfileSave data)
             case DuelOutcome.Won:
                 Totals.Add(data.Totals, Stat.DuelsWon); won = theirs;
                 data.Grudges.Set(d.Rival, MetaRules.SettledScore, MarkKind.Duel, $"You beat {obj} over one lap.");
-                if (won != null) { data.Part = new() { Rival = d.Rival, PartId = won, WasMine = Garage.TakeFrom(d.Rival, won) }; text = $"{name} hands over {PartList.Get(won).Name}."; }
+                if (won != null) { data.Part = new() { Rival = d.Rival, PartId = won, WasMine = Garage.TakeFrom(d.Rival, won) }; text = $"{name} hands over {Speech.Of(d.Rival, PartList.Get(won).Name)}."; }
                 else { scrap = EmptyHandsPurse; Garage.Scrap += scrap; data.Grudges.Set(d.Rival, MetaRules.SellScore, MarkKind.PartSold, $"You took {(Speech.Subject(d.Rival) == "she" ? "her" : "his")} last scrap."); text = $"{name} has no part left to give. You get {scrap} scrap."; }
                 break;
             case DuelOutcome.Lost:
                 Totals.Add(data.Totals, Stat.DuelsLost); lost = mine;
                 if (lost != null) Garage.LoseTo(d.Rival, lost);
                 data.Grudges.Set(d.Rival, MetaRules.SettledScore, MarkKind.Duel, $"You lost to {obj} over one lap. Settled.");
-                text = lost != null ? $"{name} takes {PartList.Get(lost).Name}." : $"{name} looks over your craft and finds nothing worth taking.";
+                text = lost != null ? $"{name} takes {Speech.Of(d.Rival, PartList.Get(lost).Name)}." : $"{name} looks over your craft and finds nothing worth taking.";
                 break;
             default:
                 data.Grudges.Set(d.Rival, MetaRules.TieScore, MarkKind.Duel, "A dead heat. Nobody is happy."); text = "Nothing changes hands, and the grudge stays."; break;

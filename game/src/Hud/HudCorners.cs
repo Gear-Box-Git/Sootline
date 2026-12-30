@@ -15,6 +15,7 @@ public partial class HudCorners : Control
     readonly Hud _h; readonly Block _place, _lap, _bars, _load, _speed, _tab;
     int _lastPlace; float _pulse, _t, _loadedAge = 9; bool _rose;
     static readonly string[] Of = [.. Enumerable.Range(0, 17).Select(i => "/" + i)], Num = [.. Enumerable.Range(0, 17).Select(i => i.ToString())];
+    static readonly string[] OutIn = [.. Enumerable.Range(0, 17).Select(i => "Out in " + Ui.Ordinal(i))];
     static readonly string[] Swell = ["Swell: calm", "Swell: building", "Swell: heavy"];
     string _lapText = ""; int _lapKey = -1;
 
@@ -31,9 +32,13 @@ public partial class HudCorners : Control
 
     /// <summary>Swell shown by the developer demo; -1 reads the water.</summary>
     internal int DemoSwell = -1;
-    int SwellLevel => DemoSwell >= 0 ? DemoSwell : _h.Sim.Water is { } w ? w.SwellLevel : -1;
+    int SwellLevel => DemoSwell >= 0 ? DemoSwell : _h.Sim.Water is { } w && WetSoon ? w.SwellLevel : -1;
+    /// <summary>Water under the craft or a few seconds ahead. Inland the state of the sea is noise.</summary>
+    bool WetSoon { get { var me = _h.Me; var r = _h.Sim.Course.Routes[me.RouteId]; for (float d = 0; d <= 480; d += 80) if (r.At(me.S + d).Kind == SurfaceKind.Water) return true; return false; } }
+    /// <summary>Craft still in the running, so that the place in a knockout race is told against those who are left.</summary>
+    int Left { get { int n = 0; foreach (var c in _h.Sim.Craft) if (!c.Out) n++; return n; } }
     float TankOf(float v, float cap) => Mathf.Round(Mathf.Clamp(v / cap, 0, 1) * 48) / 4;
-    bool HullLow => _h.Me.Hull <= Tuning.HitDamage + .01f && _h.Me.Active;
+    bool HullLow => !_h.Me.Salvage && _h.Me.Hull <= Tuning.HitDamage + .01f && _h.Me.Active;
     bool Blink(float rate) => Settings.ReducedFlash || _t * rate % 1 < .62f;
 
     public void Present(float dt)
@@ -41,18 +46,18 @@ public partial class HudCorners : Control
         var me = _h.Me; _t += dt;
         if (me.Place != _lastPlace) { _rose = me.Place < _lastPlace; _lastPlace = me.Place; if (_h.Sim.Started) _pulse = 1; }
         _pulse = Mathf.MoveToward(_pulse, 0, dt / 1.3f); _loadedAge += dt;
-        _place.Key(me.Place * 1000 + (int)(_pulse * 90) + (_rose ? 500 : 0));
+        _place.Key(me.Place * 1000 + (int)(_pulse * 90) + (_rose ? 500 : 0) + Left * 100000 + (me.Salvage ? 10000000 : 0));
         bool over = me.Finished || me.State == CraftState.Eliminated;
         float clock = me.Finished ? me.FinishTime : _h.Sim.Clock;
         _lap.Key(Math.Max(0, (long)(clock * 10)) * 100 + LapNumber());
-        _bars.Key(((long)(TankOf(me.ShieldTank, me.ShieldCapacity) * 4) << 40) + ((long)(TankOf(me.TurboTank, me.TurboCapacity) * 4) << 32) + ((long)(me.Hull * 4) << 12) + ((SwellLevel + 1) << 6) + (me.ShieldLocked ? 1 : 0) + (me.TurboOn ? 2 : 0) + (HullLow && Blink(2.2f) ? 4 : 0) + (me.ShieldUp ? 8 : 0));
+        _bars.Key(((long)(TankOf(me.ShieldTank, me.ShieldCapacity) * 4) << 40) + ((long)(TankOf(me.TurboTank, me.TurboCapacity) * 4) << 32) + ((long)(me.Hull * 4) << 12) + ((SwellLevel + 1) << 6) + (me.ShieldLocked ? 1 : 0) + (me.TurboOn ? 2 : 0) + (HullLow && Blink(2.2f) ? 4 : 0) + (me.ShieldUp ? 8 : 0) + (me.Salvage ? 16 : 0));
         long shots = 0; for (int i = 0; i < me.ShotCount; i++) shots = shots * 4 + (int)me.Shot(i) + 1;
-        _load.Key(shots * 100000 + (long)(SlamFill * 24) * 1000 + (int)(Mathf.Min(_loadedAge, 1.6f) * 30));
+        _load.Key((me.Salvage ? 1L << 40 : 0) + shots * 100000 + (long)(SlamFill * 24) * 1000 + (int)(Mathf.Min(_loadedAge, 1.6f) * 30));
         _speed.Key((int)(Math.Abs(me.ForwardSpeed) * Tuning.DialKmh));
         _bars.Visible = _load.Visible = _speed.Visible = !over; _place.Visible = _lap.Visible = !me.Finished;
     }
-    int LapNumber() => _h.Sim.Course.Main.Closed ? Math.Clamp(_h.Me.Lap, 1, _h.Sim.Laps) : Math.Clamp(_h.Me.Quarter + 1, 1, 4);
-    float SlamFill => 1 - Mathf.Clamp(_h.Me.SlamCd / (Tuning.SlamCooldown / _h.Me.Stats.Slam), 0, 1);
+    int LapNumber() => _h.Sim.Course.Main.Closed ? Math.Clamp(_h.Me.Salvage ? _h.Sim.LeaderLap : _h.Me.Lap, 1, _h.Sim.Laps) : Math.Clamp(_h.Me.Quarter + 1, 1, 4);
+    float SlamFill => 1 - Mathf.Clamp(_h.Me.SlamCd / ((_h.Me.Salvage ? Tuning.SalvageSlam : Tuning.SlamCooldown) / _h.Me.Stats.Slam), 0, 1);
 
     // ---------------------------------------------------------------- blocks
     static GradientTexture2D? _soft;
@@ -77,6 +82,12 @@ public partial class HudCorners : Control
         int n = _h.Sim.Craft.Length; if (n < 2) return;
         var m = _h.M; var s = _h.Safe; int size = Ui.PxBig(m.Place), small = Ui.PxBig(m.Of);
         float cap = Ui.Cap(Ui.Stencil, size), y = _h.Compact ? s.End.Y : (_h.Panes == 2 ? TabH + m.Margin * .7f : s.Position.Y - 6) + cap;
+        if (_h.Me.Salvage)
+        {
+            // No place to fight for any more: say what you are, and where you ended.
+            int text = Ui.Px(m.Label); float up = _h.Compact ? y - text * 1.25f : s.Position.Y + (_h.Panes == 2 ? TabH + m.Margin * .2f : 0) + Ui.Cap(Ui.Stencil, small) * 1.1f;
+            Ui.Write(b, Ui.Stencil, "Salvage", new(s.Position.X, up), small, Ui.Amber); Ui.Write(b, Ui.Text, OutIn[_h.Me.Place], new(s.Position.X, up + text * 1.2f), text, Ui.Bone); return;
+        }
         string p = Num[_h.Me.Place]; float w = Ui.Width(Ui.Stencil, p, size), e = _pulse > .7f ? (_pulse - .7f) / .3f : 0;
         // The figure kicks once on a change and an arrow says which way; the arrow lingers after the kick.
         var pivot = new Vector2(s.Position.X, y);
@@ -85,7 +96,7 @@ public partial class HudCorners : Control
         var c = _pulse > .25f ? _rose ? Ui.Ally : Ui.RedText : Ui.Bone;
         Ui.Write(b, Ui.Stencil, p, new(-size * .04f, 0), size, c.Lerp(Ui.Bone, _pulse > 0 ? 1 - Mathf.Clamp(_pulse * 1.6f - .3f, 0, 1) : 1));
         b.DrawSetTransform(Vector2.Zero);
-        Ui.Write(b, Ui.Stencil, Of[n], pivot + new Vector2(w - size * .03f, 0), small, Ui.Bone);
+        Ui.Write(b, Ui.Stencil, Of[Math.Max(_h.Me.Place, Left)], pivot + new Vector2(w - size * .03f, 0), small, Ui.Bone);
         if (_pulse > 0) Ui.Icon(b, _rose ? UiIcon.Up : UiIcon.Down, pivot + new Vector2(w + small * .55f, -cap + small * .34f - (_rose ? 1 : -1) * _pulse * 5), small * .55f, (_rose ? Ui.Ally : Ui.RedText) with { A = Mathf.Min(1, _pulse * 3) });
     }
     void DrawLap(Block b)
@@ -121,13 +132,14 @@ public partial class HudCorners : Control
         // Hull: one segment per hit left, thinner than the tanks because it is not something you spend.
         int hits = Math.Max(1, Mathf.RoundToInt(me.HullCapacity / Tuning.HitDamage)); float pitch = m.Pitch * 12 / hits, hh = Mathf.Max(6, m.PipH * .36f), left = Mathf.Max(0, me.Hull / Tuning.HitDamage); bool low = HullLow, lit = !low || Blink(2.2f);
         float hy = yH + (m.PipH - hh) * .5f, sl = hh * .32f, gap = m.Pitch * .16f;
-        Ui.Slant(b, px - 3, hy - 3, pitch * hits - gap + 5, hh + 6, sl, new Color(.05f, .04f, .03f, .3f));
+        if (me.Salvage) hits = 0; else Ui.Slant(b, px - 3, hy - 3, pitch * hits - gap + 5, hh + 6, sl, new Color(.05f, .04f, .03f, .3f)); // nothing can wreck it
         for (int i = 0; i < hits; i++)
         {
             Ui.Slant(b, px + i * pitch, hy, pitch - gap, hh, sl, Ui.Track);
             float v = Mathf.Clamp(left - i, 0, 1); if (v > 0) Ui.Slant(b, px + i * pitch, hy, (pitch - gap) * v, hh, sl, low ? Ui.RedText with { A = lit ? 1 : .35f } : Ui.Bone with { A = .82f });
         }
-        if (low) { float ih = m.PipH * (icons ? 1.3f : 1.25f); Ui.Icon(b, UiIcon.Alert, new(lx + ih * .55f, yH + m.PipH * .5f), ih, Ui.RedText); if (!icons) Ui.Write(b, Ui.Text, "Hull", new(lx + ih * 1.35f, yH + m.PipH * .5f + cap * .45f), (int)(size * .9f), Ui.RedText); }
+        if (me.Salvage) { }
+        else if (low) { float ih = m.PipH * (icons ? 1.3f : 1.25f); Ui.Icon(b, UiIcon.Alert, new(lx + ih * .55f, yH + m.PipH * .5f), ih, Ui.RedText); if (!icons) Ui.Write(b, Ui.Text, "Hull", new(lx + ih * 1.35f, yH + m.PipH * .5f + cap * .45f), (int)(size * .9f), Ui.RedText); }
         else Name("Hull", UiIcon.Hull, yH, Ui.Bone with { A = .82f });
 
         if (SwellLevel >= 0)
@@ -149,6 +161,7 @@ public partial class HudCorners : Control
         }
         // Slam sits apart, against the edge: it is always yours, shots come and go.
         bool ready = SlamFill >= 1; Slot(x, UiIcon.Slam, ready ? Ui.Amber : Ui.Ash with { A = .45f }, ready ? Ui.Ink : Ui.Bone with { A = .8f }, SlamFill); x -= w + gap * 2.6f;
+        if (me.Salvage) return; // no rockets for those who are out
         for (int i = Tuning.MaxShots - 1; i >= 0; i--, x -= w + gap)
         {
             if (i >= me.ShotCount) { Slot(x, null, null, default); continue; }
