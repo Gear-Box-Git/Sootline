@@ -29,36 +29,36 @@ public static class SeasonPlan
     public static readonly SeasonEvent[] Events =
     [
         new(1, 1, "First light", "stacks1", RaceMode.Race, R, 0, Top(6), new(Stat.WallKnocks, 6, 30, "Knock the barriers 6 times or fewer", true),
-            [new(Skill.Throttle, "Hold {accelerate} to go", Ev.LapDone), new(Skill.Steer, "Steer with {steer}", Ev.LapDone), new(Skill.AirBrake, "Hold {airleft} or {airright} to bite into a tight turn", Ev.LapDone, 1)], .25f, false),
-        new(2, 1, "Against the bell", "stacks1", RaceMode.TimeAttack, R, 3, new(GoalKind.Time, Pace: .94f), new(Stat.WallKnocks, 3, 30, "Knock the barriers 3 times or fewer", true),
+            [new(Skill.Throttle, "Hold {accelerate} to go", Ev.LapDone), new(Skill.Steer, "Steer with {steer}", Ev.LapDone), new(Skill.AirBrake, "Hold {airleft} or {airright} to bite into a tight turn", Ev.LapDone, 1)], 0f, false),
+        new(2, 1, "Against the bell", "stacks1", RaceMode.TimeAttack, R, 3, new(GoalKind.Time, Pace: .925f), new(Stat.WallKnocks, 3, 30, "Knock the barriers 3 times or fewer", true),
             [new(Skill.Turbo, "Hold {turbo} on the straight. The tank refills every lap", Ev.TurboOn, 3)], 0, false),
-        new(3, 1, "Loose cargo", "stacks2", RaceMode.Race, R, 0, Top(5), new(Stat.RocketHits, 2, 30, "Land 2 rockets"),
-            [new(Skill.Rockets, "Fly over a pad, then {fire}. A Slug goes straight, a Hound follows", Ev.Fired, 2)], .3f),
+        new(3, 1, "Loose cargo", "stacks2", RaceMode.Race, R, 0, Top(6), new(Stat.RocketHits, 2, 30, "Land 2 rockets"),
+            [new(Skill.Rockets, "Fly over a pad, then {fire}. A Slug goes straight, a Hound follows", Ev.Fired, 2)], 0),
         new(4, 1, "Return to sender", "stacks2", RaceMode.Race, R, 0, Top(5), new(Stat.Reflects, 1, 40, "Throw back 1 rocket"),
-            [new(Skill.Shield, "Hold {shield} to stop a rocket", Ev.ShieldUp, 2), new(Skill.Reflect, "Press {shield} as the ring closes to throw it back", Ev.RocketReflected, 1, 40)], .36f),
-        new(5, 1, "Last one pays", "stacks3", RaceMode.Elimination, R, 5, Top(4), new(Stat.SlamHits, 2, 40, "Land 2 slams"),
-            [new(Skill.Elimination, "Each time the leader starts a lap, last place is out", Ev.Eliminated, 1), new(Skill.Slam, "{slam} shoves everyone beside you", Ev.Slammed, 2)], .42f),
+            [new(Skill.Shield, "Hold {shield} to stop a rocket", Ev.ShieldUp, 2), new(Skill.Reflect, "Press {shield} as the ring closes to throw it back", Ev.RocketReflected, 1, 40)], .2f),
+        new(5, 1, "Last one pays", "stacks3", RaceMode.Elimination, R, 5, Top(5), new(Stat.SlamHits, 2, 40, "Land 2 slams"),
+            [new(Skill.Elimination, "Each time the leader starts a lap, last place is out", Ev.Eliminated, 1), new(Skill.Slam, "{slam} shoves everyone beside you", Ev.Slammed, 2)], .38f),
         new(6, 2, "Live wires", "works1", RaceMode.Race, R, 0, Top(5), new(Stat.Passes, 1, 40, "Pass on a charge"),
-            [new(Skill.Strike, "Struck! You are faster now, but it bursts at zero", Ev.Strike, 1, 60), new(Skill.PassCharge, "Line up with a rival and {fire} to pass it on", Ev.ChargePassed, 1, 60)], .45f),
+            [new(Skill.Strike, "Struck! You are faster now, but it bursts at zero", Ev.Strike, 1, 60), new(Skill.PassCharge, "Line up with a rival and {fire} to pass it on", Ev.ChargePassed, 1, 60)], .42f),
         new(7, 2, "Two to a wire", "works2", RaceMode.Teams, R, 0, new(GoalKind.TeamPlace, 2), new(Stat.Covers, 1, 50, "Shield anyone from a rocket"),
-            [new(Skill.Teams, "Your points and your partner's count together", Ev.LapDone, 1), new(Skill.Cover, "Hold {shield} beside your partner to cover both", Ev.ShieldUp, 2)], .48f),
+            [new(Skill.Teams, "Your points and your partner's count together", Ev.LapDone, 1), new(Skill.Cover, "Hold {shield} beside your partner to cover both", Ev.ShieldUp, 2)], .32f),
         new(8, 2, "Hold your nerve", "works2", RaceMode.Race, O, 0, Top(4), new(Stat.ChargedFinishes, 1, 60, "Finish with a live charge"),
-            [new(Skill.DoubleCharge, "Cross the line charged and your points double", Ev.Strike, 1, 60)], .49f),
-        new(9, 2, "Lights out", "works3", RaceMode.Elimination, O, 5, Top(4), new(Stat.Grounded, 1, 40, "Ground a charge with a slam"),
+            [new(Skill.DoubleCharge, "Cross the line charged and your points double", Ev.Strike, 1, 60)], .45f),
+        new(9, 2, "Lights out", "works3", RaceMode.Elimination, O, 5, Top(5), new(Stat.Grounded, 1, 40, "Ground a charge with a slam"),
             [new(Skill.GroundCharge, "No one to pass to? {slam} grounds the charge", Ev.ChargeGrounded, 1, 60)], .52f),
         new(10, 3, "Bad water", "sump1", RaceMode.Race, O, 0, Top(5), new(Stat.AirTenths, 80, 40, "Spend 8 seconds in the air"),
-            [new(Skill.Swell, "Leave a crest flat out to fly. The air is faster than the water", Ev.Launched, 4)], .5f),
-        new(11, 3, "The buoy book", "sump1", RaceMode.TimeAttack, O, 3, new(GoalKind.Time, Pace: .95f), new(Stat.GatesMissed, 0, 50, "Miss no buoy gates", true),
+            [new(Skill.Swell, "Leave a crest flat out to fly. The air is faster than the water", Ev.Launched, 4)], .48f),
+        new(11, 3, "The buoy book", "sump1", RaceMode.TimeAttack, O, 3, new(GoalKind.Time, Pace: .935f), new(Stat.GatesMissed, 0, 50, "Miss no buoy gates", true),
             [new(Skill.Gates, "Pass between the red buoys. A miss costs speed", Ev.GatePassed, 4)], 0, false),
         new(12, 3, "Wall to wall", "sump2", RaceMode.Race, O, 0, Top(4), new(Stat.WaterHits, 1, 50, "Catch a rival with a wall of water"),
-            [new(Skill.WaterWall, "{slam} on water throws up a wall behind you", Ev.WaterWall, 2)], .52f),
-        new(13, 3, "Flat calm, they said", "sump3", RaceMode.Teams, O, 0, new(GoalKind.TeamPlace, 2), new(Stat.Covers, 2, 50, "Shield others twice"),
-            [new(Skill.Wake, "Wakes pile up lap by lap. The leader finds smooth water", Ev.LapDone, 1)], .55f),
+            [new(Skill.WaterWall, "{slam} on water throws up a wall behind you", Ev.WaterWall, 2)], .5f),
+        new(13, 3, "Flat calm, they said", "sump3", RaceMode.Teams, O, 0, new(GoalKind.TeamPlace, 3), new(Stat.Covers, 2, 50, "Shield others twice"),
+            [new(Skill.Wake, "Wakes pile up lap by lap. The leader finds smooth water", Ev.LapDone, 1)], .56f),
         new(14, 4, "Old scores", "stacks3", RaceMode.Race, U, 0, Top(4), new(Stat.Wrecks, 0, 50, "Finish without a wreck", true),
-            [new(Skill.Everything, "Unsafe class. Brake earlier than you think", Ev.LapDone, 1, 12)], .6f),
-        new(15, 4, "Permit night", "works3", RaceMode.Elimination, U, 5, Top(3), new(Stat.Blocks, 2, 50, "Block 2 rockets"), [], .66f),
+            [new(Skill.Everything, "Unsafe class. Brake earlier than you think", Ev.LapDone, 1, 12)], .66f),
+        new(15, 4, "Permit night", "works3", RaceMode.Elimination, U, 5, Top(4), new(Stat.Blocks, 2, 50, "Block 2 rockets"), [], .68f),
         new(16, 4, "The Long Haul", "haul", RaceMode.Race, U, 1, Top(1), new(Stat.Overtakes, 10, 80, "Overtake 10 times"),
-            [new(Skill.LongHaul, "One run, no laps. Turbo refills at every quarter", Ev.LapDone, 1, 20)], .52f),
+            [new(Skill.LongHaul, "One run, no laps. Turbo refills at every quarter", Ev.LapDone, 1, 20)], .36f),
     ];
     public static SeasonEvent Get(int number) => Events[number - 1];
     /// <summary>Lesson shown before a first duel.</summary>
@@ -92,7 +92,7 @@ public sealed record Encounter(string Rival, EncounterKind Kind, int Score, floa
         string id = ally ? best.Rival : worst.Score > 0 ? worst.Rival : "vex"; int score = g.Score(id); string name = Speech.Short(id);
         return ally
             ? new(id, EncounterKind.BestAlly, score, .82f, 90, 2, Attitude.For(MetaRules.MinScore), $"{name} waited", $"{name} is holding back to run the last stretch with you.")
-            : new(id, EncounterKind.WorstEnemy, score, .82f, 140, 3, Attitude.For(MetaRules.MaxScore), $"{name} is waiting", $"{name} let the pack go by. {Speech.Cap(Speech.Subject(id))} only wants you.");
+            : new(id, EncounterKind.WorstEnemy, score, .82f, 120, 3, Attitude.For(MetaRules.MaxScore), $"{name} is waiting", $"{name} let the pack go by. {Speech.Cap(Speech.Subject(id))} only wants you.");
     }
 }
 

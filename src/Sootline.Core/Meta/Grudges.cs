@@ -32,7 +32,8 @@ public sealed class GrudgeState
     {
         var s = new GrudgeState();
         foreach (var p in Pilots.All) if (p.Id != MetaRules.Seven) s.Rivals[p.Id] = new() { Reason = "No history. Yet." };
-        s.Rivals["vex"].Score = 1; s.Rivals["vex"].Reason = "You drew the grid slot she wanted.";
+        s.Rivals["vex"].Score = 2; s.Rivals["vex"].Reason = "You drew the grid slot she wanted.";
+        s.Rivals["doc"].Score = 1; s.Rivals["doc"].Reason = "You still owe him for a coil.";
         s.Rivals["hob"].Score = -1; s.Rivals["hob"].Reason = "You lent him a fuse once.";
         return s;
     }

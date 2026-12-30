@@ -12,18 +12,18 @@ public static class MetaRules
     /// <summary>Taking a hit and not hitting back warms that rival by one after the race, down to here. Only shielding them goes further.</summary>
     public const int LetGoFloor = -2;
     /// <summary>Grudges below this cool by one after a race in which Seven left them alone. From here up they are remembered.</summary>
-    public const int CoolBelow = 3;
+    public const int CoolBelow = 2;
     /// <summary>Races a rival waits after a duel before asking for another.</summary>
     public const int DuelCooldown = 2;
     /// <summary>Races after any duel that cannot end in another one.</summary>
-    public const int DuelRest = 2;
+    public const int DuelRest = 1;
     /// <summary>A duel settles the old score to zero. The choice about the part is then the new score.</summary>
-    public const int SettledScore = 0, FitScore = 3, SellScore = 2, ReturnScore = -2, TieScore = 3;
+    public const int SettledScore = 0, FitScore = 3, SellScore = 3, ReturnScore = -2, TieScore = 3;
     /// <summary>
     /// A rival's skill in a duel, by act. It falls because their craft improves by a part an act, the classes get faster and there is no pack to hold them up.
     /// Set so that an average player wins about three duels in five in every act.
     /// </summary>
-    public static readonly float[] DuelSkill = [.47f, .32f, .23f, .11f];
+    public static readonly float[] DuelSkill = [.67f, .52f, .43f, .31f];
     /// <summary>Added in every season after the first, the same step the races take.</summary>
     public const float DuelSkillLater = .2f;
     public const int MaxScars = 12, MaxScarsPerRacePair = 3, ScarSpots = 24;

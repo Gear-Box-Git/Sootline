@@ -95,7 +95,7 @@ public sealed record RivalProfile
     /// Base skill for a season event. rivalSkill is SeasonEvent.RivalSkill, 0 to 1: how far into the story the field is.
     /// The player's difficulty shifts the whole season; on Normal the first event is gentler than a quick race on Easy.
     /// </summary>
-    public static float Level(float rivalSkill, Difficulty d) => Math.Clamp(.22f + .4f * MathX.Clamp01(rivalSkill) + d switch { Difficulty.Easy => -.16f, Difficulty.Normal => 0, _ => .14f }, .08f, .92f);
+    public static float Level(float rivalSkill, Difficulty d) => Math.Clamp(.14f + .4f * MathX.Clamp01(rivalSkill) + d switch { Difficulty.Easy => -.12f, Difficulty.Normal => 0, _ => .1f }, .02f, .92f);
 
     public PilotSkill SkillAt(Difficulty d, Place place) => SkillAt(Level(d), place);
     /// <summary>The seat's skills at this base level and place.</summary>
