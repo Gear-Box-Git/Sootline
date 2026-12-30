@@ -35,7 +35,7 @@ public sealed partial class RaceSim
         Laps = Course.Main.Closed ? (cfg.Laps > 0 ? cfg.Laps : Course.Laps) : 1;
         TopSpeed = Tuning.ClassSpeed[(int)cfg.Class];
         _raceLength = Course.Main.Closed ? Course.LapLength * Laps : Course.LapLength - StartLine - Course.Runoff;
-        if (Course.Water != null) Water = new WaterField(Course.Water);
+        if (Course.Water != null) { Water = new WaterField(Course.Water); FindLee(); if (!Course.Main.Closed) LayOldSea(); }
         PadTimers = new float[Course.Pads.Length];
         Craft = new Craft[cfg.Entrants.Length]; Order = new int[Craft.Length];
         for (int i = 0; i < Craft.Length; i++) { Craft[i] = OnGrid(i); Order[i] = i; }
@@ -216,18 +216,49 @@ public sealed partial class RaceSim
         c.ForwardSpeed = vf; c.Speed = c.Vel.Length();
 
         Locate(c, dt);
-        if (water && !c.Airborne && h < 2.4f && c.State != CraftState.Eliminated) { var (phase, set) = Rollers(c); Water!.StampWake(c.Pos, c.Vel, phase, dt, set); }
+        if (water && c.State != CraftState.Eliminated)
+        {
+            var (phase, set) = Rollers(c.RouteId, c.S, c.Lat, c.Pos);
+            if (!c.Airborne && h < 2.4f) Water!.StampWake(c.Pos, c.Vel, phase, dt, set);
+            // Rollers are broad and slow, so each craft works on them every fourth tick. The jets press on the water in a leap too, or crests would stop growing as soon as they throw craft.
+            var v = new Vector2(c.Vel.X, c.Vel.Z); float sp = v.Length(); int turn = (int)MathF.Round(Time * Tuning.TickRate) + c.Index;
+            if (turn % 4 == 0 && sp > 12 && h < 12) Water!.StampRoller(new(c.Pos.X, c.Pos.Z), v / sp, phase, PhasePerMetre(c.RouteId) * MathF.Sign(Vector3.Dot(c.Vel, f.Fwd)), set * Tuning.RollerHeight[Course.Main.Closed ? Water.SwellLevel : ^1], sp * dt * 4, Tuning.RollerTake * MathF.Min(1.25f, sp / 70f));
+        }
         if (water) HitWaterWalls(c);
     }
 
     /// <summary>Place in the roller pattern. A whole number of crests fits a lap, so every lap builds on the last.
     /// Crests lean and bow across the course, and come in sets with calmer water between, so there is time to line up.</summary>
-    (float phase, float set) Rollers(Craft c)
+    (float phase, float set) Rollers(int route, float s, float lat, Vector3 pos)
     {
-        float L = Course.LapLength, u = MathX.Tau * Course.Routes[c.RouteId].ToMain(c.S) / L;
-        float phase = u * MathF.Max(1, MathF.Round(L / Tuning.RollerLength)) + 1.1f * MathF.Sin(u * 5) + c.Lat * .03f * MathF.Sin(u * 3 + 1);
-        float sets = MathF.Max(1, MathF.Round(L / Tuning.RollerSets));
-        return (phase, MathX.Lerp(Tuning.RollerCalm, 1, MathX.SmoothStep(.25f, .75f, .5f + .5f * MathF.Sin(u * sets))));
+        float L = Course.LapLength, u = MathX.Tau * Course.Routes[route].ToMain(s) / L;
+        float phase = u * MathF.Max(1, MathF.Round(L / Tuning.RollerLength)) + 1.1f * MathF.Sin(u * 5) + lat * .02f * MathF.Sin(u * 3 + 1);
+        float sets = MathF.Max(1, MathF.Round(L / Tuning.RollerSets)), set = MathX.Lerp(Tuning.RollerCalm, 1, MathX.SmoothStep(.15f, .6f, .5f + .5f * MathF.Sin(u * sets)));
+        foreach (var p in _lee) set *= MathX.SmoothStep(Tuning.LeeFlat, Tuning.LeeFull, Vector2.Distance(p, new(pos.X, pos.Z)));
+        return (phase, set);
+    }
+    float PhasePerMetre(int route) { var r = Course.Routes[route]; float L = Course.LapLength; return MathX.Tau * MathF.Max(1, MathF.Round(L / Tuning.RollerLength)) / L * (r.IsMain ? 1 : (r.MainEnd - r.MainStart) / r.Length); }
+
+    /// <summary>Where a road begins or ends at the water. A hill of water there would hide the ramp or throw craft at it.</summary>
+    readonly List<Vector2> _lee = []; float _seaFrom;
+    void FindLee()
+    {
+        foreach (var r in Course.Routes) for (int i = 1; i < r.Samples.Length; i++)
+                if (r.Samples[i].Kind != r.Samples[i - 1].Kind && (r.Samples[i].Kind, r.Samples[i - 1].Kind) is (SurfaceKind.Road, SurfaceKind.Water) or (SurfaceKind.Water, SurfaceKind.Road)) _lee.Add(new(r.Samples[i].Pos.X, r.Samples[i].Pos.Z));
+    }
+    /// <summary>A course without laps is driven once, so its sea starts with what earlier races left: nearly flat at the slipway and full-grown at the finish.</summary>
+    void LayOldSea()
+    {
+        const float step = Tuning.RollerBlur * .7f; var m = Course.Main; float from = -1;
+        for (int i = 0; i < m.Samples.Length && from < 0; i++) if (m.Samples[i].Kind == SurfaceKind.Water) from = i * m.SampleStep;
+        if (from < 0) return;
+        _seaFrom = from;
+        for (float s = from; s < m.Length; s += step)
+        {
+            var f = m.At(s); if (f.Kind != SurfaceKind.Water) continue; float grown = MathX.Lerp(.1f, .85f, MathX.Clamp01((s - from) / (m.Length - from) * 1.25f)), side = MathF.Max(0, f.Half - Tuning.RollerWide);
+            for (float lat = -side; lat <= side + .1f; lat += MathF.Max(8, side)) { var p = f.Pos + f.Right * lat; var (phase, set) = Rollers(0, s, lat, p); Water!.StampRoller(new(p.X, p.Z), Vector2.Normalize(new(f.Fwd.X, f.Fwd.Z)), phase, PhasePerMetre(0), set * grown * Tuning.RollerHeight[^1], step, 1.2f); }
+        }
+        Water!.Lay();
     }
 
     float DraftFor(Craft c)
@@ -501,7 +532,9 @@ public sealed partial class RaceSim
         }
         int lap = Math.Max(1, Craft[Order[0]].Lap);
         if (!Course.Main.Closed) lap = 1 + Craft[Order[0]].Quarter * 2 / 3;
-        if (lap != LeaderLap || Time < .1f) { LeaderLap = lap; Water?.SetLeaderLap(lap); }
+        LeaderLap = lap;
+        // Without laps the sea grows with the way the leader has come over it.
+        if (Water != null) Water.SetLeaderLap(Course.Main.Closed ? lap : 1 + (int)(2.99f * MathX.Clamp01(((float)Craft[Order[0]].Progress + StartLine - _seaFrom) / (_raceLength + StartLine - _seaFrom))));
     }
     static bool Ahead(Craft a, Craft b)
     {
