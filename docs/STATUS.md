@@ -2,14 +2,24 @@
 
 Read this first when resuming. Newest at the top.
 
+## 2026-12-30
+- Season goals are kinder. Misses for an average player: Easy 1.0, Normal 3.8, Hard 8.2. Before: 2.2, 10.8, 21.8. Tables in `BALANCE.md`. Season two was not measured.
+- Rockets warn whoever is in their path, person or rival, not only the target. 98 to 100% of bystanders hit by a slug were warned.
+- Quill makes one long turbo burn a lap. He is named 99% of the time after three races, was 44%.
+- Rivals show the parts they carry, near and far, and race with the same list (`Entrant.Parts`). A part lost to Seven leaves their craft. Scars carry Seven's own paint.
+- See it: `--mode "seasonduel 14" --robbed vex --scars`, or the craft bench with `--act 4 --robbed`.
+- An average player has 3.4 duels a season on Normal, was 2.0. On Easy still 2.0.
+- New tool: `sootsim goals`, how often each driver takes each place in every event.
+- Open: Vex, Nan and Hob are now the hardest to tell apart, at 63 to 70%.
+- Open: guests at a party show borrowed parts too, but nobody has looked at that in a frame.
+
 ## 2026-12-29
 - Balance pass on `work/rivals`. All tables in `BALANCE.md` are new. `reports/campaign.md` is older than this pass, so use `BALANCE.md`.
 - Rockets under .8 s: 10 to 16%, was four in ten. Dead Fleet's wrecks no longer trap rivals. Hopper Lane has about 10 wall hits a race at Unlicensed, was 60.
 - Six road courses have tighter signature bends. Maps, lengths and times in `COURSES.md` are redrawn. Nobody has looked at the changed bends in the game yet.
 - Season: dearer late parts, duels at about three wins in five, softer rivals from event 8.
 - New tools: `sootsim who`, `duels`, `spots`, and `race --follow vex --from 20 --to 30`.
-- Open: one slug in five hits or is stopped by someone it was not aimed at, and that craft gets no warning.
-- Open: Quill is hard to recognise outside the Works. Hob wins no more than one duel in five against an average player.
+- Open: Hob wins no more than one duel in five against an average player.
 - Open: no human has driven any of these numbers.
 - Every part now shows on Seven's craft. All 30 parts you can buy or win have a model of their own, and so do the starter coil, rack and second engine. Parts won from a rival keep the rival's colours. `ReferenceTests` fails if a part has no model, near or far.
 - See them all: `tools/art/craft_shot.sh out.png --view sheet`, and every paint with `--view paints`. `--fit main.kettle,coil.doc` puts parts on any craft on the bench.
@@ -17,7 +27,6 @@ Read this first when resuming. Newest at the top.
 - The distance model is joined from the fitted parts. Borrowed engines and parts take scars, dirt, rain and storm light.
 - The parts page walks round to the right side for second engines and racks.
 - Open: Seven's craft is 25,800 triangles with starter parts and more with big ones. The others are under 25,000.
-- Open: rivals do not show the parts in their loadouts. Guests at a party show only a changed main engine unless they fly Seven's craft.
 - Sound pass on real races. `tools/audio/cases.sh folder [case ...]` records whole races, duels, parties and pages in real time, one file per bus. `tools/audio/listen.py folder/works2.wav --pic out` reads them: balance over time, warnings against everything else in their own band, radio, hum, leaps, harshness, limiter. `tools/audio/repeat.py` shows how much each loop repeats itself. Run the Python with NumPy and SciPy (`/opt/tools/bvenv/bin/python` here).
 - Seven's four notes (five, one, two, three) are the main theme. They open the title, call the last lap, ride over every last lap, and come back in the duel and all three endings.
 - Over the Sump everything falls to near silence in the air and slams back on landing. Warnings have a bus of their own and do not fall with it.

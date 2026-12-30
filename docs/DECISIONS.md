@@ -120,3 +120,9 @@
 | 2026-12-29 | Resolution drops in one step and comes back slowly | Many small changes can be seen. One cannot swing back and forth. |
 | 2026-12-29 | The Last Light moved behind the finish of The Long Haul | It stood beside the spiral and was out of view at the end. |
 | 2026-12-29 | After the finish the camera goes round on the open side of the road | On the other side the barrier passed right in front of the lens. |
+| 2026-12-30 | Season goals are up to one place wider, the first nights have much gentler rivals, and difficulty moves rivals less | An average player missed 10.8 goals a season on Normal and 21.8 on Hard. That is discouraging from age 12. No catch-up and no hidden help. |
+| 2026-12-30 | A rocket warns every craft in its path, worked out along each craft's own road | One slug in five hit someone who had no warning. |
+| 2026-12-30 | For .35 s after launch a rocket passes whoever is beside the rail | They cannot be warned in time. |
+| 2026-12-30 | Quill saves the whole tank for one long burn a lap | He could only be recognised in the Works. One long flame can be seen anywhere. |
+| 2026-12-30 | What a rival carries is one list of parts. Speed and looks both come from it | A part won in a duel has to be missing from their craft. |
+| 2026-12-30 | Grudges cool on their own only from +1, a sold part leaves +3, one race of rest after a duel, Vex opens at +2 and Doc at +1. This replaces the +3 rule above | Average play saw two duels a season. The aim is three to six. |

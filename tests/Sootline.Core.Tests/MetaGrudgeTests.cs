@@ -62,7 +62,7 @@ public class MetaGrudgeTests
         (g, t) = New(); t.Consume(Hit(1, 0), 1); t.Consume(Hit(0, 1), 2); t.Commit(); Assert.Equal(1, g.Score("vex"));
         (g, t) = New(); t.Consume(Hit(1, 0), 1); t.Consume(Hit(1, 0), 2); t.Consume(Hit(0, 1), 3); t.Commit(); Assert.Equal(0, g.Score("vex"));
     }
-    [Theory] [InlineData(2, 1)] [InlineData(1, 0)] [InlineData(0, 0)] [InlineData(-2, -2)] [InlineData(3, 3)] [InlineData(5, 5)]
+    [Theory] [InlineData(2, 2)] [InlineData(1, 0)] [InlineData(0, 0)] [InlineData(-2, -2)] [InlineData(3, 3)] [InlineData(5, 5)]
     public void SmallGrudgesCoolWhenLeftAlone(int before, int after)
     {
         var (g, t) = New(before); g.Rivals["vex"].LastKind = MarkKind.Slam; t.Commit(); Assert.Equal(after, g.Score("vex")); Assert.Equal(before == after ? 0 : 1, t.Changes.Count);

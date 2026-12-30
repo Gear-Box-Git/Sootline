@@ -31,10 +31,16 @@ public class AiGrudgeTests
         });
         return (n.Sum(x => x.shots), n.Sum(x => x.slams));
     }
+    /// <summary>One rival a race holds the grudge, as in a season. With all seven after them at once, the limit on hunters hides the difference.</summary>
+    static int From(float grudge, int races) => Many(races, k =>
+    {
+        var (sim, f) = Setup("stacks1", (ulong)k + 70, turn: k); int seven = Slot(sim, "seven"), who = (seven + 1 + k % (f.Length - 1)) % f.Length, n = 0; f[who].Mind.Grudge[seven] = grudge;
+        Run(sim, f, () => { foreach (var e in sim.Events) if (e.B == seven && e.A == who && e.Kind is (Ev.Fired or Ev.SlamHit)) n++; }); return n;
+    }).Sum();
     [Fact] public void AlliesHoldFireAndFeudsDoNot()
     {
-        var (fs, fl) = Attacks("stacks1", 24, -3); var (ss, sl) = Attacks("stacks1", 24, 0); var (es, el) = Attacks("stacks1", 24, 5);
-        Assert.True((fs + fl) * 8 < ss + sl, $"allies {fs}+{fl}, strangers {ss}+{sl}"); Assert.True(es + el > ss + sl, $"feud {es}+{el}, strangers {ss}+{sl}");
+        var (fs, fl) = Attacks("stacks1", 24, -3); var (ss, sl) = Attacks("stacks1", 24, 0); Assert.True((fs + fl) * 8 < ss + sl, $"allies {fs}+{fl}, strangers {ss}+{sl}");
+        int feud = From(5, 70), stranger = From(0, 70); Assert.True(feud > stranger * 1.2, $"feud {feud}, stranger {stranger}");
     }
     [Fact] public void AlliesDoNotSlamSevenInAStorm()
     {

@@ -70,6 +70,7 @@ store.SaveProfile(1, career.Data);
 - Marl: `Lines.For("marl", Moment.Before, ev.Number)`, `Moment.After`, and `Moment.Lesson` with `(int)skill`.
 - Lesson prompts hold tokens such as `{shield}`. Replace them with the player's own button. Tokens: steer, airleft, airright, turbo, fire, shield, slam.
 - `career.EncounterFor(ev)` is set for The Long Haul only. Race code holds that rival back until Seven reaches `AppearAt`, then lets them race under normal rules.
+- Parts on rivals: `Build` and `BuildDuel` set `Entrant.Stats` and `Entrant.Parts` from one list. The game reads `Parts` in `RaceLooks.cs`.
 - Scars: `GrudgeState.ScarsOn(pilot)`. Colour is `Pilots.Get(scar.By).Paint`. `Spot` is one of 24 places.
 - Ending: `report.Ending`, `Endings.Card(ending)`, `Lines.EndingMoment(ending)`. Then `StartNextSeason()`.
 

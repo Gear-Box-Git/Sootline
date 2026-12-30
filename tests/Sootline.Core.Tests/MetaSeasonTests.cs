@@ -35,7 +35,7 @@ public class MetaSeasonTests
     }
     [Fact] public void TargetsEaseAfterTheSecondMissAndThenMarlSigns()
     {
-        var c = new Campaign(new()); Go(c, 1, 1); Go(c, 2, 1, time: 1); var e = c.Event(3); Assert.Equal("5th or better", c.TargetText(e, Road)); Assert.False(Go(c, 3, 8).Met); Assert.Equal("5th or better", c.TargetText(e, Road)); Go(c, 3, 8); Assert.Equal("6th or better", c.TargetText(e, Road)); Assert.Equal(EventState.Locked, c.State(4));
+        var c = new Campaign(new()); Go(c, 1, 1); Go(c, 2, 1, time: 1); var e = c.Event(3); Assert.Equal("6th or better", c.TargetText(e, Road)); Assert.False(Go(c, 3, 8).Met); Assert.Equal("6th or better", c.TargetText(e, Road)); Go(c, 3, 8); Assert.Equal("7th or better", c.TargetText(e, Road)); Assert.Equal(EventState.Locked, c.State(4));
         var r = Go(c, 3, 8); Assert.True(r.Vouched); Assert.Equal(EventState.Vouched, c.State(3)); Assert.Equal(EventState.Open, c.State(4)); Assert.True(Go(c, 3, 2).Met); Assert.Equal(EventState.Done, c.State(3));
     }
     [Fact] public void TheFinaleEasesFastAndThenOnlyAsksToArrive()
@@ -50,7 +50,7 @@ public class MetaSeasonTests
     }
     [Fact] public void RestartingLeavesNoTrace()
     {
-        var c = new Campaign(new()); var cfg = c.Build(c.Event(1), Road, 1); var w = c.Watch(cfg); HitRival(w, cfg, "vex", 2); Assert.Equal(1, c.Data.Grudges.Score("vex")); Assert.Empty(c.Data.Grudges.Scars); Assert.Null(c.Record(1)); Assert.True(c.CanEnter(1));
+        var c = new Campaign(new()); var cfg = c.Build(c.Event(1), Road, 1); var w = c.Watch(cfg); HitRival(w, cfg, "vex", 2); Assert.Equal(2, c.Data.Grudges.Score("vex")); Assert.Empty(c.Data.Grudges.Scars); Assert.Null(c.Record(1)); Assert.True(c.CanEnter(1));
     }
     [Fact] public void ScrapFollowsPlaceAndRepeatsPayLess()
     {
@@ -92,7 +92,7 @@ public class MetaSeasonTests
     {
         var c = Feud(); Assert.False(c.CanEnter(1)); var d = c.Data.Duel!; Assert.Equal("main.vex", d.RivalStake); Assert.Null(d.SevenStake); var cfg = c.BuildDuel(Road, 1); Assert.Equal((RaceMode.Duel, 1, 2), (cfg.Mode, cfg.Laps, cfg.Entrants.Length));
     }
-    [Theory] [InlineData(PartChoice.Fit, 3)] [InlineData(PartChoice.Sell, 2)] [InlineData(PartChoice.Return, -2)]
+    [Theory] [InlineData(PartChoice.Fit, 3)] [InlineData(PartChoice.Sell, 3)] [InlineData(PartChoice.Return, -2)]
     public void WinAndChoose(PartChoice choice, int score)
     {
         var c = Feud(); int scrap = c.Garage.Scrap; var r = c.CompleteDuel(DuelRows("vex", 1, 2)); Assert.Equal((DuelOutcome.Won, "main.vex"), (r.Outcome, r.PartWon)); Assert.False(c.CanEnter(2)); Assert.Equal(score, c.Decide(choice)); Assert.True(c.CanEnter(2));
@@ -102,7 +102,6 @@ public class MetaSeasonTests
     [Fact] public void FittedPartPlusOneHitBringsThemBackAfterTheCooldown()
     {
         var c = Feud(); c.CompleteDuel(DuelRows("vex", 1, 2)); c.Decide(PartChoice.Fit); Go(c, 1, 1, (w, cfg) => HitRival(w, cfg, "vex", 1)); Assert.Equal(4, c.Data.Grudges.Score("vex")); Assert.Null(c.Data.Duel); // still cooling off
-        Go(c, 1, 1); Assert.Null(c.Data.Duel);
         Go(c, 1, 1); Assert.Equal("vex", c.Data.Duel!.Rival); Assert.Equal("main.vex", c.Data.Duel.SevenStake); c.CompleteDuel(DuelRows("vex", 2, 1)); Assert.False(c.HoldsPartOf("vex")); Assert.Contains(c.Garage.RivalLoadout("vex", 1), p => p.Id == "main.vex"); Assert.Equal(0, c.Data.Grudges.Score("vex"));
     }
     [Fact] public void LosingCostsOnePartNeverProgressOrStarters()
