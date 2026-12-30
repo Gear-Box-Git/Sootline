@@ -79,10 +79,10 @@ public partial class SavesScreen(Front f) : Screen
 }
 
 /// <summary>Credits come from the same CREDITS.md that ships with the source, and the licences are the ones in the download's licences folder.</summary>
-public partial class CreditsScreen : Screen
+public partial class CreditsScreen(int tab) : Screen
 {
     static readonly string[] Tabs = ["Credits", "Godot", "Inside Godot", ".NET", "Fonts"];
-    public override Shade Shade => Shade.Full; public override string? AcceptText => null; ScrollBox _s = null!; TabBar9 _bar = null!; float _hold; int _tab;
+    public override Shade Shade => Shade.Full; public override string? AcceptText => null; ScrollBox _s = null!; TabBar9 _bar = null!; float _hold; int _tab = tab; public CreditsScreen() : this(0) { }
     public override IEnumerable<(Act, string)> Hints => [(Act.MenuDown, "Read on")];
     static Label Plain(string s, Color? c = null) => Para(s.Replace("`", ""), Ui.Small + 2, c);
     static Control Part(string name) => Big.Head(name, 50, Ui.Amber);

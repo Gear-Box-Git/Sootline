@@ -54,11 +54,13 @@ Ranked by share of the picture on `stacks1`: road about 20 to 25%, sun and shado
 
 ## Quality by itself
 - The first race measures behind the curtain: High, then Medium, then Low, until one fits. It takes at most a few seconds and happens once. Choosing quality or resolution by hand ends it for good.
-- "Hold the speed" lowers the resolution when the card needs too long, in one step sized to fit. It comes back 5% at a time, after 5 quiet seconds, and waits twice as long after each step that had to be taken back. The floor is 65%, or 60% with three or four views.
+- High may draw up to 2160 lines, Medium 1440, Low 1080, and never more than the window has. The panes stay on their canvas of 1080 lines. Only the view behind them gets more pixels (`WorldEnv.Size`).
+- On a big screen the first race prefers High at about 1080 lines to Medium at more. A picture needs 85% of 1080 lines to be good enough for Medium.
+- "Hold the speed" lowers the resolution when the card needs too long, in one step sized to fit. It comes back 5% at a time, after 5 quiet seconds, and waits twice as long after each step that had to be taken back. The floor is 65%, or 60% with three or four views, of 1080 lines. On a bigger screen it may go further down, to the same number of lines.
 - Against made-up cards it settles in one or two changes. A card that is slow for 40 s in every 120 gets five changes per cycle.
 - In a real run on software rendering it chose Low, went to the floor and stayed there.
 
 ## Not known
 - Any frame rate on a real card, so also whether 60 with two views and 45 with four holds.
-- A 4K screen still gets a 1080-line picture, stretched.
+- What native 4K costs on a card. In software a picture at 2160 lines took 2.5 times as long as one at 1080.
 - Next saving to try: the road without the engine's light loops. It would have to paint its own sun shadows.

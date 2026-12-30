@@ -126,3 +126,9 @@
 | 2026-12-30 | Quill saves the whole tank for one long burn a lap | He could only be recognised in the Works. One long flame can be seen anywhere. |
 | 2026-12-30 | What a rival carries is one list of parts. Speed and looks both come from it | A part won in a duel has to be missing from their craft. |
 | 2026-12-30 | Grudges cool on their own only from +1, a sold part leaves +3, one race of rest after a duel, Vex opens at +2 and Doc at +1. This replaces the +3 rule above | Average play saw two duels a season. The aim is three to six. |
+| 2026-12-30 | The version lives in `Directory.Build.props` and is repeated in two engine files, held together by a test | Godot cannot read it from there, and a generated file would be missing in the editor. |
+| 2026-12-30 | The game writes the `licences` folder itself, from the engine's own lists | The page in the game and the folder in the zip cannot differ, and a new Godot brings its own texts. |
+| 2026-12-30 | The shipped game ignores developer switches without `SOOTLINE_DEV=1` | One of them could replace real saves. Our own tests still have to run the very build that ships. |
+| 2026-12-30 | Quality decides how many lines the 3D picture may have: 2160, 1440, 1080 | A 4K screen deserves a sharp picture, but a weak card must not start with four times the work. |
+| 2026-12-30 | A save that is locked counts as busy, not damaged, and is left alone | Falling back to a backup would have made an older save the newest one. |
+| 2026-12-30 | No company is named. The exe says "Sootline project" | There is no company. |

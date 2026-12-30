@@ -97,7 +97,7 @@ Verdicts: **holds**, **fixed** (was broken, now holds), **read** (checked by rea
 | Team mates cannot hurt each other | `RaceSim.Combat` | `TeamMatesPassThroughEachOthersAttacks` | fixed: a partner's wall of water still hit |
 | Six modes | `Modes` | `ModesBuildLegalRaces`, `GhostsAreSmallAndFollowTheRun`, fuzz, campaign | holds. Practice had rockets off in Core and on in the menu; now on in both |
 | Trade-offs in every part, few numbers | `PartList` | `PartsAreTradeOffs`, `StatsNeverLeaveTheBand` | holds |
-| 30+ **visible** parts | `PartList.Look`, `Outfit.Variants` | `EveryPartLookIsMappedOrListedAsMissing` | **gap**: 13 of the 30 parts you can buy or win change nothing on the craft. Several others share one shape. The test lists them |
+| 30+ **visible** parts | `PartList.Look`, `Outfit.Variants` | `EveryPartHasAModelOfItsOwn` | holds since 2026-12-29. Every part has a model of its own |
 | Race scrap, earned paint, no real money | `Garage`, `Paints` | `ScrapFollowsPlaceAndRepeatsPayLess`, `PaintsAreEarnedOnce`, `ScrapLasts` | holds |
 | 15, 12, 10, 8, 6, 4, 2, 1 | `RaceSim.PlacePoints` | `TiesShareThePlaceAndThePoints`, fuzz | holds |
 | Party 2-4, everything open, rivals fill the grid | `PartySession` | `GridIsFullAndNobodyDrivesTwice` | holds |

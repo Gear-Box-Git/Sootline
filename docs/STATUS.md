@@ -3,6 +3,16 @@
 Read this first when resuming. Newest at the top.
 
 ## 2026-12-30
+- Version is 1.0.0-rc.1. The download has an icon, exe details, a README for players, and all licence texts. How to release: `ARCHITECTURE.md`, Releasing.
+- The export and the smoke test now fail on shader errors, script errors and missing imports. Both used to pass them.
+- A race that cannot be built returns to the menu with a message. Before, the player was stuck. Bad controls files, locked saves and bad settings are all survived and explained.
+- The 3D picture is native on 1440p and 4K. See `RENDER_COST.md`.
+- The shipped game ignores developer switches unless `SOOTLINE_DEV=1` is set.
+- Open: `release.yml` has never run. Neither has the new smoke test on Windows. It was run on Linux against a Linux export.
+- Open: starting from a folder with letters beyond ASCII is new in the smoke test. Nobody has seen it pass on Windows.
+- Open: automatic quality aims at 60 pictures a second, also on faster screens.
+- Open: the zip still has a few .NET debugging files. Taking them out means editing `Sootline.deps.json`, and only Windows can prove that.
+- Open: no licence has been chosen for our own code and content. That is the owner's choice.
 - Season goals are kinder. Misses for an average player: Easy 1.0, Normal 3.8, Hard 8.2. Before: 2.2, 10.8, 21.8. Tables in `BALANCE.md`. Season two was not measured.
 - Rockets warn whoever is in their path, person or rival, not only the target. 98 to 100% of bystanders hit by a slug were warned.
 - Quill makes one long turbo burn a lap. He is named 99% of the time after three races, was 44%.
@@ -49,9 +59,7 @@ Read this first when resuming. Newest at the top.
 - HUD logic costs about 0.01 ms and no garbage per frame. A whole race makes 3.5 to 4.3 KB of garbage per frame, or one collection in three minutes. Measured headless, so drawing is not in it.
 - The fourth quarter with three players shows the road, the order and the biggest debt.
 - Open: pads were only injected as events. No real pad, no real vibration and no real shared keyboard has been tried.
-- Open: `tools/shot.sh` only checks that the import folder exists. After a broken import run `godot --headless --path game --import`.
 - Rules audit done: every rule, its proof and its verdict are in `docs/RULES_AUDIT.md`. The campaign is in `docs/reports/campaign.md`.
-- Open: 13 of the 30 parts you can buy or win change nothing on the craft (main and second engines, coils, racks). `ReferenceTests` lists them. They need models and a mapping in `Outfit.cs`.
 - Open: the race and season tables in `BALANCE.md` are older than the audit fixes. `reports/campaign.md` has the current numbers.
 - Open: rivals in Unlicensed sometimes press into the wreck near 2,958 m on `sump2` until the rescue comes.
 - `tools/walk.sh` plays the game through its own menus and the real races: 18 walks side by side, each with a user folder of its own. They cover all three endings, season two, duels won, lost, tied and walked away from, all part choices, shop, paint, restart, quit and return, three misses, damaged and newer saves, ghosts, practice, every kind of race in every class, and settings after a restart. A walk fails on a page that will not open, a page showing through another, a stray node, or any error, warning or leak at exit. Name one walk to run only that: `tools/walk.sh duels`.
@@ -67,7 +75,7 @@ Read this first when resuming. Newest at the top.
 - Stage a hosted race with `--mode race|duel|elimination|teams|timeattack|practice|party|partyduel|season N|seasonduel N`. Add `--shot`, `--soak N` or `--poke`. The full list is at the top of `RaceStage.cs`.
 - Measured headless: a restart takes 11 to 22 ms. Eight season races in a row end at the same memory and node counts, with no orphans and nothing in use at exit.
 - Measured with software rendering: a race at Flare Row compiles no shader pipeline after the start. A race at `sump1` still compiles one, not traced yet. Frame times on a real graphics card are not measured yet.
-- `RaceHost.OpenPause` uses `PauseMenu.Open`. `PauseFallback.cs` is unused and can go.
+- `RaceHost.OpenPause` uses `PauseMenu.Open`.
 - Front end in (`game/src/Ui`, `game/src/App`): boot, first run, main menu, season, parts, paint, grudges, map, results, duels, act breaks, endings, quick race, duel, time trial, practice, party, settings, pause menu. It uses the race host only through `RaceRequest` and `Done`.
 - Look at any page: `tools/shot.sh out.png --screen hub`. Options: `--textscale 1.5`, `--night 7`, `--at 4`, and `RES=1720x720`. An unknown name prints the list.
 - Test the menus: run the game with `--walk --quality 0 --events 3`. It presses real keys from a new save through season, free play and party. It ends with "walk passed" or an error.

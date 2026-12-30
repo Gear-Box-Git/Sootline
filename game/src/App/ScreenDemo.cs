@@ -7,7 +7,7 @@ namespace Sootline.Game;
 /// </summary>
 public static class ScreenDemo
 {
-    public static readonly string[] Names = ["boot", "firstrun", "title", "saves", "credits", "settings", "sound", "controls", "comfort", "driving", "hub", "event", "map", "table", "board", "parts", "shop", "paint", "part", "partdone", "results", "duel", "duelresult", "act1", "act2", "act3", "act4", "feuds", "allies", "balanced", "card", "quick", "duelsetup", "freeresults", "trial", "trialresult", "practice", "party", "join", "names", "typing", "night", "seats", "vote", "partyresults", "backing", "spoils", "spoilsdone", "nightend", "pause", "ask", "cover"];
+    public static readonly string[] Names = ["boot", "firstrun", "title", "saves", "credits", "licences", "settings", "sound", "controls", "comfort", "driving", "hub", "event", "map", "table", "board", "parts", "shop", "paint", "part", "partdone", "results", "duel", "duelresult", "act1", "act2", "act3", "act4", "feuds", "allies", "balanced", "card", "quick", "duelsetup", "freeresults", "trial", "trialresult", "practice", "party", "join", "names", "typing", "night", "seats", "vote", "partyresults", "backing", "spoils", "spoilsdone", "nightend", "pause", "ask", "cover"];
     static readonly SaveStore Canned = new(new DiskFiles(ProjectSettings.GlobalizePath("user://canned")));
 
     static RaceSim Run(RaceConfig cfg, Action<RaceSim> each, float skill = -1)
@@ -39,7 +39,7 @@ public static class ScreenDemo
         var h = f.Host; int night = (int)a.Num("night", name is "part" or "partdone" or "results" or "card" ? 7 : 4); if (name is not ("title0" or "firstrun")) f.Use(Career(name is "feuds" or "allies" or "balanced" ? 7 : night)); var c = f.Career; void Page(Screen s) { f.Mood("yard"); h.Reset(new TitleScreen(f), s); }
         switch (name)
         {
-            case "firstrun": f.ShowYard(YardShot.Title); h.Reset(new FirstRunScreen(f.Title)); break; case "title": f.Title(); break; case "saves": Page(new SavesScreen(f)); break; case "credits": Page(new CreditsScreen()); break;
+            case "firstrun": f.ShowYard(YardShot.Title); h.Reset(new FirstRunScreen(f.Title)); break; case "title": f.Title(); break; case "saves": Page(new SavesScreen(f)); break; case "credits": Page(new CreditsScreen()); break; case "licences": Page(new CreditsScreen((int)a.Num("tab", 2))); break;
             case "settings": Page(new SettingsScreen(0)); break; case "sound": Page(new SettingsScreen(1)); break; case "controls": Page(new SettingsScreen(2)); break; case "comfort": Page(new SettingsScreen(3)); break; case "driving": Page(new SettingsScreen(4)); break;
             case "hub": c!.Data.Duel = null; c.Data.Part = null; f.Hub(); break; case "event": c!.Data.Duel = null; c.Data.Part = null; Page(new EventScreen(f, c.Event(c.Current))); break;
             case "map": Page(new SeasonScreen(f)); break; case "table": Page(new SeasonScreen(f)); h.Top!.Pressed(Act.PageRight); break; case "board": Page(new BoardScreen(f)); break; case "parts": Page(new PartsScreen(f)); break; case "shop": f.ShowYard(YardShot.Shop); Page(new PartsScreen(f)); h.Top!.Pressed(Act.PageRight); break; case "paint": Page(new PaintScreen(f)); break;
