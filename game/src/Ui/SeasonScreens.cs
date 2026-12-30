@@ -11,8 +11,8 @@ public static class EventInfo
     public static PanelContainer Ends(Campaign c)
     {
         var g = c.Data.Grudges; var v = new VBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore }; v.AddThemeConstantOverride("separation", 6); v.AddChild(L("How the season ends", Ui.Small, Ui.Ash));
-        void Count(string s, int n, Color col) { var h = new HBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore }; var l = Ui.Label(s, Ui.Small + 2, col); l.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill; h.AddChild(l); h.AddChild(Ui.Label($"{n} of {Endings.Many}", Ui.Small + 2, n >= Endings.Many ? col : null)); v.AddChild(h); }
-        Count("Enemies, +2 and up", Endings.Feuds(g), Ui.RedText); Count("Friends, −1 and down", Endings.Allies(g), Ui.Ally); v.AddChild(L($"{Endings.Many} of a kind decide it. {(c.Data.SeasonWon ? "This season is over." : Endings.Outlook(g))}", Ui.Small + 2));
+        void Count(string s, int n, int want, Color col) { var h = new HBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore }; var l = Ui.Label(s, Ui.Small + 2, col); l.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill; h.AddChild(l); h.AddChild(Ui.Label($"{n} of {want}", Ui.Small + 2, n >= want ? col : null)); v.AddChild(h); }
+        Count("Enemies, +2 and up", Endings.Feuds(g), Endings.Many, Ui.RedText); Count("Friends, −1 and down", Endings.Allies(g), Endings.Friends, Ui.Ally); v.AddChild(L($"Either decides it. {(c.Data.SeasonWon ? "This season is over." : Endings.Outlook(g))}", Ui.Small + 2));
         var p = new PanelContainer { MouseFilter = Control.MouseFilterEnum.Ignore }; p.AddThemeStyleboxOverride("panel", new StyleBoxFlat { BgColor = Ui.PanelColor, ContentMarginLeft = 28, ContentMarginRight = 28, ContentMarginTop = 14, ContentMarginBottom = 18 }); p.AddChild(v); return p;
     }
     public static PanelContainer Card(Campaign c, SeasonEvent e, float mapHeight = 210, bool lessons = true, bool named = true)

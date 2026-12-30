@@ -212,6 +212,7 @@ public partial class AudioDirector(RaceView race) : Node
             case Ev.WallSlam: Either(Sfx.WallBig, e.A, e.B, pos, 1, .7f, 30, 3, .82f); if (them != null) Sound.Duck(5, .25f); break; // lower than a plain wall hit: two weights, not one
             case Ev.Arrived: break; // silence: the race desk plays the rival's own sting
             case Ev.Eliminated: Shot(Sfx.Out, me != null ? 1 : .8f, me?.Shift ?? 0, 3); if (me != null) { Sound.Duck(8, 1); Home(); } break;
+            case Ev.Salvaged: if (me != null && e.Value < 1) Own(me, Sfx.GateOk, 1, 2); break;
             default: GD.PushWarning("No sound decision for " + e.Kind); break;
         }
     }
@@ -221,7 +222,7 @@ public partial class AudioDirector(RaceView race) : Node
     void Home(bool force = false)
     {
         if (_done) return; int best = 99; bool won = false;
-        foreach (var e in _ears) { bool outNow = e.C.Finished || e.C.State == CraftState.Eliminated; if (!outNow && !force) return; if (e.C.Finished) best = Math.Min(best, e.C.Place); }
+        foreach (var e in _ears) { bool outNow = e.C.Finished || e.C.State == CraftState.Eliminated && !e.C.Salvage; if (!outNow && !force) return; if (e.C.Finished) best = Math.Min(best, e.C.Place); }
         won = best <= (_race.Sim.Craft.Length <= 2 ? 1 : 3); _done = true; _s.Mix.Final = false; Sound.PlayMusic(won ? "victory" : "defeat", .5f);
     }
 

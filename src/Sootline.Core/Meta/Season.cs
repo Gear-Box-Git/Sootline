@@ -6,7 +6,16 @@ public enum Skill : byte { Steer, AirBrake, Turbo, Rockets, Shield, Reflect, Eli
 /// One taught thing. Prompt goes on screen with {action} tokens replaced by the player's own button.
 /// The prompt clears once DoneOn has happened Times times to Seven (as A, or as B for a strike), or after Seconds.
 /// </summary>
-public sealed record Lesson(Skill Skill, string Prompt, Ev DoneOn, int Times = 1, float Seconds = 25);
+public sealed record Lesson(Skill Skill, string Prompt, Ev DoneOn, int Times = 1, float Seconds = 25)
+{
+    /// <summary>True when this event shows that the craft has done the thing taught. A strike happens to you, everybody sees somebody go out, all else you do yourself.</summary>
+    public bool Shows(in RaceEvent e, int me)
+    {
+        // A rocket thrown back was stopped as well. A slam or a wall of water met with the shield is something else.
+        if (DoneOn == Ev.RocketBlocked) return e.A == me && (e.Kind == Ev.RocketReflected || e.Kind == Ev.RocketBlocked && e.Value == 0);
+        return e.Kind == DoneOn && (DoneOn == Ev.Strike ? e.B == me : DoneOn is Ev.Eliminated or Ev.Go || e.A == me);
+    }
+}
 
 public enum GoalKind : byte { Place, Time, TeamPlace }
 /// <summary>For Time the target is lap length over class speed times Pace, so it holds for any course shape.</summary>
@@ -35,13 +44,13 @@ public static class SeasonPlan
         new(3, 1, "Loose cargo", "stacks2", RaceMode.Race, R, 0, Top(6), new(Stat.RocketHits, 2, 30, "Land 2 rockets"),
             [new(Skill.Rockets, "Fly over a pad, then {fire}. A Slug goes straight, a Hound follows", Ev.Fired, 2)], 0),
         new(4, 1, "Return to sender", "stacks2", RaceMode.Race, R, 0, Top(5), new(Stat.Reflects, 1, 40, "Throw back 1 rocket"),
-            [new(Skill.Shield, "Hold {shield} to stop a rocket", Ev.ShieldUp, 2), new(Skill.Reflect, "Press {shield} as the ring closes to throw it back", Ev.RocketReflected, 1, 40)], .2f),
+            [new(Skill.Shield, "Hold {shield} to stop a rocket", Ev.RocketBlocked), new(Skill.Reflect, "Press {shield} as the ring closes to throw it back", Ev.RocketReflected, 1, 40)], .2f),
         new(5, 1, "Last one pays", "stacks3", RaceMode.Elimination, R, 5, Top(5), new(Stat.SlamHits, 2, 40, "Land 2 slams"),
             [new(Skill.Elimination, "Each time the leader starts a lap, last place is out", Ev.Eliminated, 1), new(Skill.Slam, "{slam} shoves everyone beside you", Ev.Slammed, 2)], .38f),
         new(6, 2, "Live wires", "works1", RaceMode.Race, R, 0, Top(5), new(Stat.Passes, 1, 40, "Pass on a charge"),
             [new(Skill.Strike, "Struck! You are faster now, but it bursts at zero", Ev.Strike, 1, 60), new(Skill.PassCharge, "Line up with a rival and {fire} to pass it on", Ev.ChargePassed, 1, 60)], .42f),
         new(7, 2, "Two to a wire", "works2", RaceMode.Teams, R, 0, new(GoalKind.TeamPlace, 2), new(Stat.Covers, 1, 50, "Shield anyone from a rocket"),
-            [new(Skill.Teams, "Your points and your partner's count together", Ev.LapDone, 1), new(Skill.Cover, "Hold {shield} beside your partner to cover both", Ev.ShieldUp, 2)], .32f),
+            [new(Skill.Teams, "Your points and your partner's count together", Ev.LapDone, 1), new(Skill.Cover, "Hold {shield} beside your partner to cover both", Ev.RocketCovered)], .32f),
         new(8, 2, "Hold your nerve", "works2", RaceMode.Race, O, 0, Top(4), new(Stat.ChargedFinishes, 1, 60, "Finish with a live charge"),
             [new(Skill.DoubleCharge, "Cross the line charged and your points double", Ev.Strike, 1, 60)], .45f),
         new(9, 2, "Lights out", "works3", RaceMode.Elimination, O, 5, Top(5), new(Stat.Grounded, 1, 40, "Ground a charge with a slam"),
@@ -99,10 +108,11 @@ public sealed record Encounter(string Rival, EncounterKind Kind, int Score, floa
 public enum Ending : byte { None, Feuds, Allies, Balanced }
 public static class Endings
 {
-    public const int Many = 4;
+    /// <summary>Rivals it takes. Friends are harder to come by than enemies, so fewer will do.</summary>
+    public const int Many = 4, Friends = 3;
     public static int Feuds(GrudgeState g) => g.Rivals.Values.Count(r => r.Score >= 2);
     public static int Allies(GrudgeState g) => g.Rivals.Values.Count(r => r.Score <= -1);
-    public static Ending Pick(GrudgeState g) => Feuds(g) >= Many ? Ending.Feuds : Allies(g) >= Many ? Ending.Allies : Ending.Balanced;
+    public static Ending Pick(GrudgeState g) => Feuds(g) >= Many ? Ending.Feuds : Allies(g) >= Friends ? Ending.Allies : Ending.Balanced;
     /// <summary>What the season is heading for, in one line.</summary>
     public static string Outlook(GrudgeState g) => Pick(g) switch
     {

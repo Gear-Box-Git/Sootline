@@ -29,6 +29,8 @@ public sealed class RaceConfig
     public ulong Seed { get; init; } = 1;
     public float Countdown { get; init; } = 3.6f;
     /// <summary>Someone who joins late in the race, or null. Used by The Long Haul.</summary>
+    /// <summary>Craft that is learning the shield, or -1. If no rocket has come its way for a while from lap 2 on, a rival behind it fires one.</summary>
+    public int Drill { get; init; } = -1;
     public HoldBack? Wait { get; init; }
 }
 

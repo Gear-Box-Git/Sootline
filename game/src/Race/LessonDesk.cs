@@ -20,10 +20,7 @@ public sealed class LessonDesk
         foreach (var e in sim.Events)
             foreach (var i in _items)
             {
-                if (i.Done || e.Kind != i.L.DoneOn) continue;
-                // A strike happens to you; everybody sees somebody go out; all else you do yourself.
-                bool mine = i.L.DoneOn == Ev.Strike ? e.B == _me.Index : i.L.DoneOn is Ev.Eliminated or Ev.Go || e.A == _me.Index;
-                if (mine && ++i.Count >= i.L.Times && !Telling(i.L.Skill)) Finish(i);
+                if (!i.Done && i.L.Shows(e, _me.Index) && ++i.Count >= i.L.Times && !Telling(i.L.Skill)) Finish(i);
             }
         if (sim.Started) foreach (var i in _items) if (!i.Done && Doing(i.L.Skill) is var need and > 0 && (i.Held += Tuning.Dt) >= need) Finish(i);
         if (_me.Finished || !_me.Active) { if (_now != null) { _hud.ShowPrompt(""); _now = null; } return; }
@@ -62,14 +59,14 @@ public sealed class LessonDesk
             case Skill.AirBrake: return Bend(route, me.S + me.Speed * .4f, me.Speed * 1.6f) > .0042f;
             case Skill.Turbo: return me.TurboTank > .4f && Bend(route, me.S, me.Speed * 1.6f + 40) < .0022f && me.Speed > 30;
             case Skill.Rockets: return me.ShotCount > 0 || PadNear(sim, stay ? 400 : 260);
-            case Skill.Shield: return Hunted(sim) || t > 25;
-            case Skill.Reflect: return Hunted(sim) || t > 45 && Near(sim, 60, false);
+            case Skill.Shield: return Hunted(sim, _me);
+            case Skill.Reflect: return Taught(Skill.Shield) && Hunted(sim, _me);
             case Skill.Slam: return me.SlamCd <= 0 && Near(sim, stay ? 22 : 13, false);
             case Skill.Strike: return me.Charged || sim.PendingStrike.craft == me.Index;
             case Skill.PassCharge: return me.Charged && Taught(Skill.Strike);
             case Skill.DoubleCharge: return me.Charged || t > 30;
             case Skill.GroundCharge: return me.Charged && me.ChargeLeft < 5 && sim.PassTarget(me) < 0;
-            case Skill.Cover: return Near(sim, stay ? 26 : 16, true);
+            case Skill.Cover: return Near(sim, stay ? 26 : 18, true) && (stay || me.Lap >= 2 || PartnerHunted(sim));
             case Skill.Swell: return Wet(route, me) && me.Speed > 30;
             case Skill.Gates: return sim.Course.Gates.Length > 0 && Wet(route, me) && t > 1;
             case Skill.WaterWall: return Wet(route, me) && me.SlamCd <= 0 && Behind(sim, 45);
@@ -85,7 +82,8 @@ public sealed class LessonDesk
         foreach (var p in sim.Course.Pads) { if (p.Kind == PadKind.Turbo || p.Route != _me.RouteId) continue; float d = sim.Course.Main.Closed && p.Route == 0 ? MathX.LoopDelta(_me.S, p.S, sim.Course.LapLength) : p.S - _me.S; if (d > 0 && d < ahead) return true; }
         return false;
     }
-    bool Hunted(RaceSim sim) { foreach (var r in sim.Rockets) if (r.Impact[_me.Index] < Rocket.Never && r.Owner != _me.Index && !r.Dead) return true; return false; }
+    bool PartnerHunted(RaceSim sim) { foreach (var o in sim.Craft) if (o != _me && o.Team >= 0 && o.Team == _me.Team && Hunted(sim, o)) return true; return false; }
+    static bool Hunted(RaceSim sim, Core.Craft c) { foreach (var r in sim.Rockets) if (r.Impact[c.Index] < Rocket.Never && r.Owner != c.Index && !r.Dead) return true; return false; }
     bool Near(RaceSim sim, float reach, bool partner)
     { foreach (var o in sim.Craft) if (o != _me && o.Active && (o.Team >= 0 && o.Team == _me.Team) == partner && System.Numerics.Vector3.DistanceSquared(o.Pos, _me.Pos) < reach * reach) return true; return false; }
     bool Behind(RaceSim sim, float reach) { foreach (var o in sim.Craft) if (o != _me && o.Active && _me.Progress - o.Progress is > 4 and var d && d < reach) return true; return false; }

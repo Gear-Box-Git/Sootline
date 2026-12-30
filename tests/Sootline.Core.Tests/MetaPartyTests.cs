@@ -53,12 +53,15 @@ public class MetaPartyTests
             g.Commit(); for (int x = 0; x < 4; x++) for (int y = 0; y < 4; y++) if (x != y) Assert.Equal(g.Owes(x, y), book.Owes(Four[x].Id, Four[y].Id));
         }
     }
-    [Fact] public void DuelGoesToTheLargestDebtWithAPlayerInIt()
+    [Fact] public void DuelsAreBetweenPlayersWheneverTwoOfThemOweEnough()
     {
         var g = New(); g.Consume(Hit(1, 0), 1); Assert.Null(g.FindDuel()); for (int i = 0; i < 3; i++) g.Consume(Hit(2, 3), 2); Assert.Null(g.FindDuel());
         g.Consume(Hit(2, 0), 3); g.Consume(Hit(2, 0), 3); Assert.Equal((0, 2), (g.FindDuel()!.Owed, g.FindDuel()!.Debtor));
         g.Consume(Hit(1, 0), 4); g.Consume(Hit(2, 1), 5); g.Consume(Hit(2, 1), 5); Assert.Equal((0, 1), (g.FindDuel()!.Owed, g.FindDuel()!.Debtor)); // equal debts: two players first
-        g.Consume(Hit(3, 1), 6); g.Consume(Hit(3, 1), 6); g.Consume(Hit(3, 1), 6); Assert.Equal((1, 3, 3), (g.FindDuel()!.Owed, g.FindDuel()!.Debtor, g.FindDuel()!.Marks));
+        // Friends come to settle things with each other: a larger debt to a computer rival waits.
+        g.Consume(Hit(3, 1), 6); g.Consume(Hit(3, 1), 6); g.Consume(Hit(3, 1), 6); Assert.Equal((0, 1, 2), (g.FindDuel()!.Owed, g.FindDuel()!.Debtor, g.FindDuel()!.Marks));
+        // Once that is paid the computer rival gets a turn.
+        g.Consume(Hit(0, 1), 7); g.Consume(Hit(0, 1), 7); Assert.Equal((1, 3, 3), (g.FindDuel()!.Owed, g.FindDuel()!.Debtor, g.FindDuel()!.Marks));
         Assert.Equal("Hob hit Player 2 with a slam.", g.FindDuel()!.Reason);
     }
 
@@ -149,17 +152,5 @@ public class MetaPartyTests
         Assert.Equal(["c.2", "c.1"], s.Seats.Select(x => x.Id)); Assert.Equal("Cy", s.NameOf("c.3")); var cfg = s.BuildRace(CourseLibrary.Get("stacks1"), SpeedClass.Rated);
         Assert.Equal(8, cfg.Entrants.Select(e => e.PilotId).Distinct().Count()); Assert.DoesNotContain("c.3", Enumerable.Range(0, 8).Select(s.IdOf));
         Assert.Null(s.FinishRace(Rows(cfg, 0, 1, 2, 3, 4, 5, 6, 7))); Assert.Equal(3, crew.Book.Owes("c.3", "c.1")); Assert.Equal(3, crew.Members.Count);
-    }
-
-    [Fact] public void NobodyKnockedOutWaitsAMinute()
-    {
-        var s = PartySession.Guests(["seven", "vex"], 2); var sim = new RaceSim(s.BuildRace(CourseLibrary.Get("stacks1"), SpeedClass.Rated, RaceMode.Elimination, 5)); var p = new CruisePilot(); var inp = new CraftInput[8]; float outAt = -1;
-        Assert.Equal(float.PositiveInfinity, sim.EndsIn);
-        for (int t = 0; t < 60 * 900 && !sim.Over; t++)
-        {
-            foreach (var c in sim.Craft) inp[c.Index] = c.Player == 0 ? default : p.Think(sim, c); sim.Tick(inp);
-            if (outAt < 0 && sim.Craft.Any(c => c.Player == 0 && c.State == CraftState.Eliminated)) { outAt = sim.Clock; Assert.InRange(sim.EndsIn, Tuning.WaitOut - 1, Tuning.WaitOut); }
-        }
-        Assert.True(sim.Over && outAt > 0); Assert.InRange(sim.Clock - outAt, 30.5f, 60f); Assert.Equal(0, sim.EndsIn);
     }
 }

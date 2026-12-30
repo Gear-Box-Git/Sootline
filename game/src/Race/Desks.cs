@@ -119,10 +119,10 @@ public sealed class Glance(CraftVisual at)
 /// <summary>A party race: who owes whom over their craft, warnings to whoever owes, and points as they are earned.</summary>
 public sealed class PartyDesk : IRaceDesk
 {
-    readonly RaceView _v; readonly PartyGrudges _g; readonly bool[] _tagged; readonly float[] _warnRest; int _slow;
+    readonly RaceView _v; readonly PartyGrudges _g; readonly bool[] _tagged; readonly float[] _warnRest; readonly int[] _debt; int _slow;
     public PartyDesk(RaceView view, PartySession night)
     {
-        _v = view; _g = night.Live ?? throw new InvalidOperationException("Call PartySession.BuildRace before the race."); int n = view.Sim.Craft.Length; _tagged = new bool[view.Panes.Length * n]; _warnRest = new float[view.Panes.Length];
+        _v = view; _g = night.Live ?? throw new InvalidOperationException("Call PartySession.BuildRace before the race."); int n = view.Sim.Craft.Length; _tagged = new bool[view.Panes.Length * n]; _warnRest = new float[view.Panes.Length]; _debt = new int[view.Panes.Length]; Array.Fill(_debt, -1);
         // Old debts are on every driver's mind from the start. New ones they notice for themselves.
         for (int i = 0; i < n; i++) if (view.Pilot(i) is RivalPilot p) for (int j = 0; j < n; j++) if (j != i) p.Mind.Debt[j] = _g.Owes(j, i);
         foreach (var p in view.Panes) p.Hud.HitsAnnounced = true;
@@ -134,9 +134,19 @@ public sealed class PartyDesk : IRaceDesk
         while (_g.TryNext(out var c)) { any = true; foreach (var p in _v.Panes) Tell(p, c); }
         if (any) Tags();
         for (int i = 0; i < _warnRest.Length; i++) _warnRest[i] -= Tuning.Dt;
-        if (++_slow % 12 == 0 && sim.Started) for (int i = 0; i < _v.Panes.Length; i++) Warn(i, sim);
+        if (++_slow % 12 == 0 && sim.Started) for (int i = 0; i < _v.Panes.Length; i++) { Warn(i, sim); if (_v.Panes[i].Craft.Salvage) Seek(i, sim); }
     }
     public void Frame(float dt) { }
+    static readonly string[] Far = [.. Enumerable.Range(0, 41).Select(i => $"{i * 25} m")];
+    /// <summary>For a player who is out: the nearest craft that owes them, and how far off it is. That is where the points are.</summary>
+    void Seek(int pane, RaceSim sim)
+    {
+        var p = _v.Panes[pane]; var me = p.Craft; if (!me.Active) return; int best = -1; float near = 1e9f, at = sim.Course.Routes[me.RouteId].ToMain(me.S);
+        foreach (var t in _g.Tags(me.Index)) { var o = sim.Craft[t.Craft]; if (!o.Active) continue; float s = sim.Course.Routes[o.RouteId].ToMain(o.S), d = sim.Course.Main.Closed ? MathX.LoopDelta(at, s, sim.Course.LapLength) : s - at; if (MathF.Abs(d) < MathF.Abs(near)) { near = d; best = o.Index; } }
+        int k = best < 0 ? 0 : 1 + Math.Min(40, (int)(MathF.Abs(near) / 25 + .5f)) + 50 * best + (near < 0 ? 1000 : 0); if (k == _debt[pane]) return; _debt[pane] = k;
+        // Nobody owes them: shielding someone still wipes a mark.
+        if (best < 0) p.Hud.SetRow(1, "Nobody owes you", "", Ui.Bone); else p.Hud.SetRow(1, near < 0 ? $"Slam {p.Hud.Names[best]}, behind" : $"Slam {p.Hud.Names[best]}, ahead", Far[(k - 1) % 50], Ui.Lamp);
+    }
     void Tell(PlayerPane p, in PartyChange c)
     {
         int me = p.Craft.Index; var hud = p.Hud; if (me != c.By && me != c.On) return; string by = hud.Names[c.By], on = hud.Names[c.On];
@@ -144,6 +154,7 @@ public sealed class PartyDesk : IRaceDesk
             switch (c.What)
             {
                 case PartyEvent.Payback: hud.ShowPoints(c.Points, c.Marks > 0 ? $"{on} paid back. {c.Marks} to go. Turbo" : $"You and {on} are square. Turbo"); Sound.Ui("give"); break;
+                case PartyEvent.NewMark when c.Points == 0: hud.ShowNote(on, $"did not owe you. Now you owe {c.Marks}", true); break;
                 case PartyEvent.NewMark: hud.ShowPoints(c.Points, $"You owe {on} {c.Marks}"); break;
                 case PartyEvent.Reflected: hud.ShowPoints(c.Points, $"{on} got it back"); break;
                 case PartyEvent.AtCap: hud.ShowNote(on, "You owe too much already. No points", true); break;
@@ -199,11 +210,11 @@ public sealed class ModeDesk : IRaceDesk
         var me = _v.Panes[0].Craft; if (me.Progress < 5) return; float d = (me.Finished ? me.FinishTime : sim.Clock) - _pace!.ClockAt(me.Finished ? 1e9 : me.Progress); int h = (int)MathF.Round(d * 100); if (h == _hundredths) return;
         _hundredths = h; _gap = (h <= 0 ? "−" : "+") + $"{Math.Abs(h) / 100}.{Math.Abs(h) % 100:00}"; _v.Panes[0].Hud.SetRow(0, h <= 0 ? "Ahead of ghost" : "Behind ghost", _gap, h <= 0 ? Ui.Ally : Ui.RedText);
     }
+    static readonly string[] In = [.. Enumerable.Range(0, 100).Select(i => $"{i * 50} m")]; readonly string?[] _outIn = new string?[16];
     void Next(RaceSim sim)
     {
-        int last = -1, left = 0; for (int i = sim.Order.Length - 1; i >= 0; i--) { var c = sim.Craft[sim.Order[i]]; if (c.State == CraftState.Eliminated || c.Finished) continue; left++; if (last < 0) last = c.Index; }
-        if (left < 2) last = -1; if (last == _next) return; _next = last;
-        foreach (var p in _v.Panes) if (last < 0) p.Hud.SetRow(0, "", "", default); else if (p.Craft.Index == last) p.Hud.SetRow(0, "You go out next", "", Ui.RedText); else p.Hud.SetRow(0, "Out next: " + p.Hud.Names[last], "", Ui.Bone);
+        var (last, far) = sim.NextOut; int k = last < 0 ? -1 : last * 100 + Math.Min(99, (int)(far / 50) + 1); if (k == _next) return; _next = k; string m = last < 0 ? "" : In[k % 100];
+        foreach (var p in _v.Panes) if (last < 0) p.Hud.SetRow(0, "", "", default); else if (p.Craft.Index == last) p.Hud.SetRow(0, "You go out in", m, Ui.RedText); else p.Hud.SetRow(0, _outIn[last] ??= p.Hud.Names[last] + " goes out in", m, Ui.Bone);
     }
     void Teams(RaceSim sim)
     {

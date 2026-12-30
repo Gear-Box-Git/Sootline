@@ -136,7 +136,7 @@ public class MetaSeasonTests
     [Fact] public void EndingsFollowTheGrudges()
     {
         Ending With(int feuds, int allies) { var g = GrudgeState.New(); int i = 0; foreach (var r in g.Rivals.Values) { r.Score = i < feuds ? 3 : i < feuds + allies ? -2 : 0; i++; } return Endings.Pick(g); }
-        Assert.Equal(Ending.Feuds, With(4, 3)); Assert.Equal(Ending.Allies, With(3, 4)); Assert.Equal(Ending.Balanced, With(3, 3)); Assert.Equal(Ending.Balanced, With(0, 0)); foreach (var e in new[] { Ending.Feuds, Ending.Allies, Ending.Balanced }) Assert.NotEmpty(Endings.Card(e).text);
+        Assert.Equal(Ending.Feuds, With(4, 3)); Assert.Equal(Ending.Allies, With(3, 4)); Assert.Equal(Ending.Allies, With(3, 3)); Assert.Equal(Ending.Balanced, With(3, 2)); Assert.Equal(Ending.Balanced, With(0, 0)); foreach (var e in new[] { Ending.Feuds, Ending.Allies, Ending.Balanced }) Assert.NotEmpty(Endings.Card(e).text);
     }
     [Fact] public void EncounterIsWorstEnemyOrBestAlly()
     {

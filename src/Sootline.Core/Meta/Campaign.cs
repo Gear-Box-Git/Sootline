@@ -106,7 +106,8 @@ public sealed class Campaign(ProfileSave data)
             }
             grid = [.. l];
         }
-        return new() { Course = course, Class = e.Class, Mode = e.Mode, Laps = e.Laps, Entrants = grid, Weapons = e.Weapons, Seed = seed, Wait = wait };
+        return new() { Course = course, Class = e.Class, Mode = e.Mode, Laps = e.Laps, Entrants = grid, Weapons = e.Weapons, Seed = seed, Wait = wait,
+            Drill = e.Lessons.Any(l => l.Skill is Skill.Shield or Skill.Reflect && !Knows(l.Skill)) ? Array.FindIndex(grid, x => x.PilotId == MetaRules.Seven) : -1 };
     }
     public RaceConfig BuildDuel(Course course, ulong seed)
     {
@@ -132,6 +133,8 @@ public sealed class Campaign(ProfileSave data)
         float needTime = SeasonPlan.NeededTime(e, cfg.Course.LapLength, cfg.Laps > 0 ? cfg.Laps : cfg.Course.Laps, misses);
         bool met = e.Goal.Kind == GoalKind.Time ? me.Finished && me.Time <= needTime : place <= SeasonPlan.NeededPlace(e, misses);
         bool bonus = (me.Finished || e.Mode == RaceMode.Elimination) && e.Bonus.Met(watch.Tally);
+
+        if (e.Mode == RaceMode.Teams && place == 1 && !rec.Done) watch.Grudges.WonTogether();
 
         var lines = new List<ScrapLine>();
         float share = e.Solo ? 1 : MetaRules.PlaceShare[Math.Clamp(place, 1, 8) - 1]; if (!met) share *= MetaRules.MissShare; if (rec.Done) share *= MetaRules.ReplayShare;

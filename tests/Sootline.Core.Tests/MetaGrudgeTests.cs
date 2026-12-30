@@ -54,10 +54,10 @@ public class MetaGrudgeTests
         Assert.Equal(["Vex hit you with a slam", "Doc covered you"], t.Changes.Select(c => c.Text)); Assert.All(t.Changes, c => Assert.True(c.ByRival && c.Delta == 0));
         Assert.Equal(0, t.Score(1)); t.Commit(); Assert.Equal(1, g.Rivals["vex"].HitsOnSeven); Assert.Equal("vex", g.ScarsOn("seven").Single().By); Assert.Single(g.ScarsOn("doc"));
     }
-    [Fact] public void LettingAHitGoWarmsButOnlyToTwo()
+    [Fact] public void LettingAHitGoSettlesItButMakesNoFriend()
     {
         var (g, t) = New(1); t.Consume(Hit(1, 0), 1); t.Commit(); Assert.Equal(0, g.Score("vex")); Assert.Equal("Vex -1: you did not hit back", t.Changes[^1].Text); Assert.Equal("You let her off.", g.Rivals["vex"].Reason);
-        (g, t) = New(MetaRules.LetGoFloor); t.Consume(Hit(1, 0), 1); t.Commit(); Assert.Equal(MetaRules.LetGoFloor, g.Score("vex"));
+        (g, t) = New(MetaRules.LetGoFloor); t.Consume(Hit(1, 0), 1); t.Commit(); Assert.Equal(0, g.Score("vex")); (g, t) = New(-1); t.Consume(Hit(1, 0), 1); t.Commit(); Assert.Equal(-1, g.Score("vex"));
         // Hitting back is not letting go, but whoever hit you more has had their share.
         (g, t) = New(); t.Consume(Hit(1, 0), 1); t.Consume(Hit(0, 1), 2); t.Commit(); Assert.Equal(1, g.Score("vex"));
         (g, t) = New(); t.Consume(Hit(1, 0), 1); t.Consume(Hit(1, 0), 2); t.Consume(Hit(0, 1), 3); t.Commit(); Assert.Equal(0, g.Score("vex"));

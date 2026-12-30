@@ -61,7 +61,12 @@ public sealed class Craft
     public float SpinAngle;
     /// <summary>Counts down after a slam lands. Hitting a wall while shoved hurts more.</summary>
     public float ShoveTime; public int ShoveBy = -1;
-    public bool Finished; public float OutTime; public int Quarter;
+    public bool Finished; public float OutTime;
+    /// <summary>Knocked out of a race with more than one player in it. Such a player comes back to drive on with shield and slam, but has no place to win.</summary>
+    public bool Salvage; internal float Astray;
+    /// <summary>Out of the running, whether gone from the road or back as salvage.</summary>
+    public bool Out => Salvage || State == CraftState.Eliminated;
+    public int Quarter;
     internal bool TurboWas;
     bool _firePrev, _slamPrev;
 
@@ -69,6 +74,8 @@ public sealed class Craft
     public bool Charged; public float ChargeLeft, ChargeImmune; public int ChargeFrom = -1; public bool FinishedCharged;
 
     public bool Active => State is CraftState.Racing or CraftState.Spinning;
+    /// <summary>On the road and still in the running: worth a rocket or a charge.</summary>
+    public bool Fair => Active && !Salvage;
     public bool CanBeHit => State == CraftState.Racing && Protect <= 0;
     public float TurboCapacity => Tuning.TurboTank * Stats.Turbo;
     public float ShieldCapacity => Tuning.ShieldTank * Stats.Shield;

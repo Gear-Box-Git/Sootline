@@ -293,7 +293,7 @@ public partial class CraftVisual : Node3D
         // protection: a rim pulse under three beats a second, or a steady edge when flashes are reduced
         _blink = Ease(_blink, c.Protect <= 0 || !live ? 0 : Settings.ReducedFlash ? .35f : .5f + .5f * Mathf.Sin(_t * 17), 22, dt);
         SetPower(); Tell(PBlink, _blink); Tell(PCharge, _charge);
-        float dmg = 1 - Math.Clamp(c.Hull / c.HullCapacity, 0, 1); if (Math.Abs(dmg - _damage) > .004f) { _damage = dmg; Tell(PDamage, dmg); }
+        float dmg = c.Salvage ? 1 : 1 - Math.Clamp(c.Hull / c.HullCapacity, 0, 1); if (Math.Abs(dmg - _damage) > .004f) { _damage = dmg; Tell(PDamage, dmg); }
 
         // attitude
         float air = live ? c.Input.AirRight - c.Input.AirLeft : 0, brake = live ? c.Input.Brake : 0, sp = Math.Min(1, c.Speed / 80);

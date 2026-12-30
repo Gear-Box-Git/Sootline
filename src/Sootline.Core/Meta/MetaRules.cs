@@ -9,8 +9,10 @@ public static class MetaRules
     public const int MinScore = -3, MaxScore = 5, DuelAt = 4;
     /// <summary>A race can move one rival this far at most, counted from their score on the grid.</summary>
     public const int RaceSwing = 2;
-    /// <summary>Taking a hit and not hitting back warms that rival by one after the race, down to here. Only shielding them goes further.</summary>
-    public const int LetGoFloor = -2;
+    /// <summary>Taking a hit and not hitting back cools that rival by one after the race, down to here. Being shot makes no friends: going below takes a rocket stopped and not answered, a shield raised for them, a part given back, or a team race won together.</summary>
+    public const int LetGoFloor = 0;
+    /// <summary>Stopping a rival's rocket with the shield and not hitting them in that race is a deed, not luck, so it goes one step further.</summary>
+    public const int HeldFloor = -1;
     /// <summary>Grudges below this cool by one after a race in which Seven left them alone. From here up they are remembered.</summary>
     public const int CoolBelow = 2;
     /// <summary>Races a rival waits after a duel before asking for another.</summary>
