@@ -34,7 +34,7 @@ public static class SettingRows
         [
             Pick("Window", "Full screen or a window.", ["Window", "Full screen"], Settings.Fullscreen ? 1 : 0, i => { Settings.Fullscreen = i == 1; Do(true); }),
             Pick("Quality", "Reflections, shadows and the depth of the city. Races use a change from the next start.", ["Low", "Medium", "High"], Settings.Quality, i => { Settings.Quality = i; Settings.Measured = true; Tune(); }),
-            Slide("Resolution", "Lower is faster. Text always stays sharp.", Settings.RenderScale, .5f, 1, .05f, v => { Settings.RenderScale = v; Settings.Measured = true; Tune(); }),
+            Slide("Resolution", "Lower is faster. 100% is as sharp as your screen, up to the limit of Quality. Text always stays sharp.", Settings.RenderScale, .5f, 1, .05f, v => { Settings.RenderScale = v; Settings.Measured = true; Tune(); }),
             Flag("Hold the speed", "Softens the picture for a while when it would slow down, and sharpens it again when there is room.", () => Settings.AutoQuality, v => Settings.AutoQuality = v),
             Flag("Wait for the screen", "No torn frames. Turn it off for the quickest response.", () => Settings.VSync, v => { Settings.VSync = v; Do(false); }),
             Pick("Frame limit", "The most pictures a second when the game does not wait for the screen. A limit keeps the card cool and quiet.", ["None", "60", "120", "144", "240"], Math.Max(0, Array.IndexOf(Settings.FrameLimits, Settings.FrameLimit)), i => { Settings.FrameLimit = Settings.FrameLimits[i]; Do(false); }),

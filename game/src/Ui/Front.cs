@@ -51,7 +51,7 @@ public partial class Front : Node
     void LoadCrews() { var (c, status, msg) = Store.LoadCrews(); Crews = c; _crewsOk = status is not (LoadStatus.TooNew or LoadStatus.Lost or LoadStatus.Busy); if (msg != "") Note(msg); }
     public void SaveCrews() { if (!_crewsOk) { Host.Toast("Crews could not be read, so they are not being saved over.", true); return; } var r = Store.SaveCrews(Crews); if (!r.Ok) Host.Toast(r.Message, true); }
     /// <summary>Shows waiting messages, one page at a time, then goes on.</summary>
-    public void TellNotes(Action then) { if (_notes.Count == 0) { then(); return; } string s = _notes[0]; _notes.RemoveAt(0); Host.Go(new AskScreen("About your files", s, [("Continue", () => TellNotes(then))])); }
+    public void TellNotes(Action then) { if (_notes.Count == 0) { then(); return; } string s = _notes[0]; _notes.RemoveAt(0); Host.Go(new AskScreen("Before you go on", s, [("Continue", () => TellNotes(then))])); }
     public void Dress(Part? tryOn = null, string? paint = null) { if (Career != null && Yard?.Seven != null) Yard.Seven.ApplyLook(Outfit.Seven(Career, tryOn, paint)); }
     public static Difficulty Level => (Difficulty)Settings.Difficulty;
 
