@@ -48,8 +48,8 @@ public sealed class QualityProbe
 {
     const int Settle = 4, Take = 10; int _frame; readonly List<float> _ms = []; double _spent;
     public bool Done { get; private set; }
-    /// <summary>One drawn frame. Changes quality through set and returns true when the choice stands.</summary>
-    public bool Frame(float dt, float ms, float budget, int quality, Action<int, float> set)
+    /// <summary>One drawn frame. crisp is the picture's height in units of 1080 lines. Changes quality through set and returns true when the choice stands.</summary>
+    public bool Frame(float dt, float ms, float budget, int quality, float crisp, Action<int, float> set)
     {
         if (Done) return true; _spent += dt;
         if (++_frame > Settle && ms > 0) _ms.Add(ms);
@@ -57,9 +57,9 @@ public sealed class QualityProbe
         // A driver that keeps no time leaves the player's settings alone. The governor still helps.
         if (_ms.Count < 3) { Done = true; return true; }
         _ms.Sort(); float typical = _ms[_ms.Count * 2 / 3], share = typical / (budget * .80f); _ms.Clear(); _frame = 0;
-        float scale = Math.Clamp(MathF.Floor(MathF.Sqrt(1 / share) * 20 + .001f) / 20, .5f, 1);
-        // A slightly softer picture at the same quality beats losing shadows and reflections. Below that, step down and measure again.
-        if (share <= 1 || (scale >= .85f && quality < 2) || quality == 0 || late) { Done = true; set(quality, scale); return true; }
+        float fits = MathF.Floor(MathF.Sqrt(1 / share) * 20 + .001f) / 20, scale = Math.Clamp(fits, .5f, 1);
+        // A softer picture at the same quality beats losing shadows, as long as about 1080 lines are left. Below that, step down and measure again.
+        if (share <= 1 || fits * crisp >= (quality < 2 ? .85f : 1) || quality == 0 || late) { Done = true; set(quality, scale); return true; }
         set(quality - 1, 1); return false;
     }
 }

@@ -14,7 +14,7 @@ public partial class WorldEnv(WorldContext c) : Node3D
     sealed class View
     {
         public Camera3D Cam = null!; public SubViewport Port = null!; public SubViewportContainer? Pane; public Craft? Craft; public Godot.Environment Env = null!; public ShaderMaterial Sky = null!, Lens = null!;
-        public Vector3 Zone; public Vector4 Sent = new(9, 9, 9, 9); public Vector3 Last, Vel; public bool First = true; public float Blur;
+        public Vector3 Zone; public Vector4 Sent = new(9, 9, 9, 9); public Vector3 Last, Vel; public bool First = true; public float Blur; public Vector2I Laid, Px;
     }
 
     /// <summary>Every view's parts, for the cost table.</summary>
@@ -104,11 +104,24 @@ public partial class WorldEnv(WorldContext c) : Node3D
     public static bool MayAdapt;
     /// <summary>Starts adapting. The first time ever, it also measures.</summary>
     public void GoLive() { _live = true; if (Settings.AutoQuality && !Settings.Measured) _probe = new(); }
-    /// <summary>The pane is laid out on a 1080-line canvas whatever the window. A smaller window needs fewer pixels.</summary>
+    /// <summary>The most lines the 3D picture may have at Low, Medium and High. Native up to there; the text is always native.</summary>
+    static readonly int[] MostLines = [1080, 1440, 2160];
+    /// <summary>
+    /// The panes are laid out on a canvas of 1080 lines whatever the window. On a bigger screen the 3D view gets as many pixels as the screen really shows there, up to
+    /// the limit of the quality. The node keeps its canvas size, so signs and labels still find their place. A smaller window needs fewer pixels.
+    /// </summary>
     void Size(View v)
     {
-        float window = v.Pane == null ? 1 : Math.Clamp(GetTree().Root.Size.Y / MathF.Max(1, GetTree().Root.GetVisibleRect().Size.Y), .67f, 1), s = Math.Clamp(Settings.RenderScale * (_quality == 0 ? .85f : 1) * window * _gov.Scale, .35f, 1);
-        if (MathF.Abs(v.Port.Scaling3DScale - s) > .004f) v.Port.Scaling3DScale = s;
+        var root = GetTree().Root; float lines = MathF.Max(1, root.GetVisibleRect().Size.Y), window = v.Pane == null ? 1 : root.Size.Y / lines; _crisp = Math.Clamp(window, 1, MathF.Max(1, MostLines[_quality] / lines));
+        v.Laid = v.Port.Size; var px = new Vector2I(Mathf.RoundToInt(v.Laid.X * _crisp), Mathf.RoundToInt(v.Laid.Y * _crisp)); if (px != v.Px && px.X > 1 && px.Y > 1) { v.Px = px; RenderingServer.ViewportSetSize(v.Port.GetViewportRid(), px.X, px.Y); }
+        float s = Math.Clamp(Settings.RenderScale * (_quality == 0 ? .85f : 1) * Math.Clamp(window, .67f, 1) * _gov.Scale, .35f, 1); if (MathF.Abs(v.Port.Scaling3DScale - s) > .004f) v.Port.Scaling3DScale = s;
+    }
+    float _crisp = 1; Vector2I _window;
+    /// <summary>A pane that changed its size has also put the view back to canvas pixels, and a new window size changes what native means.</summary>
+    void Fit()
+    {
+        var w = GetTree().Root.Size; bool all = w != _window; _window = w;
+        foreach (var v in _views) if (all || v.Port.Size != v.Laid) { if (v.Port.Size != v.Laid) v.Px = v.Port.Size; Size(v); }
     }
     /// <summary>What the card spent on all views in the last frame it reports, in milliseconds. 0 if the driver keeps no time.</summary>
     public float CardMs { get { double t = 0; foreach (var v in _views) t += RenderingServer.ViewportGetMeasuredRenderTimeGpu(v.Port.GetViewportRid()); return (float)t; } }
@@ -117,9 +130,9 @@ public partial class WorldEnv(WorldContext c) : Node3D
         float set = Settings.RenderScale; if (!_live) return; float ms = CardMs;
         // The panes are not everything: the lens, the HUD and the desktop need about a millisecond and a half.
         const float Budget = 1000f / 60 - 1.6f;
-        if (_probe is { Done: false } p) { if (p.Frame(dt, ms, Budget, _quality, (q, s) => { _quality = Settings.Quality = q; Settings.RenderScale = s; Tune(); })) { Settings.Measured = true; SettingsFile.Save(); _gov.Reset(); } return; }
+        if (_probe is { Done: false } p) { if (p.Frame(dt, ms, Budget, _quality, _crisp, (q, s) => { _quality = Settings.Quality = q; Settings.RenderScale = s; Tune(); })) { Settings.Measured = true; SettingsFile.Save(); _gov.Reset(); } return; }
         // Four people on one screen would rather have a softer picture than a slow one.
-        _gov.Floor = _views.Count > 2 ? .6f : .65f; bool changed = Settings.AutoQuality ? _gov.Frame(dt, ms, Budget) : _gov.Scale < 1; if (!Settings.AutoQuality && changed) _gov.Reset();
+        _gov.Floor = MathF.Max(.35f, (_views.Count > 2 ? .6f : .65f) / _crisp); bool changed = Settings.AutoQuality ? _gov.Frame(dt, ms, Budget) : _gov.Scale < 1; if (!Settings.AutoQuality && changed) _gov.Reset();
         if (changed || set != _shownScale) { _shownScale = set; foreach (var v in _views) Size(v); }
     }
 
@@ -172,7 +185,7 @@ public partial class WorldEnv(WorldContext c) : Node3D
         var sc = new Vector3(1, .74f, .47f) * mean.X * .95f + new Vector3(.86f, .89f, .70f) * mean.Y * .95f + new Vector3(1, .85f, .60f) * mean.Z * 1.5f; sc *= _mood.Key; float e = MathF.Max(sc.X, MathF.Max(sc.Y, sc.Z)); if (e > 0) { _sun.LightColor = new(sc.X / e, sc.Y / e, sc.Z / e); _sun.LightEnergy = e; }
         // The Sump is lit by the pale sun itself, low enough to rake the swells and throw long shadows.
         _sun.LookAtFromPosition(Vector3.Zero, -new Vector3(_sunDir.X, Mathf.Lerp(.86f, .36f, mean.Z), _sunDir.Z)); CraftLights();
-        Lamps(); Pace((float)delta); Stats(dt); _frames++;
+        Lamps(); Fit(); Pace((float)delta); Stats(dt); _frames++;
     }
     RaceView? _race;
     /// <summary>Tells the road and the sea where the burners are, using the poses on screen.</summary>
@@ -210,7 +223,7 @@ public partial class WorldEnv(WorldContext c) : Node3D
         for (int i = 0; i < _views.Count; i++)
         {
             var id = _views[i].Port.GetViewportRid(); int G(RenderingServer.ViewportRenderInfoType t, RenderingServer.ViewportRenderInfo k) => (int)RenderingServer.ViewportGetRenderInfo(id, t, k); const RenderingServer.ViewportRenderInfoType Vis = RenderingServer.ViewportRenderInfoType.Visible, Sh = RenderingServer.ViewportRenderInfoType.Shadow; const RenderingServer.ViewportRenderInfo D = RenderingServer.ViewportRenderInfo.DrawCallsInFrame, P = RenderingServer.ViewportRenderInfo.PrimitivesInFrame, O = RenderingServer.ViewportRenderInfo.ObjectsInFrame;
-            GD.Print($"STATS view {i}: draws {G(Vis, D)} + {G(Sh, D)} shadow, triangles {G(Vis, P)} + {G(Sh, P)} shadow, objects {G(Vis, O)}, quality {_quality}, scale {_views[i].Port.Scaling3DScale:0.00}, card {CardMs:0.0} ms, fps {Engine.GetFramesPerSecond():F0}");
+            GD.Print($"STATS view {i}: draws {G(Vis, D)} + {G(Sh, D)} shadow, triangles {G(Vis, P)} + {G(Sh, P)} shadow, objects {G(Vis, O)}, quality {_quality}, size {_views[i].Px}, scale {_views[i].Port.Scaling3DScale:0.00}, card {CardMs:0.0} ms, fps {Engine.GetFramesPerSecond():F0}");
         }
         double M(RenderingServer.RenderingInfo k) => RenderingServer.GetRenderingInfo(k) / 1048576.0; GD.Print($"STATS card memory {M(RenderingServer.RenderingInfo.VideoMemUsed):F0} MB: textures and targets {M(RenderingServer.RenderingInfo.TextureMemUsed):F0}, buffers {M(RenderingServer.RenderingInfo.BufferMemUsed):F0}");
     }
