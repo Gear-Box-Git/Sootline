@@ -3,6 +3,16 @@
 Read this first when resuming. Newest at the top.
 
 ## 2026-12-30
+- Audit A fixes on `work/hud`. Knockout races among friends: one goes out after lap 1, then one every half lap. Whoever is out is back in 2.4 s as salvage. Salvage cannot win, carries no rockets and does no damage, but it can shove, shield and collect debts. Races end after 150 to 235 s in the runs so far, always with a winner.
+- See it: `--mode party --players 4 --knockout --race stacks1 --until Salvaged --by 1.2`. `--until` waits for any event of a player.
+- Not hitting back no longer makes a friend. Stopping a rocket, shielding, returning a part or winning as a pair does. Table in `BALANCE.md`.
+- A party duel is between two players whenever one owes another 2 or more.
+- Lessons about rockets show only while a rocket is coming, and count only a rocket really stopped. If none has come by lap 2, one training Hound does.
+- Each ending has its own opening and closing picture. See `--screen end-feuds-0,end-allies-9`. Page 9 is the last word.
+- The Long Haul still asks for a win. The page now says that the next try asks for less, and the results say what it asks.
+- Rival tags no longer cover each other. "Swell" shows only near water. Radio lines leave with the page they belong to. At 150% text the event and grudge pages keep everything and scroll with "Read on".
+- Open: no people have played a knockout night. Everything above was driven by the computer.
+- Open: ending pictures were seen at 960x540 in software rendering only.
 - Season goals are kinder. Misses for an average player: Easy 1.0, Normal 3.8, Hard 8.2. Before: 2.2, 10.8, 21.8. Tables in `BALANCE.md`. Season two was not measured.
 - Rockets warn whoever is in their path, person or rival, not only the target. 98 to 100% of bystanders hit by a slug were warned.
 - Quill makes one long turbo burn a lap. He is named 99% of the time after three races, was 44%.

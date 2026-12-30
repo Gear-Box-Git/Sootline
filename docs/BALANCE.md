@@ -196,6 +196,17 @@ Whole seasons through real races: event courses, event rival skill, grudges and 
 | Hard | good, sells parts | 33 | 4 | 62 | 18.8 | 3.0 | 10.1 | 0.1 | 2.8 (1-5) | 63 | 2.3 | 3125 + 660 |
 | Hard | beginner, sells parts | 4 | 45 | 50 | 36.0 | 25.8 | 39.3 | 5.8 | 1.9 (0-6) | 4 | 1.2 | 2883 + 214 |
 
+Endings measured again on 2026-12-30 after letting go stopped at 0 (`season --seasons 12`, Normal). The rest of the table above is from before that change.
+
+| Style | Feuds % | Allies % | Balanced % | Misses | Duels |
+|---|--:|--:|--:|--:|--:|
+| average, sells parts | 41 | 0 | 58 | 3.2 | 4.3 |
+| rough | 100 | 0 | 0 | 2.1 | 6.5 |
+| clean, returns parts | 0 | 75 | 25 | 5.1 | 1.1 |
+| rough, then clean from event 10 | 0 | 91 | 8 | 3.2 | 6.3 |
+| good, sells parts | 25 | 25 | 50 | 1.4 | 2.6 |
+| beginner | 75 | 0 | 25 | 19.0 | 3.2 |
+
 Share meeting the goal at the first try, %:
 
 | Event | Goal | Easy: beginner | average | Normal: beginner | average | good | Hard: average | good |
@@ -254,7 +265,9 @@ An average player had 2.0 duels a season. Now 3.4 on Normal.
 | Goals | `SeasonPlan.Events`; how they ease: `MetaRules.EaseAfter`, `FinalePlaces` |
 | Who is warned of a rocket | `Tuning.SlugLook`, `HoundLook`, `ThreatSpread`, `WarnTime` |
 | Quill's long burn | `RivalProfile.Hoards` |
-| Endings | `MetaRules.CoolBelow`, `LetGoFloor`, `RaceSwing` |
+| Endings | `MetaRules.CoolBelow`, `LetGoFloor`, `HeldFloor`, `RaceSwing`, `Endings.Many`, `Endings.Friends` |
+| Knockouts among friends | `Tuning.SalvageWait`, `SalvageLead`, `SalvageRange`, `SalvageLost`, `SalvageSlam`, `LastFew` |
+| The training Hound | `Tuning.DrillQuiet`, `DrillNear`, `DrillFar`, `DrillShots` |
 | Time to answer a rocket | `Tuning.RocketDrop`, `SlugBurn`, `HoundBurn`, `ReflectBurn`; how close rivals fire: `RivalPilot.Fight` |
 | Number of duels | `MetaRules.DuelRest`, `DuelAt`, `CoolBelow`, `SellScore`, opening scores in `GrudgeState.New` |
 | How close a rival fires | the seconds in `RivalPilot.GoodShot` |
