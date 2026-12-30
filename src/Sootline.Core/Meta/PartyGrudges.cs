@@ -90,7 +90,7 @@ public sealed class PartyGrudges
         {
             int m = ++_owes[by, on]; Touch(by, on); _why[by, on] = $"{A} hit {B} {Speech.Means(kind)}."; // Whoever is out of the race can still settle scores for points, but earns none by starting new ones.
             int p = _out[by] ? 0 : MetaRules.HitPoints; _points[by] += p;
-            Changes.Add(new(PartyEvent.NewMark, by, on, kind, p, 0, m, $"{A} owes {B} {m}", clock));
+            Changes.Add(new(PartyEvent.NewMark, by, on, kind, p, 0, m, $"{A} owes {m} to {B}", clock));
         }
     }
     void Cover(int shield, int saved, float clock)

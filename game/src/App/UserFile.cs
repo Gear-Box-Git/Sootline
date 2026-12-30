@@ -8,19 +8,23 @@ namespace Sootline.Game;
 public static class UserFile
 {
     static string P(string path) => ProjectSettings.GlobalizePath(path);
+    /// <summary>Files another program held when they were read. They are whole, only out of reach, so nothing writes over them in this run.</summary>
+    static readonly HashSet<string> _held = [];
+    public static bool Held(string path) => _held.Contains(path);
     static string? Text(string path) { for (int i = 0; ; i++) try { return File.Exists(P(path)) ? File.ReadAllText(P(path)) : null; } catch (IOException) when (i < 5) { Thread.Sleep(40); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { GD.PushWarning($"{path} cannot be read: {e.Message}"); return null; } }
     public static bool Exists(string path) => File.Exists(P(path)) || File.Exists(P(path + ".bak"));
     /// <summary>Hands the newest file that take accepts to it. take returns false, or throws, for a file it cannot use, and must change nothing then. False if a file was there and had to be passed over.</summary>
     public static bool Load(string path, Func<string, bool> take)
     {
         bool clean = true;
-        foreach (var p in new[] { path, path + ".bak" }) { if (Text(p) is not { } s) { if (File.Exists(P(p))) clean = false; continue; } if (Good(s, take)) return clean; clean = false; }
+        _held.Remove(path); foreach (var p in new[] { path, path + ".bak" }) { if (Text(p) is not { } s) { if (File.Exists(P(p))) { clean = false; if (p == path) _held.Add(path); } continue; } if (Good(s, take)) return clean; clean = false; }
         return clean;
     }
     static bool Good(string s, Func<string, bool> take) { try { return take(s); } catch (Exception e) { GD.PushWarning($"A file could not be used: {e.Message}"); return false; } }
     /// <summary>good tells whether the file already there is worth keeping as the backup.</summary>
     public static bool Save(string path, string text, Func<string, bool> good)
     {
+        if (Held(path)) return false;
         try
         {
             string main = P(path), tmp = main + ".tmp"; Directory.CreateDirectory(Path.GetDirectoryName(main)!);

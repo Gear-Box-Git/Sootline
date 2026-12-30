@@ -133,7 +133,7 @@ public static class Fuzz
             if (e.Kind is Ev.RocketHit or Ev.SlamHit or Ev.WaterWallHit && e.A == e.B) return $"{e.Kind} on oneself";
             if (e.Kind is Ev.RocketHit or Ev.SlamHit or Ev.WaterWallHit && sim.Craft[e.A].Team >= 0 && sim.Craft[e.A].Team == sim.Craft[e.B].Team) return $"{e.Kind} between team mates";
             if (e.Kind == Ev.ChargePassed && e.Value < Tuning.ChargePassMin - .001f) return $"a charge passed with {e.Value:F2} s left";
-            if (e.Kind == Ev.Wrecked) w.WreckAt[e.B] = now;
+            if (e.Kind == Ev.Wrecked) w.WreckAt[e.B] = now; if (e.Kind == Ev.Eliminated) w.WreckAt[e.A] = -1; // Going out ends the wait, and what comes later is another wreck.
             if (e.Kind == Ev.Rejoined && w.WreckAt[e.A] >= 0) { float d = now - w.WreckAt[e.A]; w.WreckAt[e.A] = -1; if (d is < 2.95f or > 3.05f) return $"a wreck cost {d:F2} s"; }
             if (e.Kind == Ev.LapDone && closed && e.Value < sim.Course.LapLength * .75f / (sim.TopSpeed * 1.5f)) return $"craft {e.A} did a lap in {e.Value:F1} s";
             if (e.Kind is Ev.Reset or Ev.Rejoined or Ev.Arrived) { w.Since[e.A] = now; w.From[e.A] = sim.Craft[e.A].Pos; w.FarSince[e.A] = now; }
@@ -147,7 +147,7 @@ public static class Fuzz
             if (c.TurboTank < 0 || c.TurboTank > c.TurboCapacity + .001f || c.ShieldTank < 0 || c.ShieldTank > c.ShieldCapacity + .001f || c.Hull < 0 || c.Hull > c.HullCapacity + .001f || c.ShotCount is < 0 or > Tuning.MaxShots) return $"{who} holds too much or too little: turbo {c.TurboTank} shield {c.ShieldTank} hull {c.Hull} shots {c.ShotCount}";
             if (c.ForwardSpeed > sim.TopSpeed * 1.9f) return $"{who} reached {c.ForwardSpeed:F0} m/s";
             if (c.Lap < w.Lap[c.Index] || c.Lap > sim.Laps) return $"{who} went from lap {w.Lap[c.Index]} to {c.Lap}"; if (c.Lap > w.Lap[c.Index] + 1) return $"{who} skipped a lap"; w.Lap[c.Index] = c.Lap;
-            if (closed && c.Lap > 0 && !c.Finished && c.Progress > c.Lap * (double)sim.Course.LapLength + 1) return $"{who} is {c.Progress:F0} m on but still in lap {c.Lap}";
+            if (closed && c.Lap > 0 && !c.Finished && !c.Out && c.Progress > c.Lap * (double)sim.Course.LapLength + 1) return $"{who} is {c.Progress:F0} m on but still in lap {c.Lap}";
             if (c.State != CraftState.Racing && c.Charged) return $"{who} holds a charge while {c.State}"; if (c.State != CraftState.Racing && c.ShieldUp) return $"{who} shields while {c.State}";
             if (c.Charged) { live++; if (c.ChargeLeft > Tuning.ChargeTime + .001f) return $"{who} holds {c.ChargeLeft:F1} s of charge"; }
             if (c.State == CraftState.Racing && c.Hull <= 0) return $"{who} races with no hull"; if (c.Finished && c.State != CraftState.Finished) return $"{who} finished but is {c.State}"; places |= 1 << (c.Place - 1);
@@ -160,7 +160,7 @@ public static class Fuzz
         }
         if (places != (1 << n) - 1) return "two craft share a place on the road"; for (int i = 0; i < n; i++) if (sim.Craft[sim.Order[i]].Place != i + 1) return "order and places disagree";
         if (sim.PendingStrike.craft >= 0) live++; if (!w.Storm && live > 3) return $"{live} charges at once";
-        if (sim.Rockets.Count > n * 6) return $"{sim.Rockets.Count} rockets in the air"; foreach (var r in sim.Rockets) if (!Fine(r.Pos) || !Fine(r.Vel) || r.Age > Tuning.RocketLife + .1f) return "a broken rocket";
+        if (sim.Rockets.Count > n * (int)MathF.Ceiling(Tuning.RocketLife / Tuning.FireCooldown + 1)) return $"{sim.Rockets.Count} rockets in the air"; foreach (var r in sim.Rockets) if (!Fine(r.Pos) || !Fine(r.Vel) || r.Age > Tuning.RocketLife + .1f) return "a broken rocket";
         for (int a = 0; a < n; a++) { if (marks.Score(a) is < MetaRules.MinScore or > MetaRules.MaxScore) return "a grudge left its range"; for (int b = 0; b < n; b++) if (a != b && (debts.Owes(a, b) is < 0 or > MetaRules.MaxMarks || debts.Owes(a, b) > 0 && debts.Owes(b, a) > 0)) return "debts run both ways or past the cap"; }
         return null;
     }

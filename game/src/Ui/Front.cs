@@ -40,16 +40,19 @@ public partial class Front : Node
     /// <summary>Opens a solo save. Returns false if it must not be touched.</summary>
     public bool OpenSlot(int slot)
     {
-        var r = Store.LoadProfile(slot); Career = null; if (r.Status is LoadStatus.Restored or LoadStatus.Lost or LoadStatus.TooNew or LoadStatus.Busy) Note(r.Message); SettingsFile.Slot = slot; if (r.Status is LoadStatus.TooNew or LoadStatus.Lost or LoadStatus.Busy || r.Value == null) return r.Status == LoadStatus.Missing; Career = new Campaign(r.Value); Dress(); return true;
+        var r = Store.LoadProfile(slot); Career = null; _unsaved = false; _from = 0; if (r.Status is LoadStatus.Restored or LoadStatus.Lost or LoadStatus.TooNew or LoadStatus.Busy) Note(r.Message); SettingsFile.Slot = slot; if (r.Status is LoadStatus.TooNew or LoadStatus.Lost or LoadStatus.Busy || r.Value == null) return r.Status == LoadStatus.Missing; Career = new Campaign(r.Value); Dress(); return true;
     }
-    public void NewSeason(int slot) { SettingsFile.Slot = slot; SettingsFile.Save(); Career = new Campaign(new ProfileSave { Name = "Seven" }); Save(); Dress(); }
-    /// <summary>Makes a save for someone who has only driven trials so far. False if the slot must not be touched.</summary>
-    public bool EnsureSave() { if (Career != null) return true; if (Store.LoadProfile(Slot).Status != LoadStatus.Missing) return false; NewSeason(Slot); return true; }
+    public void NewSeason(int slot) { _from = 0; SettingsFile.Slot = slot; SettingsFile.Save(); Career = new Campaign(new ProfileSave { Name = "Seven" }); Save(); Dress(); }
+    /// <summary>Opens the save in this slot, or makes one if the slot is empty. A save that could not be read a moment ago gets another try, and is never written over. False if the slot must not be touched.</summary>
+    public bool EnsureSave() { if (Career != null) return true; int told = _notes.Count; if (!OpenSlot(Slot)) { _notes.RemoveRange(told, _notes.Count - told); return false; } if (Career == null) NewSeason(Slot); return true; }
     public void Use(Campaign c) { Career = c; Dress(); }
-    /// <summary>Writes the solo save. Called after every result, purchase and choice.</summary>
-    public void Save() { if (Career == null) return; var r = Store.SaveProfile(Slot, Career.Data); if (!r.Ok) Host.Toast(r.Message, true); }
-    void LoadCrews() { var (c, status, msg) = Store.LoadCrews(); Crews = c; _crewsOk = status is not (LoadStatus.TooNew or LoadStatus.Lost or LoadStatus.Busy); if (msg != "") Note(msg); }
-    public void SaveCrews() { if (!_crewsOk) { Host.Toast("Crews could not be read, so they are not being saved over.", true); return; } var r = Store.SaveCrews(Crews); if (!r.Ok) Host.Toast(r.Message, true); }
+    /// <summary>Writes the solo save. Called after every result, purchase and choice. On false the player has been told why, so nothing else may be shown over it.</summary>
+    public bool Save() { if (Career == null) return true; var r = Store.SaveProfile(Slot, Career.Data); _unsaved = !r.Ok; if (!r.Ok) Host.Toast(r.Message, true); return r.Ok; }
+    /// <summary>True if the disk has everything. If the last save failed, this tries once more.</summary>
+    public bool AllSaved => (!_unsaved || Save()) & (!_crewsUnsaved || SaveCrews()); bool _unsaved, _crewsUnsaved;
+    void LoadCrews() { var (c, status, msg) = Store.LoadCrews(); Crews = c; _crewsOk = status is not (LoadStatus.TooNew or LoadStatus.Busy); // A lost file is put aside as .damaged by the next save.
+        if (msg != "") Note(msg); }
+    public bool SaveCrews() { _crewsUnsaved = true; if (!_crewsOk) { Host.Toast("Crews could not be read, so they are not being saved over.", true); return false; } var r = Store.SaveCrews(Crews); _crewsUnsaved = !r.Ok; if (!r.Ok) Host.Toast(r.Message, true); return r.Ok; }
     /// <summary>Shows waiting messages, one page at a time, then goes on.</summary>
     public void TellNotes(Action then) { if (_notes.Count == 0) { then(); return; } string s = _notes[0]; _notes.RemoveAt(0); Host.Go(new AskScreen("Before you go on", s, [("Continue", () => TellNotes(then))])); }
     public void Dress(Part? tryOn = null, string? paint = null) { if (Career != null && Yard?.Seven != null) Yard.Seven.ApplyLook(Outfit.Seven(Career, tryOn, paint)); }
@@ -60,9 +63,10 @@ public partial class Front : Node
     public void Mood(string track) { Sound.PlayMusic(track); Sound.Ambience(track is "duel" ? Sfx.AmbCity : Sfx.AmbYard, track is "menu" ? .5f : .18f); }
     public void Hub(bool back = false)
     {
-        if (Career == null) { NewSeason(Slot); } Mood("yard"); if (Career!.Data.Part != null) { Host.Reset(new TitleScreen(this), new PartScreen(this)); return; } Host.Reset(new TitleScreen(this), new HubScreen(this));
+        if (!EnsureSave()) { Host.Reset(new TitleScreen(this), new SavesScreen(this)); return; } Mood("yard"); if (Career!.Data.Part != null) { Host.Reset(new TitleScreen(this), new PartScreen(this)); return; }
+        if (Career.Data.Duel == null && _from > 0) { int act = _from; _from = 0; if (Career.Act > act) { Host.Reset(new ActScreen(this, Career.Act)); return; } } Host.Reset(new TitleScreen(this), new HubScreen(this));
     }
-    public void Season() { if (Career != null) Hub(); else if (Store.LoadProfile(Slot).Status is LoadStatus.TooNew or LoadStatus.Lost or LoadStatus.Busy) Host.Go(new SavesScreen(this)); else { NewSeason(Slot); Hub(); } }
+    public void Season() { if (EnsureSave()) TellNotes(() => Hub()); else Host.Go(new SavesScreen(this)); }
 
     /// <summary>
     /// Runs one race behind a loading cover. make is called again for every restart, so nothing of the old race is left. done gets a race run to its end;
@@ -88,6 +92,7 @@ public partial class Front : Node
     void Back(Action quit, bool failed)
     {
         Menus(); Mood(Host.Top is DuelScreen ? "duel" : Night != null || Host.Top is HubScreen or EventScreen or SeasonScreen ? "yard" : "menu"); quit();
+        if (failed && Host.Top is JoinScreen) PlayerInput.AssignDefaults(1); // Somebody must be able to answer. The join page starts afresh once it is on top again.
         if (failed) Host.Ask("The race could not start", $"Something in the game went wrong while the course was being built. Your save is as it was. Try again, or pick another course. If it keeps happening, send us the newest file from this folder:\n{CrashLog.Folder}", ("Continue", null));
     }
     /// <summary>Tests skip the short minimum time on the loading page.</summary>
@@ -103,13 +108,15 @@ public partial class Front : Node
         var c = Career!; var course = CourseLibrary.Get(e.CourseId); if (!c.CanEnter(e.Number)) { Hub(); return; }
         Run(e.Name, course.Name + ". " + Describe(e.Mode, e.Class, course, e.Laps), course, Core.Lines.For(Speech.Marl, Moment.Before, e.Number) is { Length: > 0 } l ? $"“{l[0].Text}”  Marl" : course.Blurb,
             () => { var cfg = c.Build(e, course, c.NextSeed()); return new RaceRequest { Config = cfg, Difficulty = Level, Campaign = c, Watch = c.Watch(cfg), Event = e, Look = RaceLooks.For(c, cfg) }; },
-            (req, o) => { int act = c.Act; var rep = c.Complete(e, o.Rows!, req.Watch!, req.Config); Save(); Dress(); ShowYard(YardShot.Door, true); Sound.PlayMusic(rep.Met ? "victory" : "defeat"); Host.Reset(new TitleScreen(this), new ResultsScreen(this, rep, o, act)); }, () => { });
+            (req, o) => { int act = _from = _from == 0 ? c.Act : Math.Min(_from, c.Act); var rep = c.Complete(e, o.Rows!, req.Watch!, req.Config); Save(); Dress(); ShowYard(YardShot.Door, true); Sound.PlayMusic(rep.Met ? "victory" : "defeat"); Host.Reset(new TitleScreen(this), new ResultsScreen(this, rep, o, act)); }, () => { });
     }
     /// <summary>After the result page: whoever wants a word gets it first, then the story, then the yard.</summary>
     public void AfterEvent(RaceReport rep, int actBefore)
     {
-        if (rep.Ending != Ending.None) { Host.Reset(new EndingScreen(this, rep.Ending)); return; } if (Career!.Data.Duel != null) { Host.Reset(new TitleScreen(this), new DuelScreen(this)); return; } if (Career.Act > actBefore) { Host.Reset(new ActScreen(this, Career.Act)); return; } Hub();
+        if (rep.Ending != Ending.None) { _from = 0; Host.Reset(new EndingScreen(this, rep.Ending)); return; } if (Career!.Data.Duel != null) { Host.Reset(new TitleScreen(this), new DuelScreen(this)); return; } Hub();
     }
+    /// <summary>The act in which this run of races began, until its closing page has been shown. A second race or a duel may come between.</summary>
+    int _from;
     public void RunDuel()
     {
         var c = Career!; var d = c.Data.Duel!; var course = CourseLibrary.Get(Modes.DuelCourse(d.CourseId)); int act = c.Act;
@@ -143,8 +150,8 @@ public static class Words
 {
     public static string Mode(RaceMode m) => m switch { RaceMode.TimeAttack => "Time attack", RaceMode.Elimination => "Elimination", RaceMode.Teams => "Pairs", RaceMode.Duel => "Duel", RaceMode.Practice => "Practice", _ => "Race" };
     /// <summary>How a race ended for one craft. In a knockout most never reach a line, so say whether they were still in it.</summary>
-    public static string Fate(ResultRow x, RaceMode m) => x.Finished ? Ui.Clock(x.Time) : !float.IsFinite(x.Time) ? "Out" : m == RaceMode.Elimination ? "Still in" : "Still out";
-    public static string ModeNote(RaceMode m, int people = 1) => m switch { RaceMode.TimeAttack => "Alone against the clock.", RaceMode.Elimination when people > 1 => "Last place goes out every half lap. Whoever is out drives on as salvage and can still collect.", RaceMode.Elimination => "Each time the leader starts a lap, last place is out.", RaceMode.Teams => "Two to a pair. Points count together.", RaceMode.Duel => "Two craft, one lap.", _ => "First over the line." };
+    public static string Fate(ResultRow x, RaceMode m) => x.Finished ? Ui.Clock(x.Time) : !float.IsFinite(x.Time) ? "Out" : m == RaceMode.Elimination ? "Still in" : "Still driving";
+    public static string ModeNote(RaceMode m, int people = 1) => m switch { RaceMode.TimeAttack => "Alone against the clock.", RaceMode.Elimination when people > 1 => "Last place goes out again and again. Whoever is out drives on as salvage and can still collect.", RaceMode.Elimination => "Last place goes out, again and again.", RaceMode.Teams => "Two to a pair. Points count together.", RaceMode.Duel => "Two craft, one lap.", _ => "First over the line." };
     public static string Class(SpeedClass c) => c.ToString(); public static string Place(Place p) => p switch { Core.Place.Works => "The Works", Core.Place.Sump => "The Sump", Core.Place.Haul => "City to sea", _ => "The Stacks" };
     public static string Level(Difficulty d) => d switch { Difficulty.Easy => "Easy", Difficulty.Hard => "Hard", _ => "Normal" };
     public static string LevelNote(Difficulty d) => d switch { Difficulty.Easy => "Rivals miss lines and shots.", Difficulty.Hard => "Rivals make few mistakes. They never get extra speed.", _ => "Rivals drive well and make mistakes." };

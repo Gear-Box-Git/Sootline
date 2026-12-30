@@ -53,6 +53,20 @@ public class AiTests
         Assert.All(worst, w => Assert.InRange(w, 1, HuntBoard.MaxHunters));
     }
 
+    [Fact] public void AShotThatFindsSomeoneElseCountsAtOnce()
+    {
+        // Seven rivals: 1 and 2 hunt craft 5, and 3 means craft 4 but its slug finds 5.
+        var (sim, f) = Setup("stacks1", 3); var b = f[0].Board; for (int i = 0; i < 300; i++) sim.Tick(new CraftInput[8]); b.Refresh(); foreach (int i in Enumerable.Range(0, 8)) b.Drop(i);
+        Assert.True(b.Hunt(1, 5, 9) && b.Hunt(2, 5, 9) && b.Hunt(3, 4, 9)); Assert.False(b.Hunt(6, 5, 9)); sim.Rockets.Clear(); Rocket Shot(int by) => new(8) { Owner = by, Aim = 5, Target = 5, Pos = sim.Craft[by].Pos + new System.Numerics.Vector3(0, 400, 0), Vel = System.Numerics.Vector3.UnitY };
+        sim.Rockets.Add(Shot(2)); sim.Rockets.Add(Shot(3)); sim.Tick(new CraftInput[8]); b.Refresh(); Assert.Equal((-1, 5, 5), (b.Quarry(1), b.Quarry(2), b.Quarry(3))); Assert.Equal(2, b.Hunters(5));
+    }
+    /// <summary>Two long races on the open sea where a slug once made a third hunter.</summary>
+    [Theory] [InlineData(SpeedClass.Unsafe, 117, Difficulty.Hard)] [InlineData(SpeedClass.Unlicensed, 120, Difficulty.Easy)] [InlineData(SpeedClass.Rated, 5, Difficulty.Normal)]
+    public void NorOnTheLongHaul(SpeedClass cls, int seed, Difficulty d)
+    {
+        var most = Many(3, k => { var (sim, f) = Setup("haul", (ulong)(seed + k), d, cls: cls, turn: k); int m = 0; Run(sim, f, () => { for (int v = 0; v < 8; v++) m = Math.Max(m, f[0].Board.Hunters(v)); }); return m; }); Assert.All(most, m => Assert.InRange(m, 0, HuntBoard.MaxHunters));
+    }
+
     [Fact] public void AVictimGetsABreather()
     {
         var early = Many(8, k =>
@@ -100,14 +114,14 @@ public class AiTests
 
     [Fact] public void ThinkingMakesNoGarbage()
     {
-        var (sim, f) = Setup("t-works", 5); var inp = new CraftInput[8]; long bytes = 0;
+        var (sim, f) = Setup("t-works", 5); var inp = new CraftInput[8]; long bytes = 0; string seen = "";
         for (int t = 0; t < 60 * 60; t++)
         {
             long a = GC.GetAllocatedBytesForCurrentThread(); for (int i = 0; i < 8; i++) inp[i] = f[i].Think(sim, sim.Craft[i]);
-            if (t > 600) bytes += GC.GetAllocatedBytesForCurrentThread() - a;
+            a = GC.GetAllocatedBytesForCurrentThread() - a; if (t > 600 && a != 0) { bytes += a; seen += $"tick {t}: {a}, "; }
             sim.Tick(inp);
         }
-        Assert.Equal(0, bytes);
+        Assert.True(bytes == 0, $"{bytes} bytes. {seen}");
     }
 
     [Fact] public void RivalsJumpGapsUseBranchesAndThreadGates()

@@ -133,7 +133,7 @@
 | 2026-12-30 | A save that is locked counts as busy, not damaged, and is left alone | Falling back to a backup would have made an older save the newest one. |
 | 2026-12-30 | No company is named. The exe says "Sootline project" | There is no company. |
 | 2026-12-30 | A player knocked out among friends drives on as salvage: no win, no rockets, no damage, but slam, shield and debts | Nobody sits out. Watching is not playing, and dropping pads would need new controls. |
-| 2026-12-30 | Among friends one goes out after lap 1 and then every half lap | With one a lap, a night's knockout took five minutes. |
+| 2026-12-30 | Among friends one goes out after lap 1 and then three times a lap | With one a lap a knockout took five minutes. With one every half lap it still took over four. |
 | 2026-12-30 | A knockout among friends ends when one craft is left, when no player is left, or when one player is left among four or fewer | Ending as soon as one player is left would stop a race of two after one lap. |
 | 2026-12-30 | Letting a rival off stops at 0. Below that takes a deed. Three friends are enough for that ending, four enemies for the other | Doing nothing led to the friendly ending. |
 | 2026-12-30 | A party duel between two players comes before any debt with a computer driver | The rest of the room wants to watch people. |
@@ -146,3 +146,7 @@
 | 2026-12-30 | The Long Haul starts with the hills of earlier races, growing toward the finish | It has no laps to build them in, and the last sea should be the tallest. |
 | 2026-12-30 | At sea the camera sits .75 m lower, leans with half of the slope and lets the craft rise out of the picture's middle | From above, five metres look flat. "Reduced shake" keeps a fifth of the slope. |
 | 2026-12-30 | Water is shaded by height: dark feet, green light through thin tops, foam by height alone | Height has to be seen before it is felt. |
+| 2026-12-30 | A stray slug counts as a hunt, and a hunter with nothing in the air lets go for it | At most two rivals may gang up on one craft, also when a shot finds someone else than was meant. |
+| 2026-12-30 | Pictures of a place show the sea without its hills | The hills hid the craft in two endings. |
+| 2026-12-30 | A second copy of the game says so and closes | Two would write over each other's saves without a word. |
+| 2026-12-30 | A file another program holds is left alone for the whole run, settings and controls too | A locked file is not a damaged one. |

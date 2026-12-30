@@ -157,13 +157,15 @@ public sealed class SaveStore(ISaveFiles files)
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return null; }
     }
+    /// <summary>False if the last ghost offered was a best one and could not be written.</summary>
+    public bool GhostKept { get; private set; } = true;
     /// <summary>Keeps the ghost only if it beats the stored one. Also writes the best time into the profile. Returns true for a new best.</summary>
     public bool OfferGhost(int slot, Ghost g, Course course, ProfileSave p)
     {
-        var old = LoadGhost(slot, course, g.Class, g.Laps); if (old != null && old.Time <= g.Time) return false;
+        GhostKept = true; var old = LoadGhost(slot, course, g.Class, g.Laps); if (old != null && old.Time <= g.Time) return false;
         // A lost ghost file does not lose the time that went with it.
         string key = $"{g.CourseId}/{g.Class}"; bool best = !p.BestTimes.TryGetValue(key, out float t) || g.Time < t; if (best) p.BestTimes[key] = g.Time;
-        try { var b = g.ToBytes(); var f = GhostFile(slot, g.CourseId, g.Class); files.WriteFlushed(f + ".tmp", [.. SHA256.HashData(b), .. b]); files.Rename(f + ".tmp", f); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+        try { var b = g.ToBytes(); var f = GhostFile(slot, g.CourseId, g.Class); files.WriteFlushed(f + ".tmp", [.. SHA256.HashData(b), .. b]); files.Rename(f + ".tmp", f); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { GhostKept = false; }
         return best;
     }
 }

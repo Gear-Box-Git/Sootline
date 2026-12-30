@@ -44,7 +44,7 @@ public partial class QuickScreen(Front f, bool duel) : RoadScreen(f)
         ChoiceRow PilotRow(string l, string now, Action<string> set, string help) => new(l, names, Array.IndexOf(Ids, now), i => { set(Ids[i]); Seat(); }) { Help = help };
         Rows("Start", Start, RoadRow(), ClassRow(),
             duel ? null : new ChoiceRow("Rules", [.. Kinds.Select(Words.Mode)], _mode, i => { _mode = i; Rebuild(); }) { Help = Words.ModeNote(Kinds[_mode], duel ? 2 : _people) },
-            duel || run ? null : new ChoiceRow("Laps", ["Usual", "1", "2", "3", "4", "5", "6"], _laps, i => _laps = i) { Help = Kinds[_mode] == RaceMode.Elimination ? _people > 1 ? "It ends when one is left, five laps at most." : "Elimination usually runs five laps." : "Every road has its own usual number of laps." },
+            duel || run ? null : new ChoiceRow("Laps", ["Usual", "1", "2", "3", "4", "5", "6"], _laps, i => _laps = i) { Help = Kinds[_mode] == RaceMode.Elimination ? _people > 1 ? "It ends when one is left, or at the last line." : "Elimination usually runs five laps." : "Every road has its own usual number of laps." },
             new ChoiceRow("People", duel ? ["One", "Two"] : ["One", "Two", "Three", "Four"], _people - 1, i => { _people = i + 1; Rebuild(); }) { Help = "More than one share the screen. Everyone picks a craft next." },
             many ? null : PilotRow("You drive as", _pilot, v => { if (v == _other) _other = _pilot; _pilot = v; }, Pilots.Get(_pilot).Temper), duel && !many ? PilotRow("Against", _other, v => { if (v == _pilot) _pilot = _other; _other = v; }, Pilots.Get(_other).Temper) : null,
             SettingRows.Level(), ChoiceRow.Toggle("Weapons", _weapons, v => _weapons = v).Say("Pads, rockets and storm charges. The shield and the slam always work.")); Seat();
@@ -61,7 +61,7 @@ public partial class QuickScreen(Front f, bool duel) : RoadScreen(f)
         {
             var cfg = duel ? Modes.Duel(course, cls, who[0], who.Length > 1 ? who[1] : _other, who.Length > 1, Seed()) : Modes.Quick(course, cls, mode, who, Seed(), 8, course.Main.Closed ? _laps : 0);
             return new RaceRequest { Config = With(cfg, _weapons), Difficulty = Front.Level, Look = i => cfg.Entrants[i] is { Player: >= 0 } e && e.Player < seats.Count ? seats[e.Player].Look() : null };
-        }, (req, o) => { Sound.PlayMusic("results"); var s = new FreeResultsScreen(F, duel ? "Duel" : "Quick race", o, () => Launch(seats)); if (H.Top is FreeResultsScreen) H.Swap(s); else H.Go(s); }, () => { });
+        }, (req, o) => { Sound.PlayMusic("results"); var s = new FreeResultsScreen(F, duel ? "Duel" : "Quick race", o, () => Launch(seats)); if (H.Top is FreeResultsScreen) H.Swap(s); else H.Go(s); }, () => { if (H.Top is JoinScreen j) j.Shown(true); });
     }
 }
 static class ItemExtra { public static T Say<T>(this T i, string help) where T : Item { i.Help = help; return i; } }
@@ -98,7 +98,7 @@ public partial class TrialScreen(Front f) : RoadScreen(f)
     void Start()
     {
         SettingsFile.Save(); var course = Road; var cls = (SpeedClass)Cls; F.Run(course.Name, $"Time trial, {Words.Class(cls)} class, " + (course.Main.Closed ? $"{course.Laps} laps" : "one run"), course, course.Blurb, () => { var g = F.Career == null ? null : F.Store.LoadGhost(F.Slot, course, cls, course.Main.Closed ? course.Laps : 1); return new RaceRequest { Config = Modes.TimeTrial(course, cls), Record = true, Ghosts = _ghost && g != null ? [g] : [] }; },
-            (req, o) => { float old = F.Career?.Data.BestTimes.GetValueOrDefault($"{course.Id}/{cls}") ?? 0; bool best = false; if (o.Ghost != null && F.EnsureSave()) { best = F.Store.OfferGhost(F.Slot, o.Ghost, course, F.Career!.Data); F.Save(); } Sound.PlayMusic(best ? "victory" : "results"); var s = new TrialResultScreen(F, o, old, best, Start); if (H.Top is TrialResultScreen) H.Swap(s); else H.Go(s); }, () => { });
+            (req, o) => { float old = F.Career?.Data.BestTimes.GetValueOrDefault($"{course.Id}/{cls}") ?? 0; bool best = false; if (o.Ghost != null) if (!F.EnsureSave()) H.Toast("Your save cannot be read right now, so this time was not kept.", true); else { best = F.Store.OfferGhost(F.Slot, o.Ghost, course, F.Career!.Data); if (F.Save() && best && !F.Store.GhostKept) H.Toast("The time is saved, but its ghost could not be written.", true); } Sound.PlayMusic(best ? "victory" : "results"); var s = new TrialResultScreen(F, o, old, best, Start); if (H.Top is TrialResultScreen) H.Swap(s); else H.Go(s); }, () => { });
     }
 }
 public partial class TrialResultScreen(Front f, RaceOutcome o, float old, bool best, Action again) : Screen
@@ -121,7 +121,7 @@ public partial class PracticeScreen(Front f) : RoadScreen(f)
     static readonly Skill[] Basic = [Skill.Throttle, Skill.Steer, Skill.AirBrake, Skill.Turbo, Skill.Rockets, Skill.Shield, Skill.Reflect, Skill.Slam], Works = [Skill.PassCharge, Skill.GroundCharge, Skill.Cover], Sump = [Skill.Swell, Skill.Gates, Skill.WaterWall];
     protected override IEnumerable<Control> Extra()
     {
-        var l = SeasonPlan.Events.SelectMany(e => e.Lessons).ToDictionary(x => x.Skill); var place = Road.Place; var want = Basic.Concat(place is Place.Works ? Works : place is Place.Sump ? Sump : []); yield return Ui.Label("What to try", Ui.Small, Ui.Ash); foreach (var s in want.Take(Settings.TextScale > 1.2f ? 7 : 11)) yield return Para(Words.Buttons(l[s].Prompt) + ".", Ui.Small - 1);
+        var l = SeasonPlan.Events.SelectMany(e => e.Lessons).ToDictionary(x => x.Skill); var place = Road.Place; var want = Basic.Concat(place is Place.Works ? Works : place is Place.Sump ? Sump : []); yield return Ui.Label("What to try", Ui.Small, Ui.Ash); if (Settings.TextScale > 1.2f) want = want.Where(s => s != Skill.Throttle && s != Skill.Steer); foreach (var s in want.Take(Settings.TextScale > 1.2f ? 7 : 11)) yield return Para(Words.Buttons(l[s].Prompt) + ".", Ui.Small - 1);
     }
     protected override void Build() { Cls = _class; Title("Practice"); Rows("Start", Start, RoadRow().Say("Every road is open here, also those your season has not reached."), ClassRow(), new ChoiceRow("Company", Words2, _company, i => _company = i) { Help = "Rivals shoot at you, which is the only way to learn the shield." }, SettingRows.Level()); }
     protected override void Picked() { _class = Cls; ShowRoad(); }

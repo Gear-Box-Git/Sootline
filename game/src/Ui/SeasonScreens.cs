@@ -34,7 +34,7 @@ public partial class HubScreen(Front f) : Screen
     {
         var c = C; var e = c.Event(c.Current); Title("Yard 9", $"Season {c.Data.Season}. {c.Garage.Scrap} scrap"); var v = Col(2);
         void Add(string s, string side, Action a, bool first = false) => v.AddChild(new MenuRow(s, a, 50) { Side = side, CustomMinimumSize = new(500, 0), First = first });
-        if (c.Data.Duel is { } d) Add($"Settle it with {Speech.Short(d.Rival)}", "", () => H.Go(new DuelScreen(f)), true); else if (c.CanStartNextSeason) Add($"Start season {c.Data.Season + 1}", "", NextSeason, true); else Add("Next race", e.Name, () => H.Go(new EventScreen(f, e)), true);
+        if (c.Data.Duel is { } d) Add($"Settle it with {Speech.Short(d.Rival)}", "", () => H.Go(new DuelScreen(f)), true); else if (c.CanStartNextSeason) { Add($"Start season {c.Data.Season + 1}", "", NextSeason, true); if (c.Data.Ending != Ending.None) Add("See the ending again", "", () => H.Reset(new EndingScreen(f, c.Data.Ending))); } else Add("Next race", e.Name, () => H.Go(new EventScreen(f, e)), true);
         int buy = c.Garage.Shop(c.Act).Count(p => p.Price <= c.Garage.Scrap); Add("Parts", buy > 0 ? buy == 1 ? "1 you can afford" : $"{buy} you can afford" : "", () => H.Go(new PartsScreen(f))); Add("Paint", $"{c.Garage.Paints.Count} of {Paints.All.Length}", () => H.Go(new PaintScreen(f)));
         int mad = c.Data.Grudges.Rows().Count(r => r.WantsDuel); Add("Grudges", mad > 0 ? mad == 1 ? "1 wants a duel" : $"{mad} want a duel" : "", () => H.Go(new BoardScreen(f))); Add("Season map", $"Night {c.Current} of 16", () => H.Go(new SeasonScreen(f))); Add("Saves", "", () => H.Go(new SavesScreen(f))); Add("Settings", "", () => H.Go(new SettingsScreen())); AddChild(At(v, 0, 0, 0, 0, Edge - 14, Top + (Big.Loud ? 96 : 26), 560, 0));
         if (c.Data.Duel == null) { var card = EventInfo.Card(c, e, Big.Loud ? 100 : 190, !Big.Loud); AddChild(At(card, 1, 0, 1, 0, -Edge - 500 * (1 + (Settings.TextScale - 1) * .25f), 36, -Edge, 40)); }
@@ -129,7 +129,7 @@ public partial class BoardScreen(Front f) : Screen
     ScrollBox? _info; public override Shade Shade => Shade.Full;
     protected override void Build()
     {
-        _info = null; var c = f.Career!; Title("Grudges", "From +4 they want a duel. From −1 they hold their fire."); var v = Col(8); foreach (var r in c.Data.Grudges.Rows()) v.AddChild(new GrudgeCard(r.Rival, r.Text, r.Score, 740, 100, 1) { OnFocus = () => Info(r) }); AddChild(At(new ScrollBox(v), 0, 0, 0, 1, Edge, Top + 14, Edge + 752, -Foot)); if (Items().FirstOrDefault() is GrudgeCard) Info(c.Data.Grudges.Rows()[0]);
+        _info = null; var c = f.Career!; Title("Grudges", "From +4 they want a duel. From −1 they mostly hold their fire."); var v = Col(8); foreach (var r in c.Data.Grudges.Rows()) v.AddChild(new GrudgeCard(r.Rival, r.Text, r.Score, 740, 100, 1) { OnFocus = () => Info(r) }); AddChild(At(new ScrollBox(v), 0, 0, 0, 1, Edge, Top + 14, Edge + 752, -Foot)); if (Items().FirstOrDefault() is GrudgeCard) Info(c.Data.Grudges.Rows()[0]);
     }
     void Info(GrudgeRow r)
     {

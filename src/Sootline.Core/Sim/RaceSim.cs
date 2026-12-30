@@ -574,10 +574,10 @@ public sealed partial class RaceSim
     int _outs;
     /// <summary>True when friends share a knockout race. Then the rhythm is quicker, and a player who goes out comes back as salvage.</summary>
     bool _together;
-    /// <summary>How far the leader must be for the next craft to go out. Every lap for one player alone, every half lap after the first when friends share the race.</summary>
+    /// <summary>How far the leader must be for the next craft to go out. Every lap for one player alone, three times a lap after the first when friends share the race. A single lap or run goes by shares of the distance.</summary>
     float OutMark(int k)
     {
-        float at = Course.Main.Closed ? Course.LapLength * (_together ? 1 + k * .5f : k + 1) : _raceLength * (_together ? (k + 1) / 8f : k < 2 ? .5f + k * .25f : 1);
+        float at = Course.Main.Closed && Laps > 1 ? Course.LapLength * (_together ? 1 + k / 3f : k + 1) : _raceLength * (_together ? (k + 1) / 8f : k < 2 ? .5f + k * .25f : 1);
         return at < _raceLength - 1 ? at : float.PositiveInfinity;
     }
     /// <summary>Who goes out next as things stand, or -1, and how many metres the leader has left until then.</summary>

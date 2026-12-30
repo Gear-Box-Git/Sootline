@@ -13,7 +13,7 @@ public partial class PlaceScene(string courseId, PlaceShot shot, (string id, Cra
     Camera3D _cam = null!; public Camera3D Camera => _cam; public string CourseId => courseId; RaceSim? _built; RaceSim _sim => _built!; (string id, CraftLook look)[] _who = craft; float _from = at, _t, _s; PlaceShot _shot = shot; readonly List<CraftVisual> _craft = [];
     public override void _Ready()
     {
-        AddChild(_cam = new Camera3D { Fov = 50, Near = .15f, Far = 2600 }); _built = new RaceSim(new RaceConfig { Course = CourseLibrary.Get(courseId), Mode = RaceMode.Practice, Weapons = false, Entrants = [new() { PilotId = MetaRules.Seven }] }); AddChild(WorldBuilder.Build(_sim)); Aim(_shot, _who, _from);
+        AddChild(_cam = new Camera3D { Fov = 50, Near = .15f, Far = 2600 }); _built = new RaceSim(new RaceConfig { Course = CourseLibrary.Get(courseId), Mode = RaceMode.Practice, Weapons = false, Entrants = [new() { PilotId = MetaRules.Seven }] }); _sim.Water?.Calm(); AddChild(WorldBuilder.Build(_sim)); Aim(_shot, _who, _from);
         if (GetViewport() is SubViewport v) WorldEnv.Attach(_cam, v); _Process(0);
     }
     public void Tune() { }

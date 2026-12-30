@@ -41,7 +41,7 @@ public static class PartList
         new("second.latch", "Latch's spare", PartSlot.Second, new(Speed: .02f, Accel: .04f, Hull: -.06f, Slam: .07f, Grip: -.03f), 420, 1, "second/battered", "Dented on every side, including one that should not be reachable.", "latch"),
         // Pod: the outrigger on its bent pipe
         new("pod.yard", "Bent-pipe pod", PartSlot.Pod, new(), 0, 1, "pod/plain", "The bend is structural. Marl says so."),
-        new("pod.reserve", "Reserve tank pod", PartSlot.Pod, new(Turbo: .08f, Accel: -.03f, Hull: -.03f), 260, 1, "pod/tank", "Half as much again in the tank, and all of it beside your ear."),
+        new("pod.reserve", "Reserve tank pod", PartSlot.Pod, new(Turbo: .08f, Accel: -.03f, Hull: -.03f), 260, 1, "pod/tank", "A little more in the tank, and all of it beside your ear."),
         new("pod.counter", "Counterweight pod", PartSlot.Pod, new(Speed: -.015f, Grip: .06f), 300, 2, "pod/weight", "A tram wheel in a tin. It works, which annoys engineers."),
         new("pod.flare", "Flare canister", PartSlot.Pod, new(Speed: .01f, Rockets: .05f, Hull: -.05f), 420, 4, "pod/flare", "Contents under pressure. So is everyone."),
         new("pod.silas", "The Crane spotlight", PartSlot.Pod, new(Turbo: .09f, Rockets: .03f, Shield: -.05f, Hull: -.03f), 430, 1, "pod/lamp", "Mostly lamp. Silas insists the lamp is the fast bit.", "silas"),

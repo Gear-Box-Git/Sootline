@@ -26,6 +26,7 @@ public static class SettingsFile
     public static string? Load()
     {
         bool any = false; if (UserFile.Load(Path, t => { if (Read(t) is not { } d) return false; Take(d); return any = true; })) return null;
+        if (UserFile.Held(Path)) { FirstRunDone = true; return "Another program is holding the settings file, so " + (any ? "an older copy is" : "normal settings are") + " used for now. Your own file is left alone, and changes are not kept. Close the other program and start the game again."; }
         return any ? "The settings file was damaged. The last good one is back." : "The settings file was damaged. Settings are back to normal.";
     }
     static Dto? Read(string t) => JsonSerializer.Deserialize<Dto>(t);

@@ -3,17 +3,28 @@
 Read this first when resuming. Newest at the top.
 
 ## 2026-12-30
+- All work is merged. 459 rule tests pass, all 24 automatic playthroughs pass, and the Windows download runs on a clean cloud PC, folder names beyond ASCII included.
+- Two fresh audits of 1.0.0-rc.1 found three serious faults. All are fixed, and the walks now cover them. A save that another program held for a moment is opened later and never written over. Leaving a party duel leads back to its page, which answers again. The ending pictures stand on a calm sea, not under a hill of water.
+- Also fixed: deleting the save in use, a pad lost in the fly-by, a ghost that cannot be written, the word order in debts, and tips at 150% text.
+- The last campaign found three rivals on one craft in 2 of 2,160 races. A slug had found someone else than was meant. It now counts as a hunt at once, and whoever is one too many lets go.
+- Knockouts among friends took 246 to 337 s in Rated, not the 150 to 235 s written below. After lap 1 one now goes out three times a lap.
+- A third pair of audits found one serious fault: friends who quit a shared quick race were stuck on the join page. Fixed, with the walks `join` and `acts`.
+- Also fixed: messages about a failed save were covered by good news, and Quit always said that everything was saved. Settings or controls held by another program were reset. A second copy of the game could write over saves, now it closes itself. A lost crews file blocked crews for good. The page of a new act could be skipped. A knockout over one lap sent nobody out. The ending can be seen again from the yard.
+- `tools/walk.sh` now runs 28 walks. `held` and `second` hold files with `flock`.
+- A fresh check of those fixes found nothing serious. Fixed after it: a race that cannot be built with two players, unsaved crews at Quit, and picking the save in use after a failed save.
+- Open: a new act's page is still lost if the game is closed on the results page before it. The season goes on correctly.
+- Open: `ThinkingMakesNoGarbage` failed once in a full run with 32,664 bytes, and never in ten more tries. Cause not found. It now names the tick.
+- Next: tags `v1.0.0-rc.1` and `v1.0.0`. Creating tags needs the owner's yes here.
 - Version is 1.0.0-rc.1. The download has an icon, exe details, a README for players, and all licence texts. How to release: `ARCHITECTURE.md`, Releasing.
 - The export and the smoke test now fail on shader errors, script errors and missing imports. Both used to pass them.
 - A race that cannot be built returns to the menu with a message. Before, the player was stuck. Bad controls files, locked saves and bad settings are all survived and explained.
 - The 3D picture is native on 1440p and 4K. See `RENDER_COST.md`.
 - The shipped game ignores developer switches unless `SOOTLINE_DEV=1` is set.
-- Open: `release.yml` has never run. Neither has the new smoke test on Windows. It was run on Linux against a Linux export.
-- Open: starting from a folder with letters beyond ASCII is new in the smoke test. Nobody has seen it pass on Windows.
+- Open: `release.yml` has never run.
 - Open: automatic quality aims at 60 pictures a second, also on faster screens.
 - Open: the zip still has a few .NET debugging files. Taking them out means editing `Sootline.deps.json`, and only Windows can prove that.
 - Open: no licence has been chosen for our own code and content. That is the owner's choice.
-- Audit A fixes on `work/hud`. Knockout races among friends: one goes out after lap 1, then one every half lap. Whoever is out is back in 2.4 s as salvage. Salvage cannot win, carries no rockets and does no damage, but it can shove, shield and collect debts. Races end after 150 to 235 s in the runs so far, always with a winner.
+- Audit A fixes on `work/hud`. Knockout races among friends: one goes out after lap 1, then three a lap. Whoever is out is back in 2.4 s as salvage. Salvage cannot win, carries no rockets and does no damage, but it can shove, shield and collect debts. Always with a winner.
 - See it: `--mode party --players 4 --knockout --race stacks1 --until Salvaged --by 1.2`. `--until` waits for any event of a player.
 - Not hitting back no longer makes a friend. Stopping a rocket, shielding, returning a part or winning as a pair does. Table in `BALANCE.md`.
 - A party duel is between two players whenever one owes another 2 or more.
@@ -99,4 +110,3 @@ Read this first when resuming. Newest at the top.
 - Foundation in: core sim (handling, rockets, shield, slam, storm, water), first course Flare Row, Godot shell with split screen, Windows export.
 - All first versions merged: craft art, world, water, effects, HUD, audio, rivals, meta rules, ten courses. A full race runs in the engine.
 - Look pass done on all ten courses: dark wet road, engine light on road and sea, shaped flames, storm sky, one Sump sky with a low sun. Every look string in COURSES.md has a model. Not yet seen on a real graphics card.
-- In progress: front end, race glue, look pass, handling and balance pass, Windows smoke test.

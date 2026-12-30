@@ -18,7 +18,7 @@ Each builder owns some paths and changes only those. If you need a change elsewh
 | Lead | docs, CI, integration |
 
 ## Working rules
-- Read VISION, ARCHITECTURE, this file. Then look at the reference pictures in `/home/user/ref/*.jpg` (never commit them) if your work is visible or audible.
+- Read VISION, ARCHITECTURE, this file. Then look at the reference pictures the lead gives you (never commit them) if your work is visible or audible.
 - Loop: build, run, **look at real frames**, critique against the vision like an art director, fix. Two or three honest rounds beat one. Never claim something you did not see or measure.
 - The machine has 4 cores shared by many builders and software rendering. Use small captures (1280x720 or less), one at a time. Kill nothing you did not start. Do not leave processes running.
 - C#: compact, typed, no per-frame garbage in race code, no warnings in Core. Comment the why.

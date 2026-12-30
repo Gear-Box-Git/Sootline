@@ -41,7 +41,7 @@ public partial class FirstRunScreen(Action done) : Screen
 public partial class TitleScreen(Front f) : Screen
 {
     Label? _note; public override string? BackText => "Quit"; public override void Back() => AskQuit();
-    void AskQuit() => H.Ask("Leave the yard?", "Everything is saved.", ("Stay", null), ("Quit", () => Leaving.Go(GetTree())));
+    void AskQuit() => H.Ask("Leave the yard?", f.AllSaved ? "Everything is saved." : "Your last changes could not be saved. Another program may be holding the file, or the disk may be full. If you leave now, they are lost.", ("Stay", null), ("Quit", () => Leaving.Go(GetTree())));
     protected override void Build()
     {
         AddChild(At(Big.Head("Sootline", Big.Loud ? 120 : 190), 0, 0, 0, 0, Edge, 30, 1200, 260)); var ver = Ui.Label(CrashLog.Version, Ui.Small, Ui.Bone with { A = .7f }); ver.HorizontalAlignment = HorizontalAlignment.Right; AddChild(At(ver, 1, 0, 1, 0, -Edge - 500, 30, -Edge, 30)); var v = Col(0); AddChild(At(v, 0, 1, 0, 1, Edge - 14, -Foot - Rows() * Ui.PxBig(Line) * 1.24f - 60, 640, 0));
@@ -74,9 +74,14 @@ public partial class SavesScreen(Front f) : Screen
     public override bool Pressed(Act a)
     {
         if (a != Act.Extra) return false; int n = _slot; if (f.Store.LoadProfile(n).Status == LoadStatus.Missing) { Sound.Ui("error"); return true; }
-        H.Ask($"Delete save {n}?", "The season, parts, paints, best times and ghosts of this save will be gone for good.", ("Keep it", null), ("Delete", () => { var r = f.Store.DeleteProfile(n); if (n == f.Slot) f.OpenSlot(n); Rebuild(); H.Toast(r.Ok ? $"Save {n} deleted." : r.Message, !r.Ok); })); return true;
+        H.Ask($"Delete save {n}?", "The season, parts, paints, best times and ghosts of this save will be gone for good.", ("Keep it", null), ("Delete", () => { var r = f.Store.DeleteProfile(n); if (n == f.Slot) f.OpenSlot(n); if (f.Career == null) H.Reset(new TitleScreen(f), new SavesScreen(f)); else Rebuild(); H.Toast(r.Ok ? $"Save {n} deleted." : r.Message, !r.Ok); })); return true;
     }
-    void Pick(int n, LoadResult<ProfileSave> r) { if (r.Status is LoadStatus.Missing or LoadStatus.Lost) { if (r.Status == LoadStatus.Lost) { H.Ask("This save is damaged", "No backup could be read. Starting again in this slot keeps the damaged file beside the new one.", ("Leave it", null), ("Start again", () => { f.NewSeason(n); f.Hub(); })); return; } f.NewSeason(n); } else { f.OpenSlot(n); SettingsFile.Save(); } f.TellNotes(() => f.Hub()); }
+    void Pick(int n, LoadResult<ProfileSave> r)
+    {
+        // What is in play may be newer than the disk, if the last save failed. Reading the disk again would throw it away.
+        if (f.Career == null || f.AllSaved) Open(n, r); else if (n == f.Slot) f.Hub(); else H.Ask("Your last changes are not saved", $"Save {f.Slot} could not be written just now. If you open another save, those changes are lost.", ("Stay", null), ("Open it", () => Open(n, r)));
+    }
+    void Open(int n, LoadResult<ProfileSave> r) { if (r.Status is LoadStatus.Missing or LoadStatus.Lost) { if (r.Status == LoadStatus.Lost) { H.Ask("This save is damaged", "No backup could be read. Starting again in this slot keeps the damaged file beside the new one.", ("Leave it", null), ("Start again", () => { f.NewSeason(n); f.Hub(); })); return; } f.NewSeason(n); } else { f.OpenSlot(n); SettingsFile.Save(); } f.TellNotes(() => f.Hub()); }
 }
 
 /// <summary>Credits come from the same CREDITS.md that ships with the source, and the licences are the ones in the download's licences folder.</summary>

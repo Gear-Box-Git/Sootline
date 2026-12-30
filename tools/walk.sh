@@ -16,19 +16,25 @@ one() {
     leave) play leave leave-1 leave --real && play leave leave-2 back --real ;;
     party2|party3|party4) play "$1" "$1" party --party "${1#party}" ;;
     badkeys) mkdir -p "$OUT/badkeys/Sootline"; echo '{"Players":[null]}' >"$OUT/badkeys/Sootline/input.json"; play badkeys badkeys leave --real ;;
+    # Custom controls held by another program: the game says so, plays on and leaves the file alone.
+    held) mkdir -p "$OUT/held/Sootline"; echo '{"Players":[]}' >"$OUT/held/Sootline/input.json"; flock "$OUT/held/Sootline/input.json" bash -c 'play held held leave --real'
+      grep -q "told: .*holding the controls file" "$OUT/held.log" && [ "$(cat "$OUT/held/Sootline/input.json")" = '{"Players":[]}' ] || echo "walk FAILED held: the controls file was not left alone" >>"$OUT/held.log" ;;
+    # A second copy of the game must not reach the title.
+    second) mkdir -p "$OUT/second/Sootline"; LIMIT=60 flock "$OUT/second/Sootline/running.lock" bash -c 'play second second leave --real'
+      grep -q "told: Sootline is already running" "$OUT/second.log" && ! ls "$OUT/second/Sootline/saves/"*.json >/dev/null 2>&1 && echo "walk passed second: it closed itself" >>"$OUT/second.log" ;;
     controls) play controls controls party --party controls ;;
     *) play "$1" "$1" "$1" ;;
   esac
 }
 export -f play one; export OUT LIMIT
-[ $# -gt 0 ] || set -- tour duels retry broken trial modes practice paint files badkeys settings leave rough clean average reformed poor two party2 party3 party4 controls
+[ $# -gt 0 ] || set -- tour duels retry broken trial modes practice paint files badkeys settings leave rough clean average reformed poor two party2 party3 party4 controls join acts held second
 printf '%s\n' "$@" | xargs -P "$JOBS" -I{} bash -c 'one {}'
 bad=0
 for f in "$OUT"/*.log; do
   n=$(basename "$f" .log); end=$(grep -oE "walk (passed|FAILED).*" "$f" | tail -1)
   # A walk must pass, and the game must leave without a word: no error, no warning, nothing left behind.
-  # The broken race is broken on purpose, and one error about it is what we want.
-  noise=$(grep -E "^(ERROR|WARNING|SCRIPT ERROR|SHADER ERROR|Unhandled)|Leaked instance|xception" "$f" | { [ "$n" = broken ] && grep -vE "A test asked for|could not be built" || cat; } | wc -l)
+  # The broken race and the held file are meant, and one line about each is what we want.
+  noise=$(grep -E "^(ERROR|WARNING|SCRIPT ERROR|SHADER ERROR|Unhandled)|Leaked instance|xception" "$f" | { case $n in broken) grep -vE "A test asked for|could not be built" ;; held) grep -v "input.json cannot be read" ;; *) cat ;; esac; } | wc -l)
   [[ $end == *passed* && $noise == 0 ]] || bad=1
   printf '%-12s %-60s %s\n' "$n" "${end:-did not end}" "$([ "$noise" = 0 ] && echo quiet || echo "$noise lines of trouble")"
 done
