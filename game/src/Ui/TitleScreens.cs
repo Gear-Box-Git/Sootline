@@ -76,7 +76,12 @@ public partial class SavesScreen(Front f) : Screen
         if (a != Act.Extra) return false; int n = _slot; if (f.Store.LoadProfile(n).Status == LoadStatus.Missing) { Sound.Ui("error"); return true; }
         H.Ask($"Delete save {n}?", "The season, parts, paints, best times and ghosts of this save will be gone for good.", ("Keep it", null), ("Delete", () => { var r = f.Store.DeleteProfile(n); if (n == f.Slot) f.OpenSlot(n); if (f.Career == null) H.Reset(new TitleScreen(f), new SavesScreen(f)); else Rebuild(); H.Toast(r.Ok ? $"Save {n} deleted." : r.Message, !r.Ok); })); return true;
     }
-    void Pick(int n, LoadResult<ProfileSave> r) { if (r.Status is LoadStatus.Missing or LoadStatus.Lost) { if (r.Status == LoadStatus.Lost) { H.Ask("This save is damaged", "No backup could be read. Starting again in this slot keeps the damaged file beside the new one.", ("Leave it", null), ("Start again", () => { f.NewSeason(n); f.Hub(); })); return; } f.NewSeason(n); } else { f.OpenSlot(n); SettingsFile.Save(); } f.TellNotes(() => f.Hub()); }
+    void Pick(int n, LoadResult<ProfileSave> r)
+    {
+        // What is in play may be newer than the disk, if the last save failed. Reading the disk again would throw it away.
+        if (f.Career == null || f.AllSaved) Open(n, r); else if (n == f.Slot) f.Hub(); else H.Ask("Your last changes are not saved", $"Save {f.Slot} could not be written just now. If you open another save, those changes are lost.", ("Stay", null), ("Open it", () => Open(n, r)));
+    }
+    void Open(int n, LoadResult<ProfileSave> r) { if (r.Status is LoadStatus.Missing or LoadStatus.Lost) { if (r.Status == LoadStatus.Lost) { H.Ask("This save is damaged", "No backup could be read. Starting again in this slot keeps the damaged file beside the new one.", ("Leave it", null), ("Start again", () => { f.NewSeason(n); f.Hub(); })); return; } f.NewSeason(n); } else { f.OpenSlot(n); SettingsFile.Save(); } f.TellNotes(() => f.Hub()); }
 }
 
 /// <summary>Credits come from the same CREDITS.md that ships with the source, and the licences are the ones in the download's licences folder.</summary>

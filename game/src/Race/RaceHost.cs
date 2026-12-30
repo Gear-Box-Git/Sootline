@@ -144,7 +144,7 @@ public partial class RaceHost(RaceRequest request) : Node
     {
         if (Config.Mode == RaceMode.Duel) return [Request.PartyDuel ? "Winner borrows a part" : Request.Campaign != null ? "The loser hands over a part" : "First over the line"];
         if (Request.Campaign is { } c && Request.Event is { } e) return ["Goal: " + c.TargetText(e, Config.Course), "Bonus: " + e.Bonus.Text];
-        return Config.Mode switch { RaceMode.Elimination => Config.Entrants.Count(e => e.Player >= 0) > 1 ? [Laps ? "After lap one, last place goes out three times a lap" : "Last place goes out, seven times on the way", "Out? Come back as salvage and settle scores"] : [Laps ? "Each time the leader starts a lap, last place goes out" : "Last place goes out at half way, and again at three quarters"], RaceMode.Teams => ["Your points and your partner’s count together"], _ => [] };
+        return Config.Mode switch { RaceMode.Elimination => Config.Entrants.Count(e => e.Player >= 0) > 1 ? [Laps ? "After lap one, last place goes out three times a lap" : "Last place goes out, again and again", "Out? Come back as salvage and settle scores"] : [Laps ? "Each time the leader starts a lap, last place goes out" : "Last place goes out at half way, and again at three quarters"], RaceMode.Teams => ["Your points and your partner’s count together"], _ => [] };
     }
     void StartIntro()
     {

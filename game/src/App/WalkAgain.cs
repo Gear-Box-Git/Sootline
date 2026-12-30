@@ -5,16 +5,16 @@ namespace Sootline.Game;
 /// <summary>Walks in odd orders: leaving a race that friends started, racing an act's last night twice, and going back to an ending.</summary>
 public partial class Walk
 {
+    async Task JoinBoth() { await Tap(Left, Act.Accept); await Frames(20); await Tap(Right, Act.Accept); await Frames(30); await Tap(Left, Act.Accept); await Tap(Right, Act.Accept); }
     /// <summary>Two on one keyboard leave a race. The join page must take them again, for a quick race and for a duel.</summary>
     async Task JoinAgain()
     {
-        async Task Both() { await Tap(Left, Act.Accept); await Frames(20); await Tap(Right, Act.Accept); await Frames(30); await Tap(Left, Act.Accept); await Tap(Right, Act.Accept); }
         foreach (string kind in new[] { "Quick race", "Duel" })
         {
             _byHand = true; if (!await Pick(kind) || !await To("People")) return; await Tap(Act.MenuRight); await Settle(); if (!await To("go")) return; await Press(Act.Accept);
             for (int i = 1; i <= 2; i++)
             {
-                if (!Check(f.Host.Top is JoinScreen, $"{kind}: no join page but {At}")) return; await Both(); if (!await Until(() => f.Race?.View != null, $"{kind}, start {i}", 30)) return;
+                if (!Check(f.Host.Top is JoinScreen, $"{kind}: no join page but {At}")) return; await JoinBoth(); if (!await Until(() => f.Race?.View != null, $"{kind}, start {i}", 30)) return;
                 await InRace(2); await PauseAnd(-1); await Settle(); Say($"{kind} left {i}, at {At}");
             }
             // Nobody has a place now, so it is the bare Escape key that leaves.

@@ -36,6 +36,13 @@ public class SalvageTests
         while (!sim.Over && sim.Clock < 900) { for (int i = 0; i < 8; i++) inp[i] = field[i].Think(sim, sim.Craft[i]); var (who, far) = sim.NextOut; sim.Tick(inp); foreach (var e in sim.Events) if (e.Kind == Ev.Eliminated) { at.Add(sim.Craft.Where(c => !c.Out).Max(c => c.Progress) / L); Assert.True(who >= 0 && far < 4); } }
         Assert.InRange(at.Count, 4, 7); for (int i = 0; i < at.Count; i++) Assert.Equal(1 + i / 3.0, at[i], 2); Assert.Equal((-1, 0f), sim.NextOut);
     }
+    [Theory] [InlineData(1, 2)] [InlineData(3, 3)]
+    public void OverOneLapItGoesByTheDistance(int people, int atLeast)
+    {
+        var sim = Party("stacks1", people, laps: 1); var field = Rivals.Field(sim, Difficulty.Normal); var inp = new CraftInput[8]; var at = new List<double>(); float L = sim.Course.LapLength;
+        while (!sim.Over && sim.Clock < 300) { for (int i = 0; i < 8; i++) inp[i] = field[i].Think(sim, sim.Craft[i]); sim.Tick(inp); foreach (var e in sim.Events) if (e.Kind == Ev.Eliminated) at.Add(sim.Craft.Where(c => !c.Out).Max(c => c.Progress) / L); }
+        Assert.InRange(at.Count, atLeast, 7); Assert.True(sim.Results()[0].Finished); for (int i = 0; i < at.Count; i++) { double want = people > 1 ? (i + 1) / 8.0 : .5 + i * .25; Assert.InRange(at[i], want, want + .002); }
+    }
     [Fact] public void AloneItKeepsItsOldRhythmAndEndsWithThePlayer()
     {
         var sim = Party("stacks1", 1); float L = sim.Course.LapLength; sim.Put(0, 100); for (int i = 1; i < 8; i++) sim.Put(i, L - 60 - i * 20); sim.Go(.05f); Assert.Equal(0, sim.NextOut.craft); var l = sim.Go(9, done: () => sim.Over);

@@ -40,7 +40,7 @@ public partial class Front : Node
     /// <summary>Opens a solo save. Returns false if it must not be touched.</summary>
     public bool OpenSlot(int slot)
     {
-        var r = Store.LoadProfile(slot); Career = null; _from = 0; if (r.Status is LoadStatus.Restored or LoadStatus.Lost or LoadStatus.TooNew or LoadStatus.Busy) Note(r.Message); SettingsFile.Slot = slot; if (r.Status is LoadStatus.TooNew or LoadStatus.Lost or LoadStatus.Busy || r.Value == null) return r.Status == LoadStatus.Missing; Career = new Campaign(r.Value); Dress(); return true;
+        var r = Store.LoadProfile(slot); Career = null; _unsaved = false; _from = 0; if (r.Status is LoadStatus.Restored or LoadStatus.Lost or LoadStatus.TooNew or LoadStatus.Busy) Note(r.Message); SettingsFile.Slot = slot; if (r.Status is LoadStatus.TooNew or LoadStatus.Lost or LoadStatus.Busy || r.Value == null) return r.Status == LoadStatus.Missing; Career = new Campaign(r.Value); Dress(); return true;
     }
     public void NewSeason(int slot) { _from = 0; SettingsFile.Slot = slot; SettingsFile.Save(); Career = new Campaign(new ProfileSave { Name = "Seven" }); Save(); Dress(); }
     /// <summary>Opens the save in this slot, or makes one if the slot is empty. A save that could not be read a moment ago gets another try, and is never written over. False if the slot must not be touched.</summary>
@@ -49,10 +49,10 @@ public partial class Front : Node
     /// <summary>Writes the solo save. Called after every result, purchase and choice. On false the player has been told why, so nothing else may be shown over it.</summary>
     public bool Save() { if (Career == null) return true; var r = Store.SaveProfile(Slot, Career.Data); _unsaved = !r.Ok; if (!r.Ok) Host.Toast(r.Message, true); return r.Ok; }
     /// <summary>True if the disk has everything. If the last save failed, this tries once more.</summary>
-    public bool AllSaved => !_unsaved || Save(); bool _unsaved;
+    public bool AllSaved => (!_unsaved || Save()) & (!_crewsUnsaved || SaveCrews()); bool _unsaved, _crewsUnsaved;
     void LoadCrews() { var (c, status, msg) = Store.LoadCrews(); Crews = c; _crewsOk = status is not (LoadStatus.TooNew or LoadStatus.Busy); // A lost file is put aside as .damaged by the next save.
         if (msg != "") Note(msg); }
-    public bool SaveCrews() { if (!_crewsOk) { Host.Toast("Crews could not be read, so they are not being saved over.", true); return false; } var r = Store.SaveCrews(Crews); if (!r.Ok) Host.Toast(r.Message, true); return r.Ok; }
+    public bool SaveCrews() { _crewsUnsaved = true; if (!_crewsOk) { Host.Toast("Crews could not be read, so they are not being saved over.", true); return false; } var r = Store.SaveCrews(Crews); _crewsUnsaved = !r.Ok; if (!r.Ok) Host.Toast(r.Message, true); return r.Ok; }
     /// <summary>Shows waiting messages, one page at a time, then goes on.</summary>
     public void TellNotes(Action then) { if (_notes.Count == 0) { then(); return; } string s = _notes[0]; _notes.RemoveAt(0); Host.Go(new AskScreen("Before you go on", s, [("Continue", () => TellNotes(then))])); }
     public void Dress(Part? tryOn = null, string? paint = null) { if (Career != null && Yard?.Seven != null) Yard.Seven.ApplyLook(Outfit.Seven(Career, tryOn, paint)); }
@@ -92,6 +92,7 @@ public partial class Front : Node
     void Back(Action quit, bool failed)
     {
         Menus(); Mood(Host.Top is DuelScreen ? "duel" : Night != null || Host.Top is HubScreen or EventScreen or SeasonScreen ? "yard" : "menu"); quit();
+        if (failed && Host.Top is JoinScreen) PlayerInput.AssignDefaults(1); // Somebody must be able to answer. The join page starts afresh once it is on top again.
         if (failed) Host.Ask("The race could not start", $"Something in the game went wrong while the course was being built. Your save is as it was. Try again, or pick another course. If it keeps happening, send us the newest file from this folder:\n{CrashLog.Folder}", ("Continue", null));
     }
     /// <summary>Tests skip the short minimum time on the loading page.</summary>

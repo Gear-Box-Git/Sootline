@@ -11,6 +11,8 @@ Read this first when resuming. Newest at the top.
 - A third pair of audits found one serious fault: friends who quit a shared quick race were stuck on the join page. Fixed, with the walks `join` and `acts`.
 - Also fixed: messages about a failed save were covered by good news, and Quit always said that everything was saved. Settings or controls held by another program were reset. A second copy of the game could write over saves, now it closes itself. A lost crews file blocked crews for good. The page of a new act could be skipped. A knockout over one lap sent nobody out. The ending can be seen again from the yard.
 - `tools/walk.sh` now runs 28 walks. `held` and `second` hold files with `flock`.
+- A fresh check of those fixes found nothing serious. Fixed after it: a race that cannot be built with two players, unsaved crews at Quit, and picking the save in use after a failed save.
+- Open: a new act's page is still lost if the game is closed on the results page before it. The season goes on correctly.
 - Open: `ThinkingMakesNoGarbage` failed once in a full run with 32,664 bytes, and never in ten more tries. Cause not found. It now names the tick.
 - Next: tags `v1.0.0-rc.1` and `v1.0.0`. Creating tags needs the owner's yes here.
 - Version is 1.0.0-rc.1. The download has an icon, exe details, a README for players, and all licence texts. How to release: `ARCHITECTURE.md`, Releasing.
