@@ -219,7 +219,7 @@ public static class PlayerInput
         try
         {
             if (!UserFile.Load(File, t => { if (Parse(t) is not { } all) return false; all.CopyTo(Profiles, 0); return any = true; }))
-                Trouble = any ? "The controls file was damaged. The last good one is back." : "The controls file was damaged. Buttons and keys are back to normal.";
+                Trouble = UserFile.Held(File) ? "Another program is holding the controls file, so " + (any ? "an older copy is" : "the normal buttons are") + " used for now. Your own file is left alone. Close the other program and start the game again." : any ? "The controls file was damaged. The last good one is back." : "The controls file was damaged. Buttons and keys are back to normal.";
         }
         catch (Exception e) { GD.PushWarning($"Controls file unreadable, using defaults: {e.Message}"); }
         Touch();

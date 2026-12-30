@@ -133,7 +133,7 @@ public static class Fuzz
             if (e.Kind is Ev.RocketHit or Ev.SlamHit or Ev.WaterWallHit && e.A == e.B) return $"{e.Kind} on oneself";
             if (e.Kind is Ev.RocketHit or Ev.SlamHit or Ev.WaterWallHit && sim.Craft[e.A].Team >= 0 && sim.Craft[e.A].Team == sim.Craft[e.B].Team) return $"{e.Kind} between team mates";
             if (e.Kind == Ev.ChargePassed && e.Value < Tuning.ChargePassMin - .001f) return $"a charge passed with {e.Value:F2} s left";
-            if (e.Kind == Ev.Wrecked) w.WreckAt[e.B] = now;
+            if (e.Kind == Ev.Wrecked) w.WreckAt[e.B] = now; if (e.Kind == Ev.Eliminated) w.WreckAt[e.A] = -1; // Going out ends the wait, and what comes later is another wreck.
             if (e.Kind == Ev.Rejoined && w.WreckAt[e.A] >= 0) { float d = now - w.WreckAt[e.A]; w.WreckAt[e.A] = -1; if (d is < 2.95f or > 3.05f) return $"a wreck cost {d:F2} s"; }
             if (e.Kind == Ev.LapDone && closed && e.Value < sim.Course.LapLength * .75f / (sim.TopSpeed * 1.5f)) return $"craft {e.A} did a lap in {e.Value:F1} s";
             if (e.Kind is Ev.Reset or Ev.Rejoined or Ev.Arrived) { w.Since[e.A] = now; w.From[e.A] = sim.Craft[e.A].Pos; w.FarSince[e.A] = now; }

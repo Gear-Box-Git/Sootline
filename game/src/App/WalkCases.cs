@@ -14,7 +14,7 @@ public partial class Walk
     Task Case(string what) => what switch
     {
         "duels" => Duels(), "retry" => Retry(), "trial" => Trial(), "modes" => EveryMode(), "practice" => TryPractice(), "paint" => Paint(), "files" => Files(),
-        "set" => SetSettings(), "kept" => KeptSettings(), "broken" => Broken(), "leave" => LeaveInRace(), "back" => BackAfterLeaving(), _ => Unknown(what)
+        "set" => SetSettings(), "kept" => KeptSettings(), "broken" => Broken(), "join" => JoinAgain(), "acts" => ActAgain(), "leave" => LeaveInRace(), "back" => BackAfterLeaving(), _ => Unknown(what)
     };
     async Task Unknown(string what) { await Frames(1); _fail = "no walk called " + what; }
     bool Check(bool ok, string otherwise) { if (!ok) _fail = otherwise; return _fail == ""; }

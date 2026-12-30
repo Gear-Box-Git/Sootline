@@ -1,5 +1,16 @@
 # Campaign
 
+## Last run, 2026-12-30, on the rules of 1.0.0
+
+- **Races:** 2,160, the same mix as below: ten courses, four classes, three difficulties, six ways to race. No failures. Never more than two rivals on one craft.
+- **Fuzz:** 840 cases at seed 1: none failed. 560 cases at seed 2: one failed, and it was the checker. It added a craft's wait after a wreck to a later wreck, although the craft had gone out of the race in between. That case passes with the checker put right.
+- A run just before this one found three rivals on one craft in 2 of 2,160 races, both on The Long Haul. That is fixed and has a test.
+- After this run one rule changed: a knockout over a single lap now sends craft out by distance. Before, it sent nobody out. The campaign has no such race.
+
+The seasons below were not run again. Season numbers after the balance pass are in `BALANCE.md`.
+
+## The first run, 2026-12-29
+
 Run on 2026-12-29 with the rules as they stand after the audit. All drivers are autopilots, not people.
 
 ## What was run

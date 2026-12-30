@@ -41,7 +41,7 @@ public partial class FirstRunScreen(Action done) : Screen
 public partial class TitleScreen(Front f) : Screen
 {
     Label? _note; public override string? BackText => "Quit"; public override void Back() => AskQuit();
-    void AskQuit() => H.Ask("Leave the yard?", "Everything is saved.", ("Stay", null), ("Quit", () => Leaving.Go(GetTree())));
+    void AskQuit() => H.Ask("Leave the yard?", f.AllSaved ? "Everything is saved." : "Your last changes could not be saved. Another program may be holding the file, or the disk may be full. If you leave now, they are lost.", ("Stay", null), ("Quit", () => Leaving.Go(GetTree())));
     protected override void Build()
     {
         AddChild(At(Big.Head("Sootline", Big.Loud ? 120 : 190), 0, 0, 0, 0, Edge, 30, 1200, 260)); var ver = Ui.Label(CrashLog.Version, Ui.Small, Ui.Bone with { A = .7f }); ver.HorizontalAlignment = HorizontalAlignment.Right; AddChild(At(ver, 1, 0, 1, 0, -Edge - 500, 30, -Edge, 30)); var v = Col(0); AddChild(At(v, 0, 1, 0, 1, Edge - 14, -Foot - Rows() * Ui.PxBig(Line) * 1.24f - 60, 640, 0));

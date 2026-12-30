@@ -114,14 +114,14 @@ public class AiTests
 
     [Fact] public void ThinkingMakesNoGarbage()
     {
-        var (sim, f) = Setup("t-works", 5); var inp = new CraftInput[8]; long bytes = 0;
+        var (sim, f) = Setup("t-works", 5); var inp = new CraftInput[8]; long bytes = 0; string seen = "";
         for (int t = 0; t < 60 * 60; t++)
         {
             long a = GC.GetAllocatedBytesForCurrentThread(); for (int i = 0; i < 8; i++) inp[i] = f[i].Think(sim, sim.Craft[i]);
-            if (t > 600) bytes += GC.GetAllocatedBytesForCurrentThread() - a;
+            a = GC.GetAllocatedBytesForCurrentThread() - a; if (t > 600 && a != 0) { bytes += a; seen += $"tick {t}: {a}, "; }
             sim.Tick(inp);
         }
-        Assert.Equal(0, bytes);
+        Assert.True(bytes == 0, $"{bytes} bytes. {seen}");
     }
 
     [Fact] public void RivalsJumpGapsUseBranchesAndThreadGates()

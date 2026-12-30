@@ -39,7 +39,7 @@ public partial class PartyScreen(Front f) : Screen
     public override bool Pressed(Act a)
     {
         if (a != Act.Extra || f.Crews.Crews.Find(c => c.Id == _id) is not { } c) return false; Sound.Ui("confirm");
-        H.Ask(c.Name, "Wiping forgets every debt but keeps the names and wins. Deleting removes the crew for good.", ("Leave it", null), ("Wipe grudges", () => { c.Book.Wipe(); f.SaveCrews(); Rebuild(); H.Toast("All square. Every debt is gone."); }), ("Delete crew", () => H.Ask($"Delete {c.Name}?", "Names, wins and debts will be gone for good.", ("Keep it", null), ("Delete", () => { f.Crews.Remove(c.Id); f.SaveCrews(); _id = null; Rebuild(); H.Toast($"{c.Name} is gone."); })))); return true;
+        H.Ask(c.Name, "Wiping forgets every debt but keeps the names and wins. Deleting removes the crew for good.", ("Leave it", null), ("Wipe grudges", () => { c.Book.Wipe(); bool kept = f.SaveCrews(); Rebuild(); if (kept) H.Toast("All square. Every debt is gone."); }), ("Delete crew", () => H.Ask($"Delete {c.Name}?", "Names, wins and debts will be gone for good.", ("Keep it", null), ("Delete", () => { f.Crews.Remove(c.Id); f.SaveCrews(); _id = null; Rebuild(); H.Toast($"{c.Name} is gone."); })))); return true;
     }
     public override void Shown(bool again) { f.Night = null; PlayerInput.AssignDefaults(1); f.ShowYard(YardShot.Crew); f.Yard.ClearGuests(); f.Mood("menu"); }
 }
@@ -188,7 +188,7 @@ public partial class NightScreen(Front f) : Screen
     }
     internal static Control Table(PartyNight n) { var v = Col(0); foreach (var r in n.S.Table.Table().Where(r => n.Seat(r.Id) >= 0 || r.Place <= 2).OrderBy(r => r.Place)) v.AddChild(new TableLine(r.Place, n.S.PilotOf(r.Id), n.S.NameOf(r.Id), r.Wins == 0 ? "" : r.Wins == 1 ? "1 win" : $"{r.Wins} wins", r.Points.ToString(), false, n.Seat(r.Id) >= 0 ? n.Tint(r.Id) : null)); return v; }
     public override void Shown(bool again) { f.ShowYard(YardShot.Crew); f.Mood("yard"); f.Yard.Park([.. N.S.Seats.Select(s => s.Pilot)], id => N.Look(N.S.Seats.First(s => s.Pilot == id).Id)); }
-    public override void Back() => H.Ask("End the night?", N.Crew != null ? "Debts stay in the crew's book for next time." : "Guests go home with nothing owed.", ("Play on", null), ("End the night", () => { if (N.Races == 0) H.Reset(new TitleScreen(f), new PartyScreen(f)); else H.Swap(new NightEndScreen(f)); }));
+    public override void Back() => H.Ask("End the night?", N.Crew != null ? "Debts stay in the crew's book for next time." : "Guests take no debts home.", ("Play on", null), ("End the night", () => { if (N.Races == 0) H.Reset(new TitleScreen(f), new PartyScreen(f)); else H.Swap(new NightEndScreen(f)); }));
 }
 /// <summary>The steps between party pages that need no page of their own.</summary>
 public static class Party
@@ -333,7 +333,7 @@ public partial class NightEndScreen(Front f) : Screen
     PartyNight N { get; } = f.Night!; public override string? BackText => null; public override Shade Shade => Shade.Full;
     protected override void Build()
     {
-        var n = N; var t = n.S.Table.Table().Where(r => n.Seat(r.Id) >= 0).ToArray(); Title($"{n.S.NameOf(t[0].Id)} takes the night", $"{(n.Races == 1 ? "1 race" : $"{n.Races} races")}. {(n.Crew != null ? "The book keeps what is still owed." : "Guests leave with nothing owed.")}"); var v = Col(0); int p = 1; foreach (var r in t) v.AddChild(new TableLine(p++, n.S.PilotOf(r.Id), n.S.NameOf(r.Id), r.Wins == 1 ? "1 win" : $"{r.Wins} wins", r.Points.ToString(), false, n.Tint(r.Id), (t.Length - p + 1) * .3f + .2f)); AddChild(At(Col(24, v, new PlateButton("Good night", () => f.Host.Reset(new TitleScreen(f), new PartyScreen(f)), 46) { First = true, SizeFlagsHorizontal = SizeFlags.ShrinkBegin }), 0, 0, 0, 0, Edge, Top + 30, Edge + 900, 0)); AddChild(At(new DebtWeb(n, 520), 0, 0, 1, 0, Edge + 960, Top + 30, -Edge, Top + 550));
+        var n = N; var t = n.S.Table.Table().Where(r => n.Seat(r.Id) >= 0).ToArray(); Title($"{n.S.NameOf(t[0].Id)} takes the night", $"{(n.Races == 1 ? "1 race" : $"{n.Races} races")}. {(n.Crew != null ? "The book keeps what is still owed." : "Guests leave their debts here.")}"); var v = Col(0); int p = 1; foreach (var r in t) v.AddChild(new TableLine(p++, n.S.PilotOf(r.Id), n.S.NameOf(r.Id), r.Wins == 1 ? "1 win" : $"{r.Wins} wins", r.Points.ToString(), false, n.Tint(r.Id), (t.Length - p + 1) * .3f + .2f)); AddChild(At(Col(24, v, new PlateButton("Good night", () => f.Host.Reset(new TitleScreen(f), new PartyScreen(f)), 46) { First = true, SizeFlagsHorizontal = SizeFlags.ShrinkBegin }), 0, 0, 0, 0, Edge, Top + 30, Edge + 900, 0)); AddChild(At(new DebtWeb(n, 520), 0, 0, 1, 0, Edge + 960, Top + 30, -Edge, Top + 550));
     }
     public override void Shown(bool again) { if (!again) Sound.PlayMusic("victory"); f.SaveCrews(); }
 }

@@ -148,3 +148,5 @@
 | 2026-12-30 | Water is shaded by height: dark feet, green light through thin tops, foam by height alone | Height has to be seen before it is felt. |
 | 2026-12-30 | A stray slug counts as a hunt, and a hunter with nothing in the air lets go for it | At most two rivals may gang up on one craft, also when a shot finds someone else than was meant. |
 | 2026-12-30 | Pictures of a place show the sea without its hills | The hills hid the craft in two endings. |
+| 2026-12-30 | A second copy of the game says so and closes | Two would write over each other's saves without a word. |
+| 2026-12-30 | A file another program holds is left alone for the whole run, settings and controls too | A locked file is not a damaged one. |

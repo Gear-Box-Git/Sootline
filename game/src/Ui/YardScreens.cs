@@ -48,7 +48,7 @@ public partial class PartsScreen(Front f) : Screen
         AddChild(At(Panel(new ScrollBox(v), 10, 8), 0, 0, 0, 0, Edge, y, Edge + w + 24, Math.Min(y + v.GetCombinedMinimumSize().Y + 18, GetViewportRect().Size.Y - Foot)));
     }
     void Show(Part p) { f.Yard.Face(p.Slot); _on = p; _card?.QueueFree(); var g = C.Garage; var now = g.Fit(p.Slot); _card = new PartCard(p, g, $"{Words.Slot(p.Slot)}. " + p.Flavour + (_tab == 1 && !now.Essential ? $" Takes the place of {now.Name}." : ""), _tab == 0 ? PartList.Starter(p.Slot) : null, 500 * (1 + (Settings.TextScale - 1) * .4f)); AddChild(At(_card, 1, 0, 1, 0, -Edge - _card.CustomMinimumSize.X, 44, -Edge, 50)); }
-    void Buy(Part p) { var g = C.Garage; if (!g.TryBuy(p.Id, C.Act)) { Sound.Ui("error"); H.Toast(f.Lines.Pick(Speech.Marl, Moment.LowScrap)?.Text ?? "Not enough scrap.", true); return; } g.TryFit(p.Id); f.Save(); f.Dress(); Sound.Ui("buy"); f.Yard.Weld(p.Slot, 1.6f); H.Toast($"{p.Name} is on the craft."); Rebuild(); }
+    void Buy(Part p) { var g = C.Garage; if (!g.TryBuy(p.Id, C.Act)) { Sound.Ui("error"); H.Toast(f.Lines.Pick(Speech.Marl, Moment.LowScrap)?.Text ?? "Not enough scrap.", true); return; } g.TryFit(p.Id); bool kept = f.Save(); f.Dress(); Sound.Ui("buy"); f.Yard.Weld(p.Slot, 1.6f); if (kept) H.Toast($"{p.Name} is on the craft."); Rebuild(); }
     public override bool Pressed(Act a)
     {
         switch (a)
@@ -56,7 +56,7 @@ public partial class PartsScreen(Front f) : Screen
             case Act.PageLeft: return _bar.Turn(-1); case Act.PageRight: return _bar.Turn(1);
             case Act.Extra when _tab == 0:
                 if (_on is not { Essential: false } p) { Sound.Ui("error"); H.Toast("Starter parts stay here.", true); return true; }
-                H.Ask($"Sell {p.Name}?", $"Marl pays {p.SellPrice} scrap. " + (p.Signature != null ? "She will keep it on her shelf for a while." : "She may sell it back to you for the full price."), ("Keep it", null), ("Sell it", () => { C.Garage.TrySell(p.Id); f.Save(); f.Dress(); Sound.Ui("scrap"); H.Toast($"Sold for {p.SellPrice} scrap."); Rebuild(); })); return true;
+                H.Ask($"Sell {p.Name}?", $"Marl pays {p.SellPrice} scrap. " + (p.Signature != null ? "She will keep it on her shelf for a while." : "She may sell it back to you for the full price."), ("Keep it", null), ("Sell it", () => { C.Garage.TrySell(p.Id); bool kept = f.Save(); f.Dress(); Sound.Ui("scrap"); if (kept) H.Toast($"Sold for {p.SellPrice} scrap."); Rebuild(); })); return true;
         }
         return false;
     }
@@ -71,7 +71,7 @@ public partial class PaintScreen(Front f) : Screen
     protected override void Build()
     {
         var g = C.Garage; Title("Paint", $"{g.Paints.Count} of {Paints.All.Length} earned"); _name = Big.Head("", 54, Ui.Amber); _how = Para("", Ui.Body - 2, null, 520); var grid = new GridContainer { Columns = 3, MouseFilter = MouseFilterEnum.Ignore }; grid.AddThemeConstantOverride("h_separation", 10); grid.AddThemeConstantOverride("v_separation", 10);
-        foreach (var p in Paints.All) { bool have = g.Paints.Contains(p.Id); int n = Math.Min(p.Count, Totals.Get(C.Data.Totals, p.Need)); grid.AddChild(new PaintTin(p, have, g.Paint == p.Id, have ? "" : $"{Count(p, n)} of {Count(p, p.Count)}", () => { g.Paint = p.Id; f.Save(); f.Dress(); H.Toast($"{p.Name} it is."); Rebuild(); }) { First = g.Paint == p.Id, OnFocus = () => { f.Dress(null, p.Id); _name.Text = p.Name; _how.Text = p.How; } }); }
+        foreach (var p in Paints.All) { bool have = g.Paints.Contains(p.Id); int n = Math.Min(p.Count, Totals.Get(C.Data.Totals, p.Need)); grid.AddChild(new PaintTin(p, have, g.Paint == p.Id, have ? "" : $"{Count(p, n)} of {Count(p, p.Count)}", () => { g.Paint = p.Id; bool kept = f.Save(); f.Dress(); if (kept) H.Toast($"{p.Name} it is."); Rebuild(); }) { First = g.Paint == p.Id, OnFocus = () => { f.Dress(null, p.Id); _name.Text = p.Name; _how.Text = p.How; } }); }
         AddChild(At(new ScrollBox(grid), 0, 0, 0, 1, Edge, Top + 16, Edge + 724, -Foot)); var card = Panel(Col(4, _name, _how)); AddChild(At(card, 1, 0, 1, 0, -Edge - 576, 44, -Edge, 50));
     }
     static string Count(Paint p, int n) => p.Need == Stat.AirTenths ? $"{n / 10} s" : n.ToString();

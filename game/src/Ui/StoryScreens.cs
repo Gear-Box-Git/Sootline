@@ -68,6 +68,6 @@ public partial class EndingScreen(Front f, Ending e) : Screen
         f.ShowYard(YardShot.Two); f.Yard.Park([rows[^1].Rival, rows[0].Rival], Look, i => i == 0 ? (new(1.6f, 1f, -13.4f), 12) : (new(-4.5f, 1f, -12.4f), 152));
     }
     internal void Last(int page = 99) { _n = Math.Min(page, _p.Count); Open(); }
-    bool _said; public override void Tick(float dt) { _t += dt; if (!_said && _t > .8f) { _said = true; f.Radio.Say(_p[_n].Who!, _p[_n].Text, e == Ending.Feuds ? -1 : 1); } if (_n < _p.Count && _said && _t > 1.6f + RadioStrip.Seconds(_p[_n].Text)) { _n++; Open(); } }
+    bool _said; public override void Tick(float dt) { _t += dt; if (!_said && _n < _p.Count && _t > .8f) { _said = true; f.Radio.Say(_p[_n].Who!, _p[_n].Text, e == Ending.Feuds ? -1 : 1); } if (_n < _p.Count && _said && _t > 1.6f + RadioStrip.Seconds(_p[_n].Text)) { _n++; Open(); } }
     public override bool Pressed(Act a) { if (a != Act.Accept || _n >= _p.Count) return false; if (_t < .35f) return true; Sound.Ui("move"); _n++; Open(); return true; }
 }

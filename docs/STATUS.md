@@ -8,6 +8,10 @@ Read this first when resuming. Newest at the top.
 - Also fixed: deleting the save in use, a pad lost in the fly-by, a ghost that cannot be written, the word order in debts, and tips at 150% text.
 - The last campaign found three rivals on one craft in 2 of 2,160 races. A slug had found someone else than was meant. It now counts as a hunt at once, and whoever is one too many lets go.
 - Knockouts among friends took 246 to 337 s in Rated, not the 150 to 235 s written below. After lap 1 one now goes out three times a lap.
+- A third pair of audits found one serious fault: friends who quit a shared quick race were stuck on the join page. Fixed, with the walks `join` and `acts`.
+- Also fixed: messages about a failed save were covered by good news, and Quit always said that everything was saved. Settings or controls held by another program were reset. A second copy of the game could write over saves, now it closes itself. A lost crews file blocked crews for good. The page of a new act could be skipped. A knockout over one lap sent nobody out. The ending can be seen again from the yard.
+- `tools/walk.sh` now runs 28 walks. `held` and `second` hold files with `flock`.
+- Open: `ThinkingMakesNoGarbage` failed once in a full run with 32,664 bytes, and never in ten more tries. Cause not found. It now names the tick.
 - Next: tags `v1.0.0-rc.1` and `v1.0.0`. Creating tags needs the owner's yes here.
 - Version is 1.0.0-rc.1. The download has an icon, exe details, a README for players, and all licence texts. How to release: `ARCHITECTURE.md`, Releasing.
 - The export and the smoke test now fail on shader errors, script errors and missing imports. Both used to pass them.
