@@ -77,7 +77,7 @@ public partial class DuelScreen(Front f) : Screen
     }
     public override void Shown(bool again)
     {
-        var c = f.Career!; var d = c.Data.Duel!; f.ShowPlace(Modes.DuelCourse(d.CourseId), PlaceShot.Grid, [(MetaRules.Seven, Outfit.Seven(c)), (d.Rival, Outfit.Rival(d.Rival, c.Data.Grudges))]); Sound.PlayMusic("duel"); Sound.Ambience(Sfx.AmbCity, .5f); if (again) return; Sound.Sting("duel_sting"); f.Radio.Centre = Big.Loud ? .6f : .5f; f.Radio.Low = true;
+        var c = f.Career!; var d = c.Data.Duel!; f.ShowPlace(Modes.DuelCourse(d.CourseId), PlaceShot.Grid, [(MetaRules.Seven, Outfit.Seven(c)), (d.Rival, Outfit.Rival(d.Rival, c))]); Sound.PlayMusic("duel"); Sound.Ambience(Sfx.AmbCity, .5f); if (again) return; Sound.Sting("duel_sting"); f.Radio.Centre = Big.Loud ? .6f : .5f; f.Radio.Low = true;
         f.Radio.Say(f.Lines.Pick(d.Rival, Moment.DuelDemand), -1); if (!c.Data.LessonsSeen.Contains(nameof(Skill.Duel))) { c.Data.LessonsSeen.Add(nameof(Skill.Duel)); f.Save(); f.Radio.Say(Core.Lines.For(Speech.Marl, Moment.Lesson, (int)Skill.Duel)[0], 0, true); }
     }
     public override void Closed() => f.Radio.Low = false;

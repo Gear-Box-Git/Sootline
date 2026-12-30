@@ -6,6 +6,8 @@ public sealed class Entrant
 {
     public required string PilotId { get; init; }
     public CraftStats Stats { get; init; } = new();
+    /// <summary>Ids of the nine parts the stats came from, by slot, or null for a standard craft. The race never reads it; the picture of the craft does.</summary>
+    public string[]? Parts { get; init; }
     /// <summary>Local player 0-3, or -1 for a computer pilot.</summary>
     public int Player { get; init; } = -1;
     public int Team { get; init; } = -1;

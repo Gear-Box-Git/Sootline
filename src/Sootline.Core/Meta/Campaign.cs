@@ -78,8 +78,9 @@ public sealed class Campaign(ProfileSave data)
     }
 
     // ---------------------------------------------------------------- setting up
-    Entrant Rival(string id, int act, int team = -1) => new() { PilotId = id, Stats = PartList.Stats(Garage.RivalLoadout(id, act)), Team = team };
-    Entrant SevenEntrant(int team = -1) => new() { PilotId = MetaRules.Seven, Stats = Garage.Stats(), Player = 0, Team = team };
+    static Entrant Carry(string id, Part[] fit, int team, int player = -1) => new() { PilotId = id, Stats = PartList.Stats(fit), Parts = [.. fit.Select(p => p.Id)], Team = team, Player = player };
+    Entrant Rival(string id, int act, int team = -1) => Carry(id, Garage.RivalLoadout(id, act), team);
+    Entrant SevenEntrant(int team = -1) => Carry(MetaRules.Seven, Garage.Loadout(), team, 0);
     /// <summary>Who shares Seven's wire in team events: the friendliest rival.</summary>
     public string Partner => data.Grudges.Rows()[^1].Rival;
     public ulong NextSeed() => (ulong)data.RacesStarted++ * 7919 + (ulong)data.Season * 104729 + 11;

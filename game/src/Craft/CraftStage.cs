@@ -2,7 +2,7 @@ using Godot;
 using Sootline.Core;
 namespace Sootline.Game;
 
-/// <summary>Craft artist's bench. Run res://scenes/craft_stage.tscn with: --shot out.png --view rear|front|side|top|chase|parts|yard, --pilot id, --yaw deg, --throttle n, --scars, --mast, --skids, --damage n, --charge n, --lod, --fit id,id (parts by id on any craft), --paint id. --view sheet photographs every part fitted, --view paints every paint, --only id,id some of them.</summary>
+/// <summary>Craft artist's bench. Run res://scenes/craft_stage.tscn with: --shot out.png --view rear|front|side|top|chase|parts|yard, --pilot id, --yaw deg, --throttle n, --scars, --mast, --skids, --damage n, --charge n, --lod, --act n (rivals with what they carry in that act, --robbed without their signature), --fit id,id (parts by id on any craft), --paint id. --view sheet photographs every part fitted, --view paints every paint, --only id,id some of them.</summary>
 public partial class CraftStage : Node3D
 {
     public override void _Ready()
@@ -19,6 +19,7 @@ public partial class CraftStage : Node3D
         else for (int i = 0; i < ids.Length; i++)
         {
             var look = CraftLook.Default(ids[i]) with { HasMast = a.Has("mast"), HasSkids = a.Has("skids"), Nose = view == "parts" ? i % 3 : 0, Fin = view == "parts" ? i % 3 : 0, Pod = view == "parts" ? i % 3 : 0, Wing = view == "parts" ? i % 3 : 0, EngineFrom = a.Has("engine") ? a.Get("engine", "vex") : null };
+            if (a.Has("act") && ids[i] != MetaRules.Seven) { string[] lost = a.Has("robbed") ? [PartList.Signature(ids[i]).Id] : []; var fit = RivalLoadouts.For(ids[i], (int)a.Num("act", 1), lost); look = Outfit.Fit(look with { Nose = 0, Stripped = lost.Length > 0 }, fit, ids[i]); }
             if (a.Has("fit")) look = Fitted(look, ids[i], a.Get("fit", "").Split(',')); if (a.Has("paint")) { look = look.In(Paints.Get(a.Get("paint", ""))); }
             if (a.Has("scars")) look = look with { Left = new(Pilots.All[(i + 1) % 8].Paint, .8f), Right = new(Pilots.All[(i + 2) % 8].Paint, .5f) };
             var v = CraftVisual.CreateDisplay(ids[i], look, race: a.Has("lod")); if (a.Has("lod")) v.ShowFar(); v.DisplayThrottle = thr; v.SetDamage(a.Num("damage", 0)); v.SetWetness(yard ? .05f : .55f); AddChild(v);

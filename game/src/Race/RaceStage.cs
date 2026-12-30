@@ -5,7 +5,7 @@ namespace Sootline.Game;
 
 /// <summary>
 /// Developer switches for hosted races. The computer drives.
-/// --mode race|duel|elimination|teams|timeattack|practice|party|partyduel|season N|seasonduel, with --race, --class, --players, --laps, --seed.
+/// --mode race|duel|elimination|teams|timeattack|practice|party|partyduel|season N|seasonduel, --robbed id,id and --scars for a season, with --race, --class, --players, --laps, --seed.
 /// --shot file.png with --at seconds, --frames, --every. Also --intro s (fly-by at s), --pause (menu open), --again (restart first), --fastghost (a ghost one class up, to see it from behind).
 /// --soak N runs N races to the end and prints what each leaves behind. --rush K runs K ticks per frame, --restarts K restarts each race K times.
 /// --drive leaves player craft to the keyboard or, untouched, on the grid. --poke presses real keys through skip, pause, lost pad, restart and quit, and says what failed.
@@ -68,10 +68,13 @@ public partial class RaceStage(LaunchArgs args) : Node
         }
         return new(new() { Config = night.BuildRace(course, cls, laps: laps), Party = night, Intro = intro }, o => Rows(o) + (o.Rows == null ? "" : $", duel next: {night.FinishRace(o.Rows)?.ToString() ?? "none"}"));
     }
-    static Setup Season(int number, bool duel, ulong seed, bool intro)
+    Setup Season(int number, bool duel, ulong seed, bool intro)
     {
         var c = new Campaign(new ProfileSave()); var g = c.Data.Grudges; g.Set("vex", 4, MarkKind.Opening, "Staged"); g.Set("silas", 3, MarkKind.Opening, "Staged"); g.Set("hob", -2, MarkKind.Opening, "Staged");
         for (int i = 1; i < number; i++) c.Data.Events[i.ToString()] = new() { Vouched = true };
+        // --robbed id,id: these have lost their signature part to Seven. --scars: everyone carries Seven's paint, Seven carries Vex's.
+        if (args.Has("robbed")) foreach (var id in args.Get("robbed", "").Split(',')) { c.Garage.RivalLost[id] = [PartList.Signature(id).Id]; c.Garage.Owned.Add(PartList.Signature(id).Id); }
+        if (args.Has("scars")) for (int i = 0; i < 4; i++) foreach (var p in Pilots.All) g.AddScar(p.Id, p.Id == MetaRules.Seven ? "vex" : MetaRules.Seven, MarkKind.Slam, .85f);
         var e = c.Event(number);
         if (duel)
         {

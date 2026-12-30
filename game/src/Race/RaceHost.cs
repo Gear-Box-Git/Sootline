@@ -81,7 +81,7 @@ public partial class RaceHost(RaceRequest request) : Node
     void Build()
     {
         Sound.Init();
-        View = new RaceView(Config, Auto, Field) { Look = Request.Look ?? (Request.Campaign is { } c ? i => RaceLooks.Season(c, Config.Entrants[i].PilotId) : null), NameOf = Request.Party is { } p ? PartyName : null, Strip = StripOf(Request), Manual = Manual, Rush = Rush };
+        View = new RaceView(Config, Auto, Field) { Look = Request.Look ?? (Request.Campaign is { } c ? RaceLooks.For(c, Config) : null), NameOf = Request.Party is { } p ? PartyName : null, Strip = StripOf(Request), Manual = Manual, Rush = Rush };
         View.Hold(PauseWhy.Intro, true); AddChild(View); MoveChild(View, 0); View.Ticked += OnTick; View.Presented += Frame; View.RaceOver += OnOver; if (!Manual && WorldEnv.MayAdapt) WorldEnv.Current?.GoLive();
         if (StripOf(Request) > 0) { var strip = new CanvasLayer { Layer = 1, Name = "Strip" }; AddChild(strip); strip.AddChild(new DuelStrip(Request.Party!, StripShare)); }
         for (int i = 0; i < Request.Ghosts.Length; i++) { var g = new GhostCraft(View, Request.Ghosts[i], i); View.World.AddChild(g); _ghosts.Add(g); }

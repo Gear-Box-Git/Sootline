@@ -120,10 +120,10 @@ public partial class CraftVisual : Node3D
         foreach (var s in Slots)
         {
             // A craft without its own model of a part keeps the piece it has. Slot by slot, exactly one piece shows.
-            int want = look.Of(s); if (want > 0 && _model.GetNodeOrNull(NodeName(s, want)) == null) want = 0;
-            for (int i = 0; i < 6; i++) if (_model.GetNodeOrNull<Node3D>(NodeName(s, i)) is { } n) { n.Visible = i == want; if (n.Visible && PilotId == MetaRules.Seven && Owners.TryGetValue(NodeName(s, i), out var who)) Dress(n, Coat(who), _lod); }
+            int want = look.Of(s); if (PilotId != MetaRules.Seven && s != PartSlot.Main) { want = Borrow(s, want, look.Stripped); if (_model.GetNodeOrNull<Node3D>("Own_" + s) is { } own) own.Visible = want == 0; } else if (want > 0 && _model.GetNodeOrNull(NodeName(s, want)) == null) want = 0;
+            for (int i = 0; i < 6; i++) if (!(s == PartSlot.Mast && i == 0) && _model.GetNodeOrNull<Node3D>(NodeName(s, i)) is { } n) { n.Visible = i == want; if (n.Visible && PilotId == MetaRules.Seven && Owners.TryGetValue(NodeName(s, i), out var who)) Dress(n, Coat(who), _lod); }
         }
-        if (_mast != null) _mast.Visible = look.HasMast && (look.Mast < 2 || _model.GetNodeOrNull($"Mast_{look.Mast}") == null); if (_skids != null) _skids.Visible = look.HasSkids;
+        if (_mast != null) _mast.Visible = look.HasMast && (look.Mast < 2 || PilotId == MetaRules.Seven && _model.GetNodeOrNull($"Mast_{look.Mast}") == null); if (_skids != null) _skids.Visible = look.HasSkids;
         FitEngine(look); Rig(look);
         foreach (var (_, m) in _coats) { m.SetShaderParameter("age", look.Age); SetScar(m, PScarL, look.Left); SetScar(m, PScarR, look.Right); m.SetShaderParameter(PWet, _wet); if (_damage >= 0) m.SetShaderParameter(PDamage, _damage); }
         _flames.Mesh = FlameMesh(); FitFar();
@@ -137,7 +137,7 @@ public partial class CraftVisual : Node3D
     /// <summary>Bolts on an engine this model does not have itself: one won from another pilot, or a Yard 9 engine on a craft other than Seven's.</summary>
     void FitEngine(CraftLook look)
     {
-        var own = _model.GetNode<Node3D>("Engine_Main"); string from = look.EngineFrom ?? PilotId, node = NodeName(PartSlot.Main, look.EngineFrom == null ? look.Main : 0); if (look.EngineFrom == null && look.Main > 0 && _model.GetNodeOrNull(node) == null) from = MetaRules.Seven;
+        var own = _model.GetNode<Node3D>("Engine_Main"); string from = look.EngineFrom ?? PilotId, node = NodeName(PartSlot.Main, look.EngineFrom == null ? look.Main : 0); if (look.EngineFrom == null && (look.Main > 0 && _model.GetNodeOrNull(node) == null || look.Main == 0 && look.Stripped && PartList.Signature(PilotId) is { Slot: PartSlot.Main })) from = MetaRules.Seven;
         bool borrow = from != PilotId; string key = borrow ? from + "/" + node : ""; if (borrow) { own.Visible = false; for (int i = 1; i < 4; i++) if (_model.GetNodeOrNull<Node3D>($"Main_{i}") is { } n) n.Visible = false; }
         if (key == _donorKey) return; _donorKey = key; if (_donor != null) { _model.RemoveChild(_donor); _donor.QueueFree(); _donor = null; } if (!borrow) return;
         var src = Load(from).Instantiate<Node3D>(); var e = src.GetNode<Node3D>(node); var home = src.GetNode<Node3D>("Engine_Main").Position; var noz = src.GetNodeOrNull<Node3D>(node.Replace("Engine_Main", "Main").Insert(0, "Nozzle_")) ?? src.GetNode<Node3D>("Nozzle_Main");
@@ -146,6 +146,39 @@ public partial class CraftVisual : Node3D
         var step = e.Position - home; if (own.Position.X * home.X < 0) step.X = -step.X; var at = own.Position + step; _donorNozzle = new(at.X + noz.Position.X - e.Position.X, at.Y + noz.Position.Y - e.Position.Y, at.Z + noz.Position.Z - e.Position.Z, noz.Scale.X); _donorTop = at + (top - e.Position); _donorHome = e.Position;
         src.RemoveChild(e); src.Free(); e.Owner = null; e.Name = "Donor"; e.Visible = true; e.Position = at; _model.AddChild(_donor = e); Dress(e, look.EngineFrom == null ? _paint : Coat(from), _lod);
     }
+    // ---------- yard parts on a rival ----------
+    sealed class Bolted { public required string Node; public required Node3D At; public Vector4? Burner, Tip; }
+    readonly Dictionary<PartSlot, Bolted> _bolted = [];
+    /// <summary>Where Seven's pieces sit on each rival, as a shift from their place on Seven's craft. Flip mirrors a piece to the other side first. Second engines and pods line up by their burners instead.</summary>
+    static readonly Dictionary<string, Dictionary<PartSlot, (float x, float y, float z, bool flip)>> Seats = new()
+    {
+        ["vex"] = new() { [PartSlot.Nose] = (0, -.02f, -1.25f, false), [PartSlot.Wing] = (0, .02f, -.05f, false), [PartSlot.Fin] = (-.13f, .08f, .15f, true), [PartSlot.Coil] = (.05f, .12f, -.2f, false), [PartSlot.Rack] = (-.08f, -.06f, 0, true), [PartSlot.Mast] = (0, -.2f, .28f, false) },
+        ["doc"] = new() { [PartSlot.Nose] = (0, 0, -1.2f, false), [PartSlot.Wing] = (0, -.02f, -.05f, false), [PartSlot.Fin] = (0, .22f, .35f, false), [PartSlot.Coil] = (0, .17f, -.2f, false), [PartSlot.Rack] = (-.06f, -.08f, .3f, true), [PartSlot.Mast] = (0, -.02f, -1.45f, false) },
+        ["hob"] = new() { [PartSlot.Nose] = (0, -.04f, -1.35f, false), [PartSlot.Wing] = (0, -.04f, .05f, false), [PartSlot.Fin] = (0, -.16f, .3f, false), [PartSlot.Coil] = (.86f, -.6f, .1f, false), [PartSlot.Rack] = (.05f, -.1f, .35f, true), [PartSlot.Mast] = (0, -.25f, -1.5f, false) },
+        ["silas"] = new() { [PartSlot.Nose] = (0, 0, -.4f, false), [PartSlot.Wing] = (0, .02f, .05f, false), [PartSlot.Fin] = (-.34f, .02f, .75f, false), [PartSlot.Coil] = (.09f, -.05f, .1f, false), [PartSlot.Rack] = (0, .02f, .15f, false), [PartSlot.Mast] = (0, -.12f, .1f, false) },
+        ["latch"] = new() { [PartSlot.Nose] = (0, 0, -.5f, false), [PartSlot.Wing] = (0, .02f, -.5f, false), [PartSlot.Fin] = (0, -.15f, 0, false), [PartSlot.Coil] = (.09f, -.18f, -.35f, false), [PartSlot.Rack] = (-.2f, 0, 0, true), [PartSlot.Mast] = (0, -.28f, .1f, false) },
+        ["quill"] = new() { [PartSlot.Nose] = (0, .02f, -.42f, false), [PartSlot.Wing] = (0, 0, .1f, false), [PartSlot.Fin] = (-.05f, .16f, .35f, false), [PartSlot.Coil] = (-.8f, -.5f, -.4f, false), [PartSlot.Rack] = (0, .55f, .1f, false), [PartSlot.Mast] = (0, .2f, -.8f, false) },
+        ["nan"] = new() { [PartSlot.Nose] = (0, 0, -.55f, false), [PartSlot.Wing] = (0, -.02f, .1f, false), [PartSlot.Fin] = (-.12f, -.08f, .4f, false), [PartSlot.Coil] = (.09f, -.12f, .1f, false), [PartSlot.Rack] = (0, .08f, .35f, false), [PartSlot.Mast] = (0, .3f, -.5f, false) },
+    };
+    /// <summary>Bolts one of Seven's modelled pieces on a rival's craft, or takes it off. Returns the number of the rival's own piece to show: 0 for the usual one, -1 for none.</summary>
+    int Borrow(PartSlot s, int want, bool stripped)
+    {
+        bool mine = want > 0 && _model.GetNodeOrNull(NodeName(s, want)) != null, robbed = want == 0 && stripped && PartList.Signature(PilotId)?.Slot == s && s is not (PartSlot.Pod or PartSlot.Mast);
+        string node = mine || want == 0 && !robbed ? "" : NodeName(s, want); if (_bolted.TryGetValue(s, out var old)) { if (old.Node == node) return -1; _model.RemoveChild(old.At); old.At.QueueFree(); _bolted.Remove(s); }
+        if (node == "") return want == 0 && stripped && PartList.Signature(PilotId)?.Slot == s && s == PartSlot.Mast ? -1 : want;
+        var src = Load(MetaRules.Seven).Instantiate<Node3D>(); if (src.GetNodeOrNull<Node3D>(node) is not { } e) { src.Free(); return 0; }
+        Transform3D seat; Vector4? burner = null, tip = null;
+        if (s is PartSlot.Second or PartSlot.Pod)
+        {
+            var from = src.GetNode<Node3D>("Nozzle_" + s).Position; var to = _model.GetNode<Node3D>("Nozzle_" + s).Position; bool flip = from.X * to.X < 0;
+            seat = Seat(to.X - (flip ? -from.X : from.X), to.Y - from.Y, to.Z - from.Z, flip); var n = src.GetNodeOrNull<Node3D>($"Nozzle_{s}_{want}") ?? src.GetNode<Node3D>("Nozzle_" + s); var at = seat * n.Position; burner = new(at.X, at.Y, at.Z, n.Scale.X);
+        }
+        else { var (x, y, z, flip) = Seats[PilotId][s]; seat = Seat(x, y, z, flip); }
+        if (s == PartSlot.Mast && src.GetNodeOrNull<Node3D>($"Mast_Tip_{want}") is { } top) { var at = seat * top.Position; tip = new(at.X, at.Y, at.Z, 1); }
+        src.RemoveChild(e); src.Free(); e.Owner = null; e.Visible = true; var hold = new Node3D { Name = "Bolted_" + s, Transform = seat }; hold.AddChild(e); _model.AddChild(hold);
+        Dress(e, Owners.TryGetValue(node, out var who) && who != PilotId ? Coat(who) : _paint, _lod); _bolted[s] = new() { Node = node, At = hold, Burner = burner, Tip = tip }; return -1;
+        static Transform3D Seat(float x, float y, float z, bool flip) => new(flip ? Basis.FromScale(new(-1, 1, 1)) : Basis.Identity, new(x, y, z));
+    }
     Vector4 _donorNozzle; Vector3 _donorTop, _donorHome;
     static Vector3 Beside(Vector3 a, Vector3 b, Vector3 to) => Math.Abs(a.X - to.X) < Math.Abs(b.X - to.X) ? a : b;
     /// <summary>Moves burners, air brake hinges, fans and the mast tip to the fitted parts.</summary>
@@ -153,11 +186,12 @@ public partial class CraftVisual : Node3D
     {
         Node3D? Mark(string name, int i) => _model.GetNodeOrNull<Node3D>($"{name}_{i}") ?? _model.GetNodeOrNull<Node3D>(name); static Vector4 Burner(Node3D n) => new(n.Position.X, n.Position.Y, n.Position.Z, n.Scale.X);
         Nozzles[0] = _donor != null ? _donorNozzle : Burner(Mark("Nozzle_Main", look.Main)!); Nozzles[1] = Burner(Mark("Nozzle_Second", look.Second)!); Nozzles[2] = Burner(Mark("Nozzle_Pod", look.Pod)!);
+        if (_bolted.TryGetValue(PartSlot.Second, out var b2) && b2.Burner is { } n2) Nozzles[1] = n2; if (_bolted.TryGetValue(PartSlot.Pod, out var b3) && b3.Burner is { } n3) Nozzles[2] = n3;
         var l = _model.GetNodeOrNull<Node3D>($"Hinge_L_{look.Main}")?.Position ?? _flapLAt; var r = _model.GetNodeOrNull<Node3D>($"Hinge_R_{look.Second}")?.Position ?? _flapRAt;
         if (_donor != null) { if (Beside(_flapLAt, _flapRAt, _donor.Position) == _flapLAt) l = _donorTop; else r = _donorTop; }
-        if (_flapL != null) _flapL.Position = l; if (_flapR != null) _flapR.Position = r; if (Mark("Mast_Tip", look.Mast) is { } tip) MastTip = tip.Position;
+        if (_flapL != null) _flapL.Position = l; if (_flapR != null) _flapR.Position = r; if (Mark("Mast_Tip", look.Mast) is { } tip) MastTip = tip.Position; if (_bolted.TryGetValue(PartSlot.Mast, out var bm) && bm.Tip is { } mt) MastTip = new(mt.X, mt.Y, mt.Z);
         _fans.Clear(); if ((_donor ?? _model.GetNodeOrNull<Node3D>($"Main_{look.Main}") ?? _model.GetNode<Node3D>("Engine_Main")) is { } e && e.GetChildCount() > 0) _fans.Add((Node3D)e.GetChild(0));
-        if ((_model.GetNodeOrNull<Node3D>($"Second_{look.Second}/Fan") ?? _model.GetNodeOrNull<Node3D>("Fan_Second")) is { } f) _fans.Add(f);
+        if (((_bolted.TryGetValue(PartSlot.Second, out var bs) ? bs.At.GetChild(0).GetNodeOrNull<Node3D>("Fan") : null) ?? _model.GetNodeOrNull<Node3D>($"Second_{look.Second}/Fan") ?? _model.GetNodeOrNull<Node3D>("Second_0/Fan") ?? _model.GetNodeOrNull<Node3D>("Fan_Second")) is { } f) _fans.Add(f);
     }
 
     // ---------- far away ----------
@@ -170,15 +204,16 @@ public partial class CraftVisual : Node3D
     /// <summary>Joins the coarse pieces of whatever is fitted into one mesh, a surface for each owner's paint. Each outfit is built once and kept.</summary>
     void FitFar()
     {
-        if (_far == null) return; var bits = FarBits[PilotId]; var use = new List<(string who, string id, string bit, Vector3 at)>();
-        foreach (var bit in bits.Keys) if (bit == "Hull" || _model.GetNodeOrNull<Node3D>(bit) is { Visible: true }) use.Add((PilotId == MetaRules.Seven ? Owners.GetValueOrDefault(bit, PilotId) : PilotId, PilotId, bit, default));
-        if (_donor != null) { int cut = _donorKey.IndexOf('/'); string from = _donorKey[..cut], bit = _donorKey[(cut + 1)..]; if (FarBits.ContainsKey(from) || Warm(from)) use.Add((Look.EngineFrom ?? PilotId, from, bit, _donor.Position - _donorHome)); }
+        if (_far == null) return; var bits = FarBits[PilotId]; var use = new List<(string who, string id, string bit, Transform3D at)>();
+        foreach (var bit in bits.Keys) if (bit == "Hull" || _model.GetNodeOrNull<Node3D>(bit) is { Visible: true }) use.Add((PilotId == MetaRules.Seven ? Owners.GetValueOrDefault(bit, PilotId) : PilotId, PilotId, bit, Transform3D.Identity));
+        if (_donor != null) { int cut = _donorKey.IndexOf('/'); string from = _donorKey[..cut], bit = _donorKey[(cut + 1)..]; if (FarBits.ContainsKey(from) || Warm(from)) use.Add((Look.EngineFrom ?? PilotId, from, bit, new(Basis.Identity, _donor.Position - _donorHome))); }
+        if (_bolted.Count > 0 && (FarBits.ContainsKey(MetaRules.Seven) || Warm(MetaRules.Seven))) foreach (var b in _bolted.Values) if (FarBits[MetaRules.Seven].ContainsKey(b.Node)) use.Add((Owners.GetValueOrDefault(b.Node, PilotId), MetaRules.Seven, b.Node, b.At.Transform));
         string key = PilotId + "|" + string.Join(',', use.Select(u => u.id + "." + u.bit));
         if (!FarMeshes.TryGetValue(key, out var made)) FarMeshes[key] = made = JoinFar(use);
         _far.Mesh = made.mesh; for (int i = 0; i < made.owners.Length; i++) _far.SetSurfaceOverrideMaterial(i, Coat(made.owners[i]));
     }
     static bool Warm(string id) { var n = Load(id).Instantiate<Node3D>(); StripFar(id, n); n.Free(); return true; }
-    static (ArrayMesh, string[]) JoinFar(List<(string who, string id, string bit, Vector3 at)> use)
+    static (ArrayMesh, string[]) JoinFar(List<(string who, string id, string bit, Transform3D at)> use)
     {
         var mesh = new ArrayMesh(); var owners = new List<string>();
         foreach (var g in use.GroupBy(u => u.who))
@@ -186,9 +221,9 @@ public partial class CraftVisual : Node3D
             var pos = new List<Vector3>(); var nor = new List<Vector3>(); var tan = new List<float>(); var col = new List<Color>(); var uv = new List<Vector2>(); var uv2 = new List<Vector2>(); var ix = new List<int>();
             foreach (var u in g)
             {
-                var a = FarBits[u.id][u.bit].SurfaceGetArrays(0); if (a.Count == 0) continue; int b = pos.Count; foreach (var p in a[(int)Mesh.ArrayType.Vertex].AsVector3Array()) pos.Add(p + u.at);
-                nor.AddRange(a[(int)Mesh.ArrayType.Normal].AsVector3Array()); tan.AddRange(a[(int)Mesh.ArrayType.Tangent].AsFloat32Array()); col.AddRange(a[(int)Mesh.ArrayType.Color].AsColorArray()); uv.AddRange(a[(int)Mesh.ArrayType.TexUV].AsVector2Array()); uv2.AddRange(a[(int)Mesh.ArrayType.TexUV2].AsVector2Array());
-                foreach (int i in a[(int)Mesh.ArrayType.Index].AsInt32Array()) ix.Add(i + b);
+                var a = FarBits[u.id][u.bit].SurfaceGetArrays(0); if (a.Count == 0) continue; int b = pos.Count; foreach (var p in a[(int)Mesh.ArrayType.Vertex].AsVector3Array()) pos.Add(u.at * p);
+                bool flip = u.at.Basis.Determinant() < 0; foreach (var p in a[(int)Mesh.ArrayType.Normal].AsVector3Array()) nor.Add(u.at.Basis * p); var ta = a[(int)Mesh.ArrayType.Tangent].AsFloat32Array(); if (flip) for (int i = 0; i < ta.Length; i++) if (i % 4 is 0 or 3) ta[i] = -ta[i]; tan.AddRange(ta); col.AddRange(a[(int)Mesh.ArrayType.Color].AsColorArray()); uv.AddRange(a[(int)Mesh.ArrayType.TexUV].AsVector2Array()); uv2.AddRange(a[(int)Mesh.ArrayType.TexUV2].AsVector2Array());
+                var ia = a[(int)Mesh.ArrayType.Index].AsInt32Array(); for (int i = 0; i + 2 < ia.Length; i += 3) { ix.Add(ia[i] + b); ix.Add(ia[flip ? i + 2 : i + 1] + b); ix.Add(ia[flip ? i + 1 : i + 2] + b); }
             }
             if (pos.Count == 0) continue; var arr = new Godot.Collections.Array(); arr.Resize((int)Mesh.ArrayType.Max); owners.Add(g.Key);
             arr[(int)Mesh.ArrayType.Vertex] = pos.ToArray(); arr[(int)Mesh.ArrayType.Normal] = nor.ToArray(); arr[(int)Mesh.ArrayType.Tangent] = tan.ToArray(); arr[(int)Mesh.ArrayType.Color] = col.ToArray(); arr[(int)Mesh.ArrayType.TexUV] = uv.ToArray(); arr[(int)Mesh.ArrayType.TexUV2] = uv2.ToArray(); arr[(int)Mesh.ArrayType.Index] = ix.ToArray(); mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arr, null, null, Mesh.ArrayFormat.FlagCompressAttributes); // packed like the imported meshes, so no new shader pipeline is needed in a race

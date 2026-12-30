@@ -49,7 +49,7 @@ public partial class EndingScreen(Front f, Ending e) : Screen
     public override void Closed() => f.Radio.Low = false;
     void Open()
     {
-        if (_p.Count == 0) Plan(); _t = 0; f.Radio.Hush(); if (_n >= _p.Count) { Rebuild(); H.Refresh(); return; } var p = _p[_n]; if (p.Course == "") f.ShowYard(YardShot.Title); else f.ShowPlace(p.Course, p.Shot, [.. p.Craft.Select(id => (id, id == MetaRules.Seven ? Outfit.Seven(f.Career!) : Outfit.Rival(id, f.Career!.Data.Grudges)))], p.At);
+        if (_p.Count == 0) Plan(); _t = 0; f.Radio.Hush(); if (_n >= _p.Count) { Rebuild(); H.Refresh(); return; } var p = _p[_n]; if (p.Course == "") f.ShowYard(YardShot.Title); else f.ShowPlace(p.Course, p.Shot, [.. p.Craft.Select(id => (id, id == MetaRules.Seven ? Outfit.Seven(f.Career!) : Outfit.Rival(id, f.Career!)))], p.At);
         Sound.Ambience(p.Course switch { "" => Sfx.AmbYard, "works1" => Sfx.AmbStorm, "haul" => Sfx.AmbSea, _ => Sfx.AmbCity }, .35f); Rebuild(); _said = p.Who == null;
     }
     internal void Last(int page = 99) { _n = Math.Min(page, _p.Count); Open(); }

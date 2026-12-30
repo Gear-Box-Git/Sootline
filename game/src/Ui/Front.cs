@@ -93,7 +93,7 @@ public partial class Front : Node
     {
         var c = Career!; var course = CourseLibrary.Get(e.CourseId); if (!c.CanEnter(e.Number)) { Hub(); return; }
         Run(e.Name, course.Name + ". " + Describe(e.Mode, e.Class, course, e.Laps), course, Core.Lines.For(Speech.Marl, Moment.Before, e.Number) is { Length: > 0 } l ? $"“{l[0].Text}”  Marl" : course.Blurb,
-            () => { var cfg = c.Build(e, course, c.NextSeed()); return new RaceRequest { Config = cfg, Difficulty = Level, Campaign = c, Watch = c.Watch(cfg), Event = e, Look = Outfit.ForSeason(c, cfg) }; },
+            () => { var cfg = c.Build(e, course, c.NextSeed()); return new RaceRequest { Config = cfg, Difficulty = Level, Campaign = c, Watch = c.Watch(cfg), Event = e, Look = RaceLooks.For(c, cfg) }; },
             (req, o) => { int act = c.Act; var rep = c.Complete(e, o.Rows!, req.Watch!, req.Config); Save(); Dress(); ShowYard(YardShot.Door, true); Sound.PlayMusic(rep.Met ? "victory" : "defeat"); Host.Reset(new TitleScreen(this), new ResultsScreen(this, rep, o, act)); }, () => { });
     }
     /// <summary>After the result page: whoever wants a word gets it first, then the story, then the yard.</summary>
@@ -105,7 +105,7 @@ public partial class Front : Node
     {
         var c = Career!; var d = c.Data.Duel!; var course = CourseLibrary.Get(Modes.DuelCourse(d.CourseId)); int act = c.Act;
         Run("Settle it", $"One lap of {course.Name} against {Speech.Short(d.Rival)}", course, "One lap. The loser hands over a part. Starter parts are never at stake.",
-            () => { var cfg = c.BuildDuel(course, c.NextSeed()); return new RaceRequest { Config = cfg, Difficulty = Level, Campaign = c, Watch = c.Watch(cfg), Look = Outfit.ForSeason(c, cfg) }; },
+            () => { var cfg = c.BuildDuel(course, c.NextSeed()); return new RaceRequest { Config = cfg, Difficulty = Level, Campaign = c, Watch = c.Watch(cfg), Look = RaceLooks.For(c, cfg) }; },
             (req, o) => FinishDuel(c.CompleteDuel(o.Rows, req.Watch)), () => { });
     }
     public void ForfeitDuel() => FinishDuel(Career!.CompleteDuel(null));
