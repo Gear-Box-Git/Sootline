@@ -62,7 +62,7 @@ public static class Tuning
     /// <summary>Metres each pass adds to the fresh rollers and the fresh V behind the skids. The caps bound that sum and the whole surface.</summary>
     public const float WakeFresh = .16f, WakeVee = .3f, FreshCap = 1f, WaveCap = 7f;
     /// <summary>Crest height that wakes work toward while the leader is on lap 1, 2, 3. Each lap drives over what the lap before it built. Troughs are .6 of that deep.</summary>
-    public static readonly float[] RollerHeight = [2.9f, 4.5f, 5f];
+    public static readonly float[] RollerHeight = [2.6f, 4.9f, 5.2f];
     /// <summary>Share of the way there that one pass at racing speed takes the water.</summary>
     public const float RollerTake = .2f;
     /// <summary>How far one pass reaches along and to each side, in metres.</summary>
@@ -72,7 +72,7 @@ public static class Tuning
     /// <summary>Metres between roller crests along the course. Long enough to ride at 80 m/s and to leap from one to the next at 114.</summary>
     public const float RollerLength = 132f;
     /// <summary>Metres between sets of rollers, and how much of the pattern remains in the calm between them.</summary>
-    public const float RollerSets = 700f, RollerCalm = .4f;
+    public const float RollerSets = 700f, RollerCalm = .6f;
     /// <summary>Water within the first distance of a ramp or slipway stays flat. Rollers are full-grown beyond the second.</summary>
     public const float LeeFlat = 40f, LeeFull = 130f;
     /// <summary>Share of a roller's height left just before a long wreck, and in a tight bend.</summary>

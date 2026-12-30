@@ -253,7 +253,7 @@ public sealed partial class RaceSim
         for (int i = 0; i < n; i++)
         {
             float bend = 0; for (int j = -reach; j <= reach; j++) bend += MathF.Abs(m.Samples[m.Closed ? (i + j + n) % n : Math.Clamp(i + j, 0, n - 1)].Curvature);
-            _bendLee[i] = MathX.Lerp(1, Tuning.BendLee, MathX.SmoothStep(.0025f, .0062f, bend / (2 * reach + 1)));
+            _bendLee[i] = MathX.Lerp(1, Tuning.BendLee, MathX.SmoothStep(.0032f, .0068f, bend / (2 * reach + 1)));
         }
         foreach (var r in Course.Routes) for (int i = 1; i < r.Samples.Length; i++)
                 if (r.Samples[i].Kind != r.Samples[i - 1].Kind && (r.Samples[i].Kind, r.Samples[i - 1].Kind) is (SurfaceKind.Road, SurfaceKind.Water) or (SurfaceKind.Water, SurfaceKind.Road)) _lee.Add(new(r.Samples[i].Pos.X, r.Samples[i].Pos.Z));
