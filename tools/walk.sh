@@ -22,12 +22,16 @@ one() {
     # A second copy of the game must not reach the title.
     second) mkdir -p "$OUT/second/Sootline"; LIMIT=60 flock "$OUT/second/Sootline/running.lock" bash -c 'play second second leave --real'
       grep -q "told: Sootline is already running" "$OUT/second.log" && ! ls "$OUT/second/Sootline/saves/"*.json >/dev/null 2>&1 && echo "walk passed second: it closed itself" >>"$OUT/second.log" ;;
+    # Three games on one machine find each other and race, in real time because the network does. All of them must have seen the same tables.
+    net) live() { XDG_DATA_HOME="$OUT/net-$1" timeout 400 godot --headless --verbose --max-fps 60 --path game -- --quality 0 --walk net --people 3 --name "$1" "${@:2}" >"$OUT/net-$1.log" 2>&1; }
+      live Ann --role host & live Bob --role join --pilot vex & live Cy --role join & wait
+      for n in Bob Cy; do diff <(grep -E "walk (table|at the end|duel:)" "$OUT/net-Ann.log") <(grep -E "walk (table|at the end|duel:)" "$OUT/net-$n.log") >/dev/null || echo "walk FAILED net: $n saw another table than Ann" >>"$OUT/net-$n.log"; done ;;
     controls) play controls controls party --party controls ;;
     *) play "$1" "$1" "$1" ;;
   esac
 }
 export -f play one; export OUT LIMIT
-[ $# -gt 0 ] || set -- tour duels retry broken trial modes practice paint files badkeys settings leave rough clean average reformed poor two party2 party3 party4 controls join acts held second
+[ $# -gt 0 ] || set -- tour duels retry broken trial modes practice paint files badkeys settings leave rough clean average reformed poor two party2 party3 party4 controls join acts held second net
 printf '%s\n' "$@" | xargs -P "$JOBS" -I{} bash -c 'one {}'
 bad=0
 for f in "$OUT"/*.log; do

@@ -2,6 +2,15 @@
 
 Read this first when resuming. Newest at the top.
 
+## 2026-12-30, network play (branch `claude/project-thread-6ugsfd`, for the release after 1.0.0)
+- Up to eight people race on machines of their own. Games on the same network appear by themselves. Friends elsewhere join with a code. A whole party night works: points, debts, bets, duels, borrowed parts.
+- How it works: `ARCHITECTURE.md`, Playing on several machines.
+- Tested here: races with up to 7 guests, 2 to 110 ms delay one way and 5% loss. Every machine ends with the same race and the same table. Real copies of the game find each other and race in `tools/walk.sh net`.
+- The host sends about 140 kB a second with seven guests. A guest sends 4 to 21 kB.
+- Open: never played between two houses. Opening a router and asking a STUN server need a real router. Both were tested against made-up ones only.
+- Open: Windows asks about the firewall when a game is hosted for the first time. Nobody has seen that yet.
+- Open: never tried between two different processors. The host repairs differences, and a test makes some on purpose.
+
 ## 2026-12-30
 - All work is merged. 459 rule tests pass, all 24 automatic playthroughs pass, and the Windows download runs on a clean cloud PC, folder names beyond ASCII included.
 - Two fresh audits of 1.0.0-rc.1 found three serious faults. All are fixed, and the walks now cover them. A save that another program held for a moment is opened later and never written over. Leaving a party duel leads back to its page, which answers again. The ending pictures stand on a calm sea, not under a hill of water.

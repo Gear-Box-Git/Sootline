@@ -150,3 +150,11 @@
 | 2026-12-30 | Pictures of a place show the sea without its hills | The hills hid the craft in two endings. |
 | 2026-12-30 | A second copy of the game says so and closes | Two would write over each other's saves without a word. |
 | 2026-12-30 | A file another program holds is left alone for the whole run, settings and controls too | A locked file is not a damaged one. |
+| 2026-12-30 | Network play: the host is right, guests run ahead and are corrected. No lockstep | Lockstep would make everyone wait for the slowest line. A race tick costs microseconds, so running it again is free. |
+| 2026-12-30 | No server of our own. A code holds the host's address, and routers are asked to open | A server costs money and needs care for years. The price: some routers cannot be passed. The game says so and names ways round it. |
+| 2026-12-30 | A public STUN server is asked only after the host opens the game to the internet, or when someone joins by an internet code. The host is told first | The game collects no data, and nobody should find out later that something left the house. |
+| 2026-12-30 | Our own small transport over UDP, not Godot's | The rules and the network can be tested together without the engine, with made-up delay and routers. |
+| 2026-12-30 | One driver for each machine in a network game, up to eight | Everybody has a whole screen. Split screen over the network would double the cases to test. |
+| 2026-12-30 | A race with others does not stop for a menu, a lost pad or another window. The computer drives meanwhile | One person must not be able to hold seven others up. |
+| 2026-12-30 | Whoever comes late watches and drives in the next race. Whoever drops out gets their craft, points and debts back under the same name | Lines break. An evening should not. |
+| 2026-12-30 | No chat. Names are at most twelve letters | The game is for ages 12 and up, and nobody would watch over a chat. |

@@ -2,7 +2,7 @@
 
 **Race patched-up cargo craft through a dying industrial city, and settle every score you start.**
 
-Sootline is a third-person combat hover racer for Windows. Eight craft, three laps, about three minutes. One to four players share one screen. It plays offline, needs no account and collects no data.
+Sootline is a third-person combat hover racer for Windows. Eight craft, three laps, about three minutes. One to four players share one screen, or up to eight race over a network. It needs no account and collects no data.
 
 **[Download the newest release](https://github.com/Gear-Box-Git/Sootline/releases/latest)** or see [all releases](https://github.com/Gear-Box-Git/Sootline/releases), with candidates for testing. Unpack the zip and start `Sootline.exe`. The game is not signed, so Windows may show a notice first. The `README.txt` in the zip explains it, and lists the controls.
 

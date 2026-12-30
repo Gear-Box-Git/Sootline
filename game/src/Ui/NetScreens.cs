@@ -17,7 +17,7 @@ public partial class NetScreen(Front f) : Screen
         }
         if (games.Count == 0) found.AddChild(Panel(Para(f.Net.Finder == null ? "The network cannot be searched just now. A code or an address still works." : "Looking for games on this network. Nothing yet. If a friend has one open, check that both of you are on the same network and that the firewall lets Sootline through.", Ui.Small + 2, null, w - 56)));
         var v = Col(16, found, new PlateButton("Host a game", f.Net.Open) { Note = "Others on this network see it at once. For friends elsewhere you get a code.", Wide = true, First = games.Count == 0, Hint = "Open", CustomMinimumSize = new(w, 0) },
-            new PlateButton("Join with a code", () => H.Go(new NameScreen("Code or address", "", 24, Dial, true))) { Note = "For friends in another house, or when a game does not show up.", Wide = true, CustomMinimumSize = new(w, 0) },
+            new PlateButton("Join with a code", () => H.Go(new NameScreen("Code or address", "", 24, Dial, true))) { Note = "For friends elsewhere. A public server is then asked how the internet sees you.", Wide = true, CustomMinimumSize = new(w, 0) },
             Panel(new PanelRow("Your name", SettingsFile.NetName, () => H.Go(new NameScreen("What do they call you?", SettingsFile.NetName, Names.Longest, s => { SettingsFile.NetName = Names.Clean(s); SettingsFile.Save(); }))) { MinWide = w - 20, Hint = "Change" }, 10, 8));
         AddChild(At(new ScrollBox(v), 0, 0, 0, 1, Edge, Top + 16, Edge + w + 14, -Foot));
     }
