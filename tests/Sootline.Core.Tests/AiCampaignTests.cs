@@ -93,9 +93,28 @@ public class CombatEventTests
                     if (e.Kind == Ev.RocketHit && e.Value < .5f && !warned.Contains((e.C, e.B))) wrong++;
                 }
             });
-            return seen > 5 ? wrong : 99;
+            return (wrong, seen);
         });
-        Assert.All(bad, b => Assert.Equal(0, b));
+        Assert.All(bad, b => Assert.Equal(0, b.wrong)); Assert.True(bad.Sum(b => b.seen) > 60);
+    }
+
+    /// <summary>A slug is fired at a craft far ahead. Someone else is in the way, or comes into it. Person or rival, they are told in time and the one behind them is not hit.</summary>
+    [Theory] [InlineData(0, 0)] [InlineData(0, -1)] [InlineData(7, 0)] [InlineData(7, -1)]
+    public void WhoeverIsInThePathIsWarned(float from, int player)
+    {
+        var sim = new RaceSim(new RaceConfig { Course = TestCourses.Get("stacks1"), Countdown = 0, Entrants = [new() { PilotId = "a" }, new() { PilotId = "b" }, new() { PilotId = "c", Player = player }] }); sim.Tick(new CraftInput[3]);
+        // The straightest 400 m of the lap, so that nobody is hidden by a bend.
+        var road = sim.Course.Main; float start = Enumerable.Range(5, (int)(road.Length / 20) - 30).Select(i => i * 20f).MinBy(s => Enumerable.Range(1, 8).Sum(k => 1 - System.Numerics.Vector3.Dot(road.At(s).Fwd, road.At(s + k * 50).Fwd)));
+        sim.Put(0, start).TryLoad(PadKind.Slug); sim.Put(1, start + 85); sim.Put(2, start + 70, from);
+        var log = sim.Go(2.5f, (i, x) => x with { Fire = i == 0 }, () => { sim.Craft[2].Vel -= sim.Course.Main.At(sim.Craft[2].S).Right * (sim.Craft[2].Lat > 0 && from > 0 ? 1.2f : 0); return false; }, i => 0);
+        Assert.Equal(1, log.First(x => x.e.Kind == Ev.Fired).e.B is 1 or 2 ? 1 : 0); var hit = log.Find(x => x.e.Kind == Ev.RocketHit); Assert.True(hit.e.B == 2, $"hit {hit.e.B}");
+        var told = log.Where(x => x.e.Kind == Ev.Warning && x.e.B == 2).ToList(); Assert.Single(told); Assert.InRange(hit.t - told[0].t, .4f, Tuning.WarnTime + .1f);
+    }
+
+    [Fact] public void ARocketSlidesPastWhoeverIsBesideTheRail()
+    {
+        var sim = Bench.Sim("stacks1", 3); sim.Put(0, 3700).TryLoad(PadKind.Hound); sim.Put(1, 3760); sim.Put(2, 3702, 3.4f);
+        var log = sim.Go(2.5f, (i, x) => x with { Fire = i == 0 }, lane: i => i == 2 ? 3.4f : 0); Assert.Equal(1, log.Find(x => x.e.Kind == Ev.RocketHit).e.B);
     }
 
     [Theory] [InlineData(true)] [InlineData(false)]

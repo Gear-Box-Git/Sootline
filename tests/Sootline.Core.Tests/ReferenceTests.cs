@@ -25,6 +25,9 @@ public class ReferenceTests
             var own = parts.Where(p => !p.Essential && !(slot == PartSlot.Main && p.Signature != null)).ToArray(); Assert.Equal(own.Length, own.Select(p => map[p.Look]).Distinct().Count());
             foreach (var p in own) { int n = map[p.Look]; Assert.True(n > 0, p.Look); foreach (var pre in new[] { "", "Far_" }) Assert.True(glb.Contains($"\"name\":\"{pre}{slot}_{n}\""), $"{p.Look}: no {pre}{slot}_{n} in seven.glb"); }
         }
+        // Rivals: the pieces a duel can take must come off, and the rest must make way for bolted ones.
+        foreach (var (who, nodes) in new[] { ("vex", "Second_0 Pod_0 Wing_0 Fin_0"), ("doc", "Own_Coil Second_0 Pod_0 Wing_0 Fin_0"), ("hob", "Second_0 Pod_0 Wing_0"), ("silas", "Second_0 Pod_0 Wing_0"), ("latch", "Nose_1 Second_0 Pod_0"), ("quill", "Own_Mast Second_0 Pod_0 Wing_0"), ("nan", "Second_0 Pod_0") })
+        { string own = System.Text.Encoding.Latin1.GetString(File.ReadAllBytes(Path.Combine(Root(), $"game/assets/models/craft/{who}.glb"))); foreach (var n in nodes.Split(' ')) foreach (var pre in new[] { "", "Far_" }) Assert.True(own.Contains($"\"name\":\"{pre}{n}\""), $"no {pre}{n} in {who}.glb"); }
     }
     [Fact] public void EveryPilotHasACraftAPortraitAnEngineAndAVoice()
     {

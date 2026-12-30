@@ -72,6 +72,22 @@ public class MetaSeasonTests
         var c = new Campaign(new()); var cfg = c.Build(c.Event(7), Road, 5); Assert.Equal(["hob", "seven"], cfg.Entrants.Where(e => e.Team == 0).Select(e => e.PilotId).Order()); Assert.All(cfg.Entrants.GroupBy(e => e.Team), g => Assert.Equal(2, g.Count())); Assert.Equal("seven", cfg.Entrants[5].PilotId);
     }
 
+    [Fact] public void EveryoneDrivesThePartsTheyShow()
+    {
+        var c = new Campaign(new()); c.Garage.Owned.AddRange(["main.vex", "wing.broad"]); c.Garage.TryFit("wing.broad"); c.Garage.RivalLost["vex"] = ["main.vex"]; c.Garage.RivalWon["nan"] = ["coil.triple"];
+        foreach (var e in SeasonPlan.Events)
+            foreach (var x in c.Build(e, Road, 3).Entrants)
+            {
+                Assert.Equal(Enum.GetValues<PartSlot>().Length, x.Parts!.Length); Assert.Equal(PartList.Stats(x.Parts.Select(PartList.Get)), x.Stats);
+                if (x.PilotId == "vex") Assert.DoesNotContain("main.vex", x.Parts); else if (x.PilotId == "nan") Assert.Contains("coil.triple", x.Parts); else if (x.PilotId == "seven") Assert.Contains("wing.broad", x.Parts); else Assert.Contains(PartList.Signature(x.PilotId).Id, x.Parts);
+            }
+    }
+    [Fact] public void APartWonInADuelIsGoneFromTheirCraftUntilItIsGivenBack()
+    {
+        var c = Feud(); string[] Vex() => c.Build(c.Event(1), Road, 3).Entrants.First(x => x.PilotId == "vex").Parts!; Assert.Contains("main.vex", c.BuildDuel(Road, 1).Entrants[0].Parts!);
+        c.CompleteDuel(DuelRows("vex", 1, 2)); Assert.DoesNotContain("main.vex", Vex()); c.Decide(PartChoice.Return); Assert.Contains("main.vex", Vex());
+    }
+
     [Fact] public void FeudAtFourInterruptsTheSeason()
     {
         var c = Feud(); Assert.False(c.CanEnter(1)); var d = c.Data.Duel!; Assert.Equal("main.vex", d.RivalStake); Assert.Null(d.SevenStake); var cfg = c.BuildDuel(Road, 1); Assert.Equal((RaceMode.Duel, 1, 2), (cfg.Mode, cfg.Laps, cfg.Entrants.Length));

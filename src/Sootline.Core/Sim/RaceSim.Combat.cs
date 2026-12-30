@@ -137,7 +137,7 @@ public sealed partial class RaceSim
         }
     }
     /// <summary>
-    /// Works out who this rocket can really meet and warns each of them, whoever it was meant for. Every craft is carried forward along its own bend to the
+    /// Works out who this rocket can really meet and warns each of them, whoever it was meant for. Every craft is carried forward along its own road to the
     /// moment the rocket draws level. Those whose gap could be small enough are in its path, up to the first one it cannot miss: that one stops it.
     /// </summary>
     void FindThreatened(Rocket r, Vector3 dir, float speed)
@@ -150,9 +150,11 @@ public sealed partial class RaceSim
             var to = o.Pos - r.Pos; float ahead = Vector3.Dot(to, dir), u = speed - Vector3.Dot(o.Vel, dir), top = u + MathF.Max(0, r.Top - speed);
             if (ahead < -Tuning.RocketHitRadius || top < 5) continue;
             float t = Flight.Time(ahead - 2.5f, MathF.Max(1, u), MathF.Max(5, top), r.Burn); if (t >= (hound ? stop : Tuning.SlugLook)) continue;
-            var f = Course.Routes[o.RouteId].At(o.S); float v = Vector3.Dot(o.Vel, f.Fwd);
+            // Where it will be then: that much farther along its road, and as far across as its sideways speed takes it.
+            var road = Course.Routes[o.RouteId]; var f = road.At(o.S); float v = Vector3.Dot(o.Vel, f.Fwd), side = Vector3.Dot(o.Vel, f.Right), far = o.S + v * t;
+            var g = road.Closed || far < road.Length ? road.At(far) : f; var there = (road.Closed || far < road.Length ? g.Pos + g.Right * o.Lat : o.Pos + f.Fwd * (v * t)) + g.Right * (side * t) - r.Pos;
             // Rockets hug the surface, so only the sideways gap counts.
-            var there = to + o.Vel * t + f.Right * (.5f * f.Curvature * v * v * t * t); float miss = MathF.Abs(Vector3.Dot(there, MathX.SafeNormalize(Vector3.Cross(dir, f.Up), f.Right)));
+            float miss = MathF.Abs(Vector3.Dot(there, MathX.SafeNormalize(Vector3.Cross(dir, f.Up), f.Right)));
             // The farther off, the less sure, so the net is wider then. Whoever was in it stays a little longer, or the ring would flicker.
             if (miss > Tuning.RocketHitRadius + Tuning.ThreatSpread * t + (before < Rocket.Never ? 1 : 0)) continue;
             r.Impact[i] = t; if (miss < Tuning.RocketHitRadius - 1 && t < stop) stop = t;

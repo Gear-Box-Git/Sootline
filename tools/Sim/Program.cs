@@ -16,6 +16,7 @@ sootsim threat [--races N] [--courses ..] [--class ..]   seconds a victim gets b
 sootsim spots  [course] [class] [--races N] [--where metres]   where craft hit things, stand still or need rescue, in 50 m steps. --where prints each case near there
 sootsim who    [--races N] [--courses ..] [--class ..] [--grudges]   what sets the seven rivals apart, seen from outside, and a blind test
 sootsim season [--seasons N] [--difficulty ..] [--style all|average|rough|clean|reformed|good]   whole seasons through real races
+sootsim goals  [--races N] [--difficulty ..|all] [--levels .1,.2] [--style a,b] [--events 1,2]   how often each place comes up in every season event, as CSV
 sootsim duels  [--races N] [--difficulty ..] [--style average|good|..]   one duel against each rival at each event of the season
 sootsim nights [--races N] [--cases N] [--class ..] [--threads N]   whole party evenings for 2, 3 and 4 players: how often a race leads to a duel
 sootsim fuzz  [--cases N] [--from K] [--seed S] [--courses all|test|id,id] [--threads N]   bad driving, broken input and bad luck; every tick is checked. --cases 1 --from K repeats one case
@@ -181,6 +182,22 @@ switch (args[0])
             Console.WriteLine($"Duels won by {st.Name} hands on {opt.Difficulty}, %, {n} each.\n\n| Event |" + string.Concat(ids.Select(i => $" {i} |")) + " All |\n|---|" + string.Concat(ids.Select(_ => "--:|")) + "--:|");
             for (int e = 0; e < ev.Length; e++) Console.WriteLine($"| {ev[e].Number} {ev[e].Name} |" + string.Concat(ids.Select((_, w) => $" {won[e, w] * 100 / n} |")) + $" {Enumerable.Range(0, ids.Length).Sum(w => won[e, w]) * 100 / (n * ids.Length)} |");
             Console.WriteLine("| All |" + string.Concat(ids.Select((_, w) => $" {Enumerable.Range(0, ev.Length).Sum(e => won[e, w]) * 100 / (n * ev.Length)} |")) + $" {won.Cast<int>().Sum() * 100 / (n * won.Length)} |\n\nMean gap at the line {gap / (n * won.Length):F1} s, under a second {near * 100 / (n * won.Length):F0}%."); return 0;
+        }
+    case "goals":
+        {
+            // Where each kind of player comes in every event of the season, over a range of rival levels, with the parts a fourth place on every night would have paid for.
+            int n = int.Parse(Opt("races") ?? "24"); var hands = (Opt("style") ?? "beginner,average,good").Split(',').Select(SeasonRunner.Style).ToArray(); var only = Opt("events")?.Split(',').Select(int.Parse).ToArray(); var ev = SeasonPlan.Events.Where(e => only?.Contains(e.Number) ?? true).ToArray();
+            float[] at = Opt("levels") is { } lv ? [.. lv.Split(',').Select(float.Parse)] : []; int cols = at.Length > 0 ? at.Length : levels.Length; var got = new int[ev.Length, hands.Length, cols, 9]; var over = new List<float>[ev.Length, hands.Length]; for (int e = 0; e < ev.Length; e++) for (int h = 0; h < hands.Length; h++) over[e, h] = [];
+            Parallel.ForEach(from e in Enumerable.Range(0, ev.Length) from h in Enumerable.Range(0, hands.Length) from k in Enumerable.Range(0, cols) from r in Enumerable.Range(0, n) where !ev[e].Solo || k == 0 select (e, h, k, r), new ParallelOptions { MaxDegreeOfParallelism = threads }, j =>
+            {
+                var e = ev[j.e]; var c = new Campaign(new ProfileSave { RacesStarted = (int)seed * 1000 + j.r * 20 + j.e }); foreach (var x in SeasonPlan.Events.TakeWhile(x => x.Number < e.Number)) { c.Data.Events[x.Number.ToString()] = new() { Done = true }; c.Garage.Scrap += (int)(MetaRules.ActPurse[x.Act - 1] * MetaRules.PlaceShare[3]); SeasonRunner.Shop(c); }
+                var d = at.Length > 0 ? opt.Difficulty : levels[j.k]; float skill = at.Length > 0 ? (at[j.k] - RivalProfile.Level(0, d)) / (RivalProfile.Level(1, d) - RivalProfile.Level(0, d)) : e.RivalSkill;
+                var course = CourseLibrary.Get(e.CourseId); var cfg = c.Build(e, course, c.NextSeed()); var w = c.Watch(cfg); var sim = SeasonRunner.Race(cfg, w, c, skill, d, hands[j.h]); var rows = sim.Results(); float need = SeasonPlan.NeededTime(e, course.LapLength, sim.Laps, 0); var rep = c.Complete(e, rows, w, cfg);
+                lock (got) { got[j.e, j.h, j.k, e.Solo ? rep.Met ? 1 : 8 : rep.Place]++; if (e.Solo) over[j.e, j.h].Add(rows[0].Time / need); }
+            });
+            Console.WriteLine("event,hands," + (at.Length > 0 ? "level" : "difficulty") + ",p1,p2,p3,p4,p5,p6,p7,p8");
+            for (int e = 0; e < ev.Length; e++) for (int h = 0; h < hands.Length; h++) for (int k = 0; k < (ev[e].Solo ? 1 : cols); k++) Console.WriteLine($"{ev[e].Number},{hands[h].Name},{(at.Length > 0 ? at[k].ToString() : levels[k].ToString())}," + string.Join(",", Enumerable.Range(1, 8).Select(p => got[e, h, k, p])) + (ev[e].Solo ? $" time over target {over[e, h].Average():F3}, worst {over[e, h].Max():F3}" : ""));
+            return 0;
         }
     case "season":
         {
