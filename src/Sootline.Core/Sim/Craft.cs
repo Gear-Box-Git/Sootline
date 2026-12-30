@@ -9,6 +9,18 @@ public struct CraftInput
     public float Steer;
     public float Accel, Brake, AirLeft, AirRight;
     public bool Turbo, Fire, Shield, Slam, LookBack;
+
+    /// <summary>Rounded to what six bytes can hold. In a network race every craft drives by the rounded input, so all machines use the very same numbers.</summary>
+    public readonly CraftInput Rounded() { var io = this; byte a = Pack(Steer, 127, 127), b = Pack(Accel, 255, 0), c = Pack(Brake, 255, 0), d = Pack(AirLeft, 255, 0), e = Pack(AirRight, 255, 0); io.Unpack(a, b, c, d, e); return io; }
+    static byte Pack(float v, float k, float zero) => float.IsNaN(v) ? (byte)zero : (byte)Math.Clamp(MathF.Round(v * k + zero), 0, zero > 0 ? 254 : 255);
+    void Unpack(byte a, byte b, byte c, byte d, byte e) { Steer = (Math.Min(a, (byte)254) - 127) / 127f; Accel = b / 255f; Brake = c / 255f; AirLeft = d / 255f; AirRight = e / 255f; }
+    /// <summary>Six bytes, both ways.</summary>
+    public void Sync(StateIo io)
+    {
+        byte a = Pack(Steer, 127, 127), b = Pack(Accel, 255, 0), c = Pack(Brake, 255, 0), d = Pack(AirLeft, 255, 0), e = Pack(AirRight, 255, 0), f = (byte)((Turbo ? 1 : 0) | (Fire ? 2 : 0) | (Shield ? 4 : 0) | (Slam ? 8 : 0) | (LookBack ? 16 : 0));
+        io.Y(ref a); io.Y(ref b); io.Y(ref c); io.Y(ref d); io.Y(ref e); io.Y(ref f); if (!io.Reading) return;
+        Unpack(a, b, c, d, e); Turbo = (f & 1) != 0; Fire = (f & 2) != 0; Shield = (f & 4) != 0; Slam = (f & 8) != 0; LookBack = (f & 16) != 0;
+    }
 }
 
 public enum CraftState : byte { Racing, Spinning, Wrecked, Resetting, Finished, Eliminated,
@@ -16,13 +28,13 @@ public enum CraftState : byte { Racing, Spinning, Wrecked, Resetting, Finished, 
     Waiting }
 
 /// <summary>Full simulation state of one craft. Presentation reads it and never writes it.</summary>
-public sealed class Craft
+public sealed partial class Craft
 {
     public required int Index { get; init; }
     /// <summary>Pilot id such as "seven" or "vex".</summary>
     public required string PilotId { get; init; }
     public required CraftStats Stats { get; init; }
-    /// <summary>Local player number 0-3, or -1 for a computer pilot.</summary>
+    /// <summary>Player number, or -1 for a computer pilot. 0 to 3 on one screen, up to 7 over a network.</summary>
     public int Player { get; init; } = -1;
     public int Team { get; init; } = -1;
     public bool HasMast { get; init; }
@@ -89,7 +101,7 @@ public sealed class Craft
     internal bool SlamEdge() { bool e = Input.Slam && !_slamPrev; _slamPrev = Input.Slam; return e; }
 }
 
-public sealed class Rocket(int craft)
+public sealed partial class Rocket(int craft)
 {
     public int Id; public PadKind Kind; public int Owner; public bool Reflected;
     /// <summary>The craft it is likeliest to meet, or -1. It can change in flight, and need not be the one it was fired at.</summary>

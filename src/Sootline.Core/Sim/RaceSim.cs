@@ -29,13 +29,14 @@ public sealed partial class RaceSim
     int _finished, _nextRocket; float _overTimer = -1;
     readonly float _raceLength;
 
-    public RaceSim(RaceConfig cfg)
+    public RaceSim(RaceConfig cfg) : this(cfg, null) { }
+    RaceSim(RaceConfig cfg, WaterField? lender)
     {
         Config = cfg; Course = cfg.Course; Rng = new Rng(cfg.Seed);
         Laps = Course.Main.Closed ? (cfg.Laps > 0 ? cfg.Laps : Course.Laps) : 1;
         TopSpeed = Tuning.ClassSpeed[(int)cfg.Class];
         _raceLength = Course.Main.Closed ? Course.LapLength * Laps : Course.LapLength - StartLine - Course.Runoff;
-        if (Course.Water != null) { Water = new WaterField(Course.Water); FindLee(); if (!Course.Main.Closed) LayOldSea(); }
+        if (Course.Water != null) { Water = lender?.Lend(Course.Water) ?? new WaterField(Course.Water); FindLee(); if (!Course.Main.Closed) LayOldSea(); }
         PadTimers = new float[Course.Pads.Length];
         Craft = new Craft[cfg.Entrants.Length]; Order = new int[Craft.Length];
         for (int i = 0; i < Craft.Length; i++) { Craft[i] = OnGrid(i); Order[i] = i; }

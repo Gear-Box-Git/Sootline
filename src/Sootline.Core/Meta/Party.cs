@@ -18,9 +18,11 @@ public sealed class CrewsSave
 public sealed record Seat(string Id, string Name, string Pilot);
 public sealed record PendingPartyDuel(string Owed, string Debtor, int Marks, string Reason);
 
-/// <summary>One evening on the sofa: races, table, debts, duels, bets and borrowed parts. Never touches a solo save.</summary>
-public sealed class PartySession
+/// <summary>One evening together: races, table, debts, duels, bets and borrowed parts. Never touches a solo save.</summary>
+public sealed partial class PartySession
 {
+    /// <summary>Four people fit one screen. Over a network everybody has a screen of their own, so the grid is the limit.</summary>
+    public const int OnOneScreen = 4, OverNetwork = 8;
     sealed class Lent { public required string Part; public required string Owner; public required string Holder; public int Stamp; }
     readonly Seat[] _seats; readonly DebtBook _book; readonly List<Lent> _parts = []; readonly HashSet<string> _fullTurbo = []; readonly Dictionary<string, string> _bets = [];
     readonly Crew? _crew; readonly string[] _all; int _stamp, _rest; ulong _seed; RaceConfig? _cfg; string[] _order = [];
@@ -29,10 +31,10 @@ public sealed class PartySession
     public PendingPartyDuel? Duel { get; private set; }
     public DebtBook Book => _book; public IReadOnlyList<Seat> Seats => _seats;
 
-    /// <summary>Two to four seats, each with their own craft. Pass a crew to load and keep its debts.</summary>
-    public PartySession(IReadOnlyList<Seat> seats, ulong seed, Crew? crew = null)
+    /// <summary>Two seats or more, each with their own craft. Pass a crew to load and keep its debts.</summary>
+    public PartySession(IReadOnlyList<Seat> seats, ulong seed, Crew? crew = null, int most = OnOneScreen)
     {
-        if (seats.Count is < 2 or > 4 || seats.Select(s => s.Pilot).Distinct().Count() != seats.Count || seats.Select(s => s.Id).Distinct().Count() != seats.Count) throw new ArgumentException("Two to four players, each with their own craft.");
+        if (seats.Count < 2 || seats.Count > most || seats.Select(s => s.Pilot).Distinct().Count() != seats.Count || seats.Select(s => s.Id).Distinct().Count() != seats.Count) throw new ArgumentException($"Two to {most} players, each with their own craft.");
         _seats = [.. seats]; _seed = seed; _crew = crew; _book = crew?.Book ?? new(); if (crew != null) crew.Nights++;
         _all = [.. seats.Select(s => s.Id), .. Pilots.All.Select(p => p.Id).Where(p => seats.All(s => s.Pilot != p))];
         foreach (var id in _all) _parts.Add(new() { Part = Modes.HousePart(PilotOf(id)).Id, Owner = id, Holder = id });
