@@ -68,12 +68,12 @@ public partial class HudCorners : Control
         var m = _h.M; var z = _h.Size; float k = 1 + (Settings.TextScale - 1) * .5f; void At(float x, float y, float w, float h) => b.DrawTextureRect(_soft, new(x - w * k, y - h * k, w * k * 2, h * k * 2), false);
         if (!_h.Compact) At(0, 0, m.Place * 3.2f, m.Place * 2.3f); At(z.X, 0, m.Lap * 11, m.Lap * 5); At(0, z.Y, m.Pitch * 25, m.Row * 6.5f + (_h.Compact ? m.Place : 0)); At(z.X, z.Y, m.Speed * 5, m.Speed * 2.7f);
     }
-    float TabH => _h.Panes > 1 ? Ui.Px(_h.M.Tag) * 1.6f : 0;
+    float TabH => _h.Tab ? Ui.Px(_h.M.Tag) * 1.6f : 0;
     void DrawTab(Block b)
     {
-        if (_h.Panes < 2 || _h.Me.Player < 0) return;
+        if (!_h.Tab || _h.Me.Player < 0 && !_h.Watching) return;
         // Flush to the corner of the pane, so it reads as part of the frame.
-        int size = Ui.Px(_h.M.Tag); var c = Ui.PlayerColour(_h.Me.Player); string s = _h.Names[_h.Me.Index];
+        int size = Ui.Px(_h.M.Tag); var c = Ui.PlayerColour(_h.Me.Player); string s = _h.Watching ? $"Watching {_h.Names[_h.Me.Index]}" : _h.Names[_h.Me.Index];
         var r = new Rect2(0, 0, Ui.Width(Ui.Text, s, size) + size * 1.2f, TabH);
         b.DrawRect(r, c); Ui.WriteMid(b, Ui.Text, s, r.GetCenter(), size, Ui.On(c), 0);
     }
@@ -81,11 +81,11 @@ public partial class HudCorners : Control
     {
         int n = _h.Sim.Craft.Length; if (n < 2) return;
         var m = _h.M; var s = _h.Safe; int size = Ui.PxBig(m.Place), small = Ui.PxBig(m.Of);
-        float cap = Ui.Cap(Ui.Stencil, size), y = _h.Compact ? s.End.Y : (_h.Panes == 2 ? TabH + m.Margin * .7f : s.Position.Y - 6) + cap;
+        float cap = Ui.Cap(Ui.Stencil, size), y = _h.Compact ? s.End.Y : (_h.Tab && !_h.Compact ? TabH + m.Margin * .7f : s.Position.Y - 6) + cap;
         if (_h.Me.Salvage)
         {
             // No place to fight for any more: say what you are, and where you ended.
-            int text = Ui.Px(m.Label); float up = _h.Compact ? y - text * 1.25f : s.Position.Y + (_h.Panes == 2 ? TabH + m.Margin * .2f : 0) + Ui.Cap(Ui.Stencil, small) * 1.1f;
+            int text = Ui.Px(m.Label); float up = _h.Compact ? y - text * 1.25f : s.Position.Y + (_h.Tab && !_h.Compact ? TabH + m.Margin * .2f : 0) + Ui.Cap(Ui.Stencil, small) * 1.1f;
             Ui.Write(b, Ui.Stencil, "Salvage", new(s.Position.X, up), small, Ui.Amber); Ui.Write(b, Ui.Text, OutIn[_h.Me.Place], new(s.Position.X, up + text * 1.2f), text, Ui.Bone); return;
         }
         string p = Num[_h.Me.Place]; float w = Ui.Width(Ui.Stencil, p, size), e = _pulse > .7f ? (_pulse - .7f) / .3f : 0;

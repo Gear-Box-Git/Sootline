@@ -17,6 +17,14 @@ public partial class Hud : Control
     internal readonly RaceView Race; internal readonly Craft Me; internal readonly int Panes; public readonly Metrics M;
     internal RaceSim Sim => Race.Sim;
     internal bool Compact => Panes > 2;
+    /// <summary>Whose device the button names come from.</summary>
+    internal int Device => Math.Max(0, Race.LocalOf(Me));
+    /// <summary>Nobody here drives this craft.</summary>
+    internal bool Watching => Race.Net != null && Race.LocalOf(Me) < 0;
+    /// <summary>The pane says whose it is.</summary>
+    internal bool Tab => Panes > 1 || Watching;
+    /// <summary>People wear their own colours as soon as there is more than one of them.</summary>
+    internal bool Coloured => Panes > 1 || Race.Net != null;
     /// <summary>Area that stays clear of screen edges and, on very wide screens, close enough to read.</summary>
     internal Rect2 Safe { get; private set; }
     internal readonly string[] Names;
@@ -76,7 +84,7 @@ public partial class Hud : Control
     // ---------------------------------------------------------------- events
     public void On(in RaceEvent e)
     {
-        Rumble.On(e, Me);
+        Rumble.On(e, Me, Race.LocalOf(Me));
         int me = Me.Index; bool byMe = e.A == me, toMe = e.B == me;
         if (HitsAnnounced && (byMe || toMe) && e.Kind is Ev.SlamHit or Ev.WaterWallHit or Ev.RocketCovered || HitsAnnounced && e.Kind == Ev.RocketHit && e.Value <= 0 || HitsAnnounced && e.Kind == Ev.ChargeBurst && e.A >= 0) return;
         switch (e.Kind)

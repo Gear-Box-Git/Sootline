@@ -11,15 +11,15 @@ namespace Sootline.Core;
 /// Roller crests sit at fixed distances along the course. Every pass pulls the water a share of the way toward the same
 /// full-grown hills, so many passes make them taller but never steeper, sharper or noisier.
 /// </summary>
-public sealed class WaterField
+public sealed partial class WaterField
 {
     public const int N = 1024;
     public readonly float Cell; public readonly Vector2 Origin; public readonly float BaseY;
     /// <summary>Metres of displacement relative to swell. Row-major [z*N+x]. Upload this to the GPU.</summary>
-    public readonly float[] Total = new float[N * N];
+    public readonly float[] Total;
     /// <summary>Foam cover 0..1 for the renderer. Never read by physics.</summary>
-    public readonly float[] Foam = new float[N * N];
-    readonly float[] _fresh = new float[N * N], _keep = new float[N * N], _deep = new float[N * N];
+    public readonly float[] Foam;
+    readonly float[] _fresh, _keep, _deep;
     readonly float _swellBase; float _swellTo; public float SwellAmp { get; private set; }
     float[]? _laid;
     int _slice; const int Slices = 32;
@@ -29,19 +29,23 @@ public sealed class WaterField
     /// <summary>Swell: direction x,z, wavelength, share of SwellAmp. The shader uses the same table.</summary>
     public static readonly Vector4[] Swells = [new(.86f, .51f, 142f, .46f), new(-.42f, .91f, 91f, .28f), new(.31f, -.95f, 57f, .17f), new(-.97f, -.24f, 34f, .09f)];
 
-    public WaterField(WaterSpec spec)
+    public WaterField(WaterSpec spec) : this(spec, null) { }
+    /// <summary>With a lender this field looks at the lender's grid and never writes to it. It has walls and a swell of its own.</summary>
+    WaterField(WaterSpec spec, WaterField? lender)
     {
+        _borrowed = lender != null; Total = lender?.Total ?? new float[N * N]; Foam = lender?.Foam ?? new float[N * N]; _fresh = lender?._fresh ?? new float[N * N]; _keep = lender?._keep ?? new float[N * N]; _deep = lender?._deep ?? new float[N * N];
         Cell = spec.Size / N; Origin = spec.Centre - new Vector2(spec.Size * .5f); BaseY = spec.BaseY; _swellBase = Tuning.SwellBase * spec.Swell; SwellAmp = _swellTo = _swellBase;
     }
 
     /// <summary>The sea as it was before the start: smooth, or with the hills that earlier traffic left (Lay).</summary>
     public void Reset()
     {
-        Array.Clear(Foam); Array.Clear(_fresh); Walls.Clear(); _slice = 0; SwellAmp = _swellTo = _swellBase; SwellLevel = 0;
+        Walls.Clear(); if (_borrowed) { _slice = 0; SwellAmp = _swellTo = _swellBase; SwellLevel = 0; return; }
+        Array.Clear(Foam); Array.Clear(_fresh); _slice = 0; SwellAmp = _swellTo = _swellBase; SwellLevel = 0;
         foreach (var a in (float[][])[Total, _keep, _deep]) if (_laid != null) Array.Copy(_laid, a, a.Length); else Array.Clear(a);
     }
     /// <summary>Keeps the rollers stamped so far as this sea's starting state.</summary>
-    public void Lay() { _laid = (float[])_deep.Clone(); Reset(); }
+    public void Lay() { if (_borrowed) return; _laid = (float[])_deep.Clone(); Reset(); }
 
     /// <summary>Forgets every hill, for pictures of a quiet sea.</summary>
     public void Calm() { _laid = null; Reset(); }
@@ -126,6 +130,7 @@ public sealed class WaterField
     /// </summary>
     public void StampRoller(Vector2 at, Vector2 dir, float phase, float perMetre, float height, float metres, float take)
     {
+        if (_borrowed) return;
         const float A = Tuning.RollerBlur, W = Tuning.RollerWide, ReachA = A * 2, ReachW = W * 2, Reach = ReachW + 4;
         float k = take * metres / (A * 1.7724539f); if (!(k > 1e-5f)) return;
         int x0 = Math.Max(0, (int)((at.X - Reach - Origin.X) / Cell)), x1 = Math.Min(N - 1, (int)((at.X + Reach - Origin.X) / Cell) + 1);
@@ -147,7 +152,7 @@ public sealed class WaterField
     public void StampWake(Vector3 pos, Vector3 vel, float phase, float dt, float set = 1)
     {
         var v = new Vector2(vel.X, vel.Z); float sp = v.Length();
-        if (sp < 12) return;
+        if (sp < 12 || _borrowed) return;
         var d = v / sp; const float R = 4.6f, R2 = R * R * 2.6f, ReachA = 11f, Side = 5.2f, V2 = 9f, Wide2 = R2 * 3f, ReachC = 17f, Reach = 20f;
         // Total depth of one pass is spread over the splat's own length along the path.
         float amt = MathF.Min(1.25f, sp / 70f) * sp * dt / MathF.Sqrt(MathF.PI * R2), foam = MathF.Min(1f, sp / 60f) * sp * dt * .075f;
@@ -187,6 +192,7 @@ public sealed class WaterField
             if (w.Age > Tuning.WallLife) Walls.RemoveAt(i); else Walls[i] = w;
         }
         SwellAmp = MathX.Damp(SwellAmp, _swellTo, .22f, dt);
+        if (_borrowed) return;
         float ds = dt * Slices;
         var k = new Vector<float>(MathF.Exp(-ds / Tuning.FreshSettle));
         var up = new Vector<float>(1 - MathF.Exp(-ds / Tuning.DeepRise)); var kf = new Vector<float>(MathF.Exp(-ds / 5f));

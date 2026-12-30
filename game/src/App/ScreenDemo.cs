@@ -7,7 +7,7 @@ namespace Sootline.Game;
 /// </summary>
 public static class ScreenDemo
 {
-    public static readonly string[] Names = ["boot", "firstrun", "title", "saves", "credits", "licences", "settings", "sound", "controls", "comfort", "driving", "hub", "event", "map", "table", "board", "parts", "shop", "paint", "part", "partdone", "results", "duel", "duelresult", "act1", "act2", "act3", "act4", "feuds", "allies", "balanced", "card", "quick", "duelsetup", "freeresults", "trial", "trialresult", "practice", "party", "join", "names", "typing", "night", "seats", "vote", "partyresults", "backing", "spoils", "spoilsdone", "nightend", "pause", "ask", "cover"];
+    public static readonly string[] Names = ["net", "netlobby", "netcalling", "netresults", "netbacking", "netspoils", "boot", "firstrun", "title", "saves", "credits", "licences", "settings", "sound", "controls", "comfort", "driving", "hub", "event", "map", "table", "board", "parts", "shop", "paint", "part", "partdone", "results", "duel", "duelresult", "act1", "act2", "act3", "act4", "feuds", "allies", "balanced", "card", "quick", "duelsetup", "freeresults", "trial", "trialresult", "practice", "party", "join", "names", "typing", "night", "seats", "vote", "partyresults", "backing", "spoils", "spoilsdone", "nightend", "pause", "ask", "cover"];
     static readonly SaveStore Canned = new(new DiskFiles(ProjectSettings.GlobalizePath("user://canned")));
 
     static RaceSim Run(RaceConfig cfg, Action<RaceSim> each, float skill = -1)
@@ -40,6 +40,8 @@ public static class ScreenDemo
         var h = f.Host; int night = (int)a.Num("night", name is "part" or "partdone" or "results" or "card" ? 7 : 4); if (name is not ("title0" or "firstrun")) f.Use(Career(name is "feuds" or "allies" or "balanced" || name.StartsWith("end-") ? 7 : night)); var c = f.Career; void Page(Screen s) { f.Mood("yard"); h.Reset(new TitleScreen(f), s); }
         switch (name)
         {
+            case "net": f.Host.Reset(new TitleScreen(f), new NetScreen(f)); break;
+            case "netlobby": case "netcalling": case "netresults": case "netbacking": case "netspoils": f.AddChild(new NetCrowd(f, name, (int)a.Num("people", 8))); break;
             case "firstrun": f.ShowYard(YardShot.Title); h.Reset(new FirstRunScreen(f.Title)); break; case "title": f.Title(); break; case "saves": Page(new SavesScreen(f)); break; case "credits": Page(new CreditsScreen()); break; case "licences": Page(new CreditsScreen((int)a.Num("tab", 2))); break;
             case "settings": Page(new SettingsScreen(0)); break; case "sound": Page(new SettingsScreen(1)); break; case "controls": Page(new SettingsScreen(2)); break; case "comfort": Page(new SettingsScreen(3)); break; case "driving": Page(new SettingsScreen(4)); break;
             case "hub": c!.Data.Duel = null; c.Data.Part = null; f.Hub(); break; case "event": c!.Data.Duel = null; c.Data.Part = null; { var ev = c.Event(a.Has("night") ? night : c.Current); if (a.Has("misses")) c.Data.Events[ev.Number.ToString()] = new() { Misses = (int)a.Num("misses", 1) }; Page(new EventScreen(f, ev)); } break;
@@ -63,5 +65,22 @@ public static class ScreenDemo
             case var x when x.StartsWith("end-"): { var s = new EndingScreen(f, Enum.Parse<Ending>(x.Split('-')[1], true)); h.Reset(s); s.Last(x[^1] - '0'); break; }
             default: GD.PrintErr($"ERROR no screen called {name}. Known: {string.Join(", ", Names)}"); break;
         }
+    }
+}
+
+/// <summary>Fills a room with made-up guests on this machine, over real sockets, so that the network pages can be looked at.</summary>
+public partial class NetCrowd(Front f, string page, int people) : Node
+{
+    readonly List<Net.GuestRoom> _g = []; bool _done, _late; static readonly string[] Who = ["Bob", "Cy", "Dee", "Maximilian W", "Fay", "Gus", "Hal"];
+    public override void _Ready()
+    {
+        SettingsFile.NetName = "Ann"; if (page == "netcalling") { f.Host.Reset(new TitleScreen(f), new NetScreen(f)); f.Net.Join(new Net.JoinCode(new([192, 0, 2, 7]), 47624, 9).ToString()); return; }
+        f.Net.Open(); var h = f.Net.Host!; for (int i = 0; i < people - 1; i++) _g.Add(new(new Net.UdpDatagrams(), NetGame.Game, new(System.Net.IPAddress.Loopback, h.Port), h.Key, new(Who[i], "seven", i % 2 == 0 ? "lamp" : ""), NetGame.Now));
+        if (page == "netlobby") h.OpenDoor(Task.FromResult<System.Net.IPEndPoint?>(new(System.Net.IPAddress.Parse("203.0.113.10"), h.Port)), []);
+    }
+    public override void _Process(double d)
+    {
+        foreach (var g in _g) g.Update(NetGame.Now); if (page == "netspoils" && f.Net.Host is { State.Phase: Net.RoomPhase.Backing or Net.RoomPhase.Duel } dh) { if (dh.State.Phase == Net.RoomPhase.Duel) dh.FinishDuel(0); else { dh.Ask("ready", on: true); foreach (var g in _g) g.Ask("ready", on: true); } } if (_late && _g.All(g => g.State.Phase == Net.RoomPhase.Results)) { _late = false; f.Net.Host!.Ask("ready", on: true); foreach (var g in _g) g.Ask("ready", on: true); } if (_done || f.Net.Host is not { } h || h.State.People.Count < people) return; _done = true; for (int i = 0; i < _g.Count; i += 2) _g[i].Ask("ready", on: true); if (page is not ("netresults" or "netbacking" or "netspoils")) return;
+        h.Start(); var sim = h.Race!.Sim; var field = Rivals.Field(sim, Difficulty.Normal); var inp = new CraftInput[8]; while (!sim.Over) { for (int i = 0; i < 8; i++) inp[i] = field[i].Think(sim, sim.Craft[i]); sim.Tick(inp); h.Night!.Live!.Consume(sim); } if (page == "netspoils") h.Night!.Book.Set(h.Night.Seats[1].Id, h.Night.Seats[0].Id, 9); h.Finish(sim.Results()); _late = page is "netbacking" or "netspoils";
     }
 }

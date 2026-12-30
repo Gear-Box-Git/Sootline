@@ -1,5 +1,6 @@
 using Godot;
 using Sootline.Core;
+using Sootline.Net;
 namespace Sootline.Game;
 
 /// <summary>Who is holding the race still. Any one of them is enough.</summary>
@@ -31,6 +32,13 @@ public partial class RaceView : Node
     /// <summary>Share of the screen height kept free under the panes, for the party duel's spectators.</summary>
     public float Strip { get; init; }
 
+    /// <summary>Set when others race on machines of their own.</summary>
+    public NetRace? Net { get; }
+    /// <summary>Which of this machine's players drives this craft: the device to read and the pane to use. -1 for the computer and for people elsewhere.</summary>
+    public int LocalOf(Craft c) => Net == null ? c.Player : c.Player >= 0 && c.Player == Net.Seat ? 0 : -1;
+    /// <summary>Somebody at this screen looks over this craft's shoulder.</summary>
+    public bool InPane(Craft c) { foreach (var p in Panes) if (p.Craft == c) return true; return false; }
+
     readonly IPilot[] _pilots; readonly CraftInput[] _inputs; readonly Func<RaceSim, IPilot[]> _field; double _acc;
     FxDirector _fx = null!; AudioDirector _audio = null!;
     public event Action? RaceOver;
@@ -50,13 +58,13 @@ public partial class RaceView : Node
 
     public RaceView(RaceConfig cfg, bool autoDrive, Difficulty difficulty = Difficulty.Normal, Func<int, RivalMind?>? mind = null) : this(cfg, autoDrive, s => Rivals.Field(s, difficulty, mind)) { }
     /// <summary>field makes the drivers, one per craft. It is asked again after every restart.</summary>
-    public RaceView(RaceConfig cfg, bool autoDrive, Func<RaceSim, IPilot[]> field)
+    public RaceView(RaceConfig cfg, bool autoDrive, Func<RaceSim, IPilot[]> field, NetRace? net = null)
     {
-        Sim = new RaceSim(cfg); AutoDrive = autoDrive; _field = field;
+        Net = net; Sim = net?.Sim ?? new RaceSim(cfg); AutoDrive = autoDrive; _field = field;
         _pilots = [.. field(Sim)]; _inputs = new CraftInput[Sim.Craft.Length];
     }
     /// <summary>Someone in this race has lost their pad. Read live, so it also holds for a pad that died in a menu or behind the curtain.</summary>
-    public bool PadGone { get { foreach (var p in Panes) if (p.Craft.Player >= 0 && !p.Craft.Finished && p.Craft.State != CraftState.Eliminated && PlayerInput.IsLost(p.Craft.Player)) return true; return false; } }
+    public bool PadGone { get { foreach (var p in Panes) if (LocalOf(p.Craft) is >= 0 and var i && !p.Craft.Finished && p.Craft.State != CraftState.Eliminated && PlayerInput.IsLost(i)) return true; return false; } }
     public IPilot Pilot(int craft) => _pilots[craft];
 
     /// <summary>What went wrong while the world was built, or null. The engine would only write it down and carry on with half a race, so RaceHost asks.</summary>
@@ -72,12 +80,14 @@ public partial class RaceView : Node
     {
         AddChild(World); if (FailNext) { FailNext = false; throw new InvalidOperationException("A test asked for a race that cannot be built."); }
         World.AddChild(WorldBuilder.Build(Sim));
-        Visuals = [.. Sim.Craft.Select(CraftVisual.Create)];
+        Visuals = [.. Sim.Craft.Select(c => CraftVisual.Create(c, LocalOf(c) >= 0))];
         foreach (var v in Visuals) { World.AddChild(v); Dress(v); }
         MakeEffects();
-        var players = Sim.Craft.Where(c => c.Player >= 0).OrderBy(c => c.Player).ToArray();
+        var players = Sim.Craft.Where(c => LocalOf(c) >= 0).OrderBy(c => c.Player).ToArray();
+        // Whoever only watches sees both sides of a duel, or a race over the shoulder of the first person on the grid.
+        if (players.Length == 0 && Net != null) players = [.. Sim.Craft.Where(c => c.Player >= 0 || Sim.Config.Mode == RaceMode.Duel).Take(Sim.Config.Mode == RaceMode.Duel ? 2 : 1)];
         if (players.Length == 0) players = [Sim.Craft[0]];
-        PlayerInput.EnsureAssigned(players.Max(c => c.Player) + 1);
+        PlayerInput.EnsureAssigned(Math.Max(0, players.Max(LocalOf)) + 1);
         Panes = PlayerPane.Layout(this, players, Strip);
     }
     void Dress(CraftVisual v)
@@ -106,18 +116,41 @@ public partial class RaceView : Node
 
     void Step()
     {
-        foreach (var c in Sim.Craft) _inputs[c.Index] = Hand?.Invoke(Sim, c) ?? (c.Player < 0 || AutoDrive || c.Finished ? _pilots[c.Index].Think(Sim, c) : PlayerInput.Read(Sim, c));
+        foreach (var c in Sim.Craft) _inputs[c.Index] = Net?.Host is { } h ? Shared(h, c) : Hand?.Invoke(Sim, c) ?? (c.Player < 0 || AutoDrive || c.Finished ? _pilots[c.Index].Think(Sim, c) : PlayerInput.Read(Sim, c));
         foreach (var v in Visuals) v.BeginTick();
         Demo?.Drive(Sim, _inputs);
-        Sim.Tick(_inputs); bool over = false;
-        foreach (var e in Sim.Events)
-        {
-            _fx.On(e); _audio.On(e); foreach (var v in Visuals) v.On(e, Visuals);
-            foreach (var p in Panes) p.On(e);
-            over |= e.Kind == Ev.RaceOver;
-        }
+        Sim.Tick(_inputs); Net?.Host?.Ticked(_inputs); bool over = false;
+        foreach (var e in Sim.Events) over |= Show(e);
         Ticked?.Invoke(Sim); _fx.Tick();
         if (over) RaceOver?.Invoke();
+    }
+    bool Show(in RaceEvent e)
+    {
+        _fx.On(e); _audio.On(e); foreach (var v in Visuals) v.On(e, Visuals);
+        foreach (var p in Panes) p.On(e);
+        return e.Kind == Ev.RaceOver;
+    }
+
+    // ---------------------------------------------------------------- with others on machines of their own
+    /// <summary>Input for one craft on the host: our own hands, a guest's, or the computer's. Rounded, so that every machine uses the same numbers.</summary>
+    CraftInput Shared(HostRace h, Craft c)
+    {
+        CraftInput? i = c.Finished || c.Player < 0 ? null : c.Player == Net!.Seat ? Mine(c) : h.Remote(c.Player); return (i ?? _pilots[c.Index].Think(Sim, c)).Rounded();
+    }
+    CraftInput Mine(Craft c) => AutoDrive || Net!.HandsOff || PadGone ? _pilots[c.Index].Think(Sim, c) : PlayerInput.Read(Sim, c, 0);
+    Action<RaceSim>? _onTruth;
+    /// <summary>One frame on a guest's machine. The race on screen starts again from the newest news, then runs ahead with our own input.</summary>
+    void Follow(GuestRace g, double delta)
+    {
+        _onTruth ??= s => Ticked?.Invoke(s); var me = Array.Find(Sim.Craft, c => LocalOf(c) >= 0);
+        for (int n = g.Clock(delta, Net!.Trip); n > 0 && Holds == 0; n--)
+        {
+            int known = g.Known; g.Rewind(_onTruth); for (int i = 0; i < Visuals.Length; i++) { Visuals[i].Nudge(g.Jump[i].G()); Visuals[i].BeginTick(); }
+            // Whoever comes late gets a whole race at once. Only what it has come to counts, not a minute of bangs in one frame.
+            bool on = g.Step(me == null || me.Finished ? default : Mine(me)), over = false, late = g.Known - known > 60; foreach (var e in g.Events) if (!late) over |= Show(e); else over |= e.Kind == Ev.RaceOver;
+            _fx.Tick(); if (over) RaceOver?.Invoke(); if (!on) break;
+        }
+        Show(g.Between, (float)Math.Min(delta, .1));
     }
     public void FastForward(float seconds) { for (int i = 0; i < seconds * Tuning.TickRate; i++) Step(); }
 
@@ -128,20 +161,21 @@ public partial class RaceView : Node
     public override void _Process(double delta)
     {
         if (Manual) return;
-        bool gone = !Sim.Over && PadGone; if (gone != ((Holds & PauseWhy.Pad) != 0)) Hold(PauseWhy.Pad, gone);
+        bool gone = Net == null && !Sim.Over && PadGone; if (gone != ((Holds & PauseWhy.Pad) != 0)) Hold(PauseWhy.Pad, gone);
         if (Rush > 0) { for (int i = 0; i < Rush && Holds == 0; i++) Step(); Show(1, Mathf.Min(Rush * Tuning.Dt, .033f)); return; }
         Run(delta);
     }
     /// <summary>One frame of play: as many ticks as fit in delta, then the picture between the last two. Clips call it with a made-up frame rate.</summary>
     public void Run(double delta)
     {
+        if (Net?.Guest is { } g) { Follow(g, delta); Net.Send(NetGame.Now); return; }
         if (Holds == 0)
         {
             _acc = Math.Min(_acc + delta, .1);
             while (_acc >= Tuning.Dt && Holds == 0) { Step(); _acc -= Tuning.Dt; }
         }
         // After a hitch the picture moves on by as much as the race did. The camera's springs cannot take longer steps.
-        Show((float)Math.Min(1, _acc / Tuning.Dt), (float)Math.Min(delta, .1));
+        Show((float)Math.Min(1, _acc / Tuning.Dt), (float)Math.Min(delta, .1)); Net?.Send(NetGame.Now);
     }
     /// <summary>Draws the current state again without moving time. For warming up.</summary>
     public void Refresh() => Show(1, Tuning.Dt);

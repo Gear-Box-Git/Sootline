@@ -48,10 +48,10 @@ public partial class TitleScreen(Front f) : Screen
         string Side() => f.Career is { } c ? c.Data.Duel != null ? $"{Speech.Short(c.Data.Duel.Rival)} is waiting" : $"Night {c.Current}" : "";
         void Add(string s, string note, Action a, string side = "") { var r = new MenuRow(s, a, Line) { Side = side, CustomMinimumSize = new(500, 0), OnFocus = () => _note!.Text = note }; v.AddChild(r); }
         _note = Ui.Label("", Ui.Body - 2, Ui.Bone); AddChild(At(_note, 0, 1, 1, 1, Edge + 4, -Foot - 14, -Edge, -Foot + 40));
-        Add("Season", Modes.Get(GameMode.Season).Blurb, f.Season, Side()); Add("Quick race", Modes.Get(GameMode.QuickRace).Blurb, () => H.Go(new QuickScreen(f, false))); Add("Party", Modes.Get(GameMode.Party).Blurb, () => H.Go(new PartyScreen(f))); Add("Time trial", Modes.Get(GameMode.TimeTrial).Blurb, () => H.Go(new TrialScreen(f))); Add("Duel", Modes.Get(GameMode.Duel).Blurb, () => H.Go(new QuickScreen(f, true)));
+        Add("Season", Modes.Get(GameMode.Season).Blurb, f.Season, Side()); Add("Quick race", Modes.Get(GameMode.QuickRace).Blurb, () => H.Go(new QuickScreen(f, false))); Add("Party", Modes.Get(GameMode.Party).Blurb, () => H.Go(new PartyScreen(f))); Add("LAN and internet", "Everyone on their own screen, up to eight. Games on this network are found by themselves.", () => H.Go(new NetScreen(f))); Add("Time trial", Modes.Get(GameMode.TimeTrial).Blurb, () => H.Go(new TrialScreen(f))); Add("Duel", Modes.Get(GameMode.Duel).Blurb, () => H.Go(new QuickScreen(f, true)));
         Add("Practice", Modes.Get(GameMode.Practice).Blurb, () => H.Go(new PracticeScreen(f))); Add("Settings", "Picture, sound, controls, comfort and driving help.", () => H.Go(new SettingsScreen())); Add("Credits", "Who and what this is made of.", () => H.Go(new CreditsScreen())); Add("Quit", "Back to dry land.", AskQuit);
     }
-    static int Rows() => 9; static int Line => Big.Loud ? 52 : 56;
+    static int Rows() => 10; static int Line => Big.Loud ? 47 : 52;
     public override void Shown(bool again) { f.Night = null; if (f.Yard.Shot != YardShot.Title || f.Stage.Scene != f.Yard) f.ShowYard(YardShot.Title); f.Mood("menu"); f.Radio.Hush(); PlayerInput.AssignDefaults(1); }
 }
 

@@ -8,7 +8,7 @@ public sealed class Entrant
     public CraftStats Stats { get; init; } = new();
     /// <summary>Ids of the nine parts the stats came from, by slot, or null for a standard craft. The race never reads it; the picture of the craft does.</summary>
     public string[]? Parts { get; init; }
-    /// <summary>Local player 0-3, or -1 for a computer pilot.</summary>
+    /// <summary>Player number, or -1 for a computer pilot. 0 to 3 on one screen, up to 7 over a network.</summary>
     public int Player { get; init; } = -1;
     public int Team { get; init; } = -1;
     /// <summary>Everyone starts with half a tank. A correct duel bet starts you full.</summary>

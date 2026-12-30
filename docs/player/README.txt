@@ -1,7 +1,7 @@
 SOOTLINE @VERSION@
 Race patched-up cargo craft through a dying industrial city, and settle every score you start.
 
-A hover combat racer for one to four players on one screen. It plays offline, needs no account and collects no data.
+A hover combat racer for one to four players on one screen, or up to eight on a network. It needs no account and collects no data. Alone and on one screen it plays offline.
 
 
 START
@@ -42,6 +42,16 @@ Alone, you can use all of it at once. Practice, in the main menu, explains the m
 Three to know: an air brake bites into a tight bend. A shield raised late throws a rocket back. Turbo refills every lap.
 
 
+PLAYING ON SEVERAL COMPUTERS
+Main menu, LAN and internet. One of you picks "Host a game", up to eight can drive, each on their own computer. Everyone needs the same version of the game.
+- In the same house: the game shows up on the others' screens by itself. Pick it and press Ready.
+- The first time, Windows may ask whether Sootline may use the network. Allow it for private networks. Without that, nobody finds your game.
+- Friends elsewhere: the host picks "Invite friends from elsewhere" in the lobby and reads out the code. The others pick "Join with a code".
+- If a friend cannot get in, their screen shows a code of its own. The host picks "Let a friend in" and types it.
+- Some routers let nobody in. Then let somebody else host, switch on UPnP in the router, or use a virtual network such as Tailscale or ZeroTier. Sootline finds games there as if you were in one house.
+What leaves your computer: on your own network, nothing goes to the internet. If you invite friends from elsewhere, or join with their code, a public server of Cloudflare or Google is asked how the internet sees you, and it sees your internet address. The code contains the host's address, so give it only to people you know. Players' computers talk to each other directly. There is no server of ours. What is sent is not encrypted: your name, your craft and what you steer.
+
+
 COMFORT AND ACCESS
 Under Settings, on the pages Comfort, Driving and Controls. The first launch asks for the most important ones before anything moves.
 - Text up to one and a half times as large
@@ -72,7 +82,7 @@ IF SOMETHING IS WRONG
 
 KNOWN LIMITS
 - This is a new game. It was built and tested without a real graphics card, a real pad or real speakers, so speeds, vibration and sound are still untested on many machines. Reports help a lot.
-- No play over the internet. Everybody sits in front of one screen.
+- Play over the internet is new and has not been tried with many routers. There is no list of strangers' games: you play with people you know.
 - English only.
 - The game does not update itself. Look at the page above for newer versions.
 

@@ -102,7 +102,7 @@ public partial class FxDirector
     {
         var c = _sim.Craft[e.A]; Ground(c); var fl = _cs[e.A].Flame; var hot = Mul(fl, 2.2f);
         // The driver looks through their own hoops, so those are smaller and thinner than the ones rivals wear.
-        float mine = c.Player >= 0 ? .42f : .85f, wide = c.Player >= 0 ? .72f : 1;
+        float mine = _race.InPane(c) ? .42f : .85f, wide = _race.InPane(c) ? .72f : 1;
         AddCard(0, e.A, Hoop(3.4f, .8f), .8f, 3.1f * wide, .34f, A(hot, mine)); AddCard(0, e.A, Hoop(4.6f, .7f), .5f, 2.3f * wide, .34f, A(Mul(fl, 1.5f), .9f * mine), .07f); AddCard(6, e.A, Off(0, .2f, 3.8f), 2.0f, 3.0f * wide, .16f, A(hot, .65f * mine)); Light(e.A, new(0, .5f, 4.5f), fl, 9, 18, .35f);
         AddDecal(1, _gp, _gn, 11, .35f, A(hot, .5f)); for (int i = N(24); i > 0; i--) Spark(c.Pos.G() - c.Fwd.G() * 3.4f, c.Vel.G() * R(.35f, .8f) + Dir() * 9, R(.2f, .5f), .05f, .05f, hot);
     }

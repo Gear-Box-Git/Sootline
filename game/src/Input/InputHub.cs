@@ -204,9 +204,9 @@ public static class Rumble
         var d = PlayerInput.Device(player); int pad = d.Kind == DeviceKind.Pad ? d.Pad : d.Kind == DeviceKind.Any && InputHub.LastWasPad ? InputHub.LastPad : -1;
         if (pad >= 0) Godot.Input.StartJoyVibration(pad, Mathf.Min(1, weak * Settings.Vibration), Mathf.Min(1, strong * Settings.Vibration), seconds);
     }
-    public static void On(in RaceEvent e, Craft me)
+    public static void On(in RaceEvent e, Craft me, int player)
     {
-        int p = me.Player, i = me.Index; if (p < 0) return;
+        int p = player, i = me.Index; if (p < 0) return;
         bool byMe = e.A == i, toMe = e.B == i;
         switch (e.Kind)
         {

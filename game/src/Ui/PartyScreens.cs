@@ -134,18 +134,18 @@ public partial class CrewNamesScreen(Front f, IReadOnlyList<JoinSeat> seats) : S
     void Go() { var c = f.Crews.Add(_crew, _n.Select((n, i) => (n, seats[i].Pilot))); PartyScreen.Open(f, PartySession.ForCrew(c, PartyScreen.Seed()), c, seats); }
 }
 /// <summary>Letters for pads, and plain typing for keyboards.</summary>
-public partial class NameScreen(string title, string start, int longest, Action<string> done) : Screen
+public partial class NameScreen(string title, string start, int longest, Action<string> done, bool code = false) : Screen
 {
     const string Keys = "ABCDEFGHIJKLMNOPQRSTUVWXYZ 0123456789'-"; string _s = start; int _at; bool _fresh = true; int _quiet; Control _pad = null!; const int Wide = 10; readonly List<Rect2> _hit = [];
     public override bool OwnInput => true; public override bool Overlay => true; public override Shade Shade => Shade.Full; public override string? AcceptText => !InputHub.LastWasPad ? null : _at < Keys.Length ? "Letter" : _at == Keys.Length ? "Rub out" : "Done"; public override string? BackText => "Cancel"; public override IEnumerable<(Act, string)> Hints => !InputHub.LastWasPad ? [] : [(Act.Extra, "Rub out"), (Act.PageRight, "Done")];
     protected override void Build() { _pad = new NamePad(this) { CustomMinimumSize = new(1000, 640) }; _at = Keys.Length + 1; AddChild(At(_pad, .5f, .5f, .5f, .5f, -500, -340, 500, 300)); }
-    void Put(char c) { if (_fresh) { _s = ""; _fresh = false; } if (_s.Length >= longest) { Sound.Ui("error"); return; } _s += _s.Length == 0 || _s[^1] == ' ' ? char.ToUpperInvariant(c) : char.ToLowerInvariant(c); Sound.Ui("move"); _pad.QueueRedraw(); }
+    void Put(char c) { if (_fresh) { _s = ""; _fresh = false; } if (_s.Length >= longest) { Sound.Ui("error"); return; } _s += code || _s.Length == 0 || _s[^1] == ' ' ? char.ToUpperInvariant(c) : char.ToLowerInvariant(c); Sound.Ui("move"); _pad.QueueRedraw(); }
     void Rub() { _fresh = false; if (_s.Length > 0) { _s = _s[..^1]; Sound.Ui("back"); } _pad.QueueRedraw(); }
-    void Done() { string s = _s.Trim(); if (s == "") { Sound.Ui("error"); H.Toast("A name needs at least one letter.", true); return; } Sound.Ui("confirm"); done(s); H.Close(); }
+    void Done() { string s = _s.Trim(); if (s == "" && code) { Back(); return; } if (s == "") { Sound.Ui("error"); H.Toast("A name needs at least one letter.", true); return; } Sound.Ui("confirm"); done(s); H.Close(); }
     public override void Back() { Sound.Ui("back"); H.Close(); }
     public override void _Input(InputEvent e)
     {
-        if (H.Top != this || e is not InputEventKey { Pressed: true } k) return; if (k.Keycode == Key.Enter || k.Keycode == Key.KpEnter) { _quiet = 3; if (!k.Echo && Ready01) Done(); } else if (k.Keycode == Key.Backspace) { _quiet = 3; Rub(); } else if (k.Unicode >= 32 && (char.IsLetterOrDigit((char)k.Unicode) || k.Unicode is ' ' or '\'' or '-' or '.')) { _quiet = 3; Put((char)k.Unicode); } else return; GetViewport().SetInputAsHandled();
+        if (H.Top != this || e is not InputEventKey { Pressed: true } k) return; if (code && k.Keycode == Key.V && k.IsCommandOrControlPressed()) { _quiet = 3; _fresh = true; foreach (char c in DisplayServer.ClipboardGet().Trim()) if (_fresh || _s.Length < longest) { if (char.IsAsciiLetterOrDigit(c) || c is '-' or '.' or ':') Put(c); } } else if (k.Keycode == Key.Enter || k.Keycode == Key.KpEnter) { _quiet = 3; if (!k.Echo && Ready01) Done(); } else if (k.Keycode == Key.Backspace) { _quiet = 3; Rub(); } else if (k.Unicode >= 32 && (char.IsLetterOrDigit((char)k.Unicode) || k.Unicode is ' ' or '\'' or '-' or '.' || code && k.Unicode == ':')) { _quiet = 3; Put((char)k.Unicode); } else return; GetViewport().SetInputAsHandled();
     }
     float _open; bool Ready01 => _open > .15f;
     public override void Tick(float dt)
@@ -162,14 +162,14 @@ public partial class NameScreen(string title, string start, int longest, Action<
         public override void _GuiInput(InputEvent e) { if (e is InputEventMouse m) for (int i = 0; i < _n._hit.Count; i++) if (_n._hit[i].HasPoint(m.Position)) { if (_n._at != i) { _n._at = i; QueueRedraw(); } if (e is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left }) _n.Press(i); return; } }
         public override void _Draw()
         {
-            _n._hit.Clear(); DrawRect(new(default, Size), Ui.PanelColor with { A = .97f }); int h = Ui.PxBig(56), b = Ui.PxBig(40); Ui.Write(this, Ui.Text, InputHub.LastWasPad ? _n.Heading : $"{_n.Heading}. Type, then press Enter".Replace("?.", "?"), new(50, 62), Ui.PxBig(34), Ui.Ash, 0); Ui.Write(this, Ui.Stencil, _n._s, new(50, 140), h + 14, _n._fresh ? Ui.Amber with { A = .75f } : Ui.Amber, 0); float w = Ui.Width(Ui.Stencil, _n._s, h + 14); DrawRect(new(56 + w, 88, 5, 56), Ui.Lamp); DrawRect(new(50, 160, Size.X - 100, 2), Ui.Rule); float cw = (Size.X - 100) / Wide, ch = 82, y0 = 186;
+            _n._hit.Clear(); DrawRect(new(default, Size), Ui.PanelColor with { A = .97f }); int h = Ui.PxBig(56), b = Ui.PxBig(40); Ui.Write(this, Ui.Text, InputHub.LastWasPad ? _n.Heading : $"{_n.Heading}. Type{(_n.Code ? " or paste" : "")}, then press Enter".Replace("?.", "?"), new(50, 62), Ui.PxBig(34), Ui.Ash, 0); Ui.Write(this, Ui.Stencil, _n._s, new(50, 140), h + 14, _n._fresh ? Ui.Amber with { A = .75f } : Ui.Amber, 0); float w = Ui.Width(Ui.Stencil, _n._s, h + 14); DrawRect(new(56 + w, 88, 5, 56), Ui.Lamp); DrawRect(new(50, 160, Size.X - 100, 2), Ui.Rule); float cw = (Size.X - 100) / Wide, ch = 82, y0 = 186;
             for (int i = 0; i < Keys.Length + 2; i++)
             {
                 bool big = i >= Keys.Length; var r = big ? new Rect2(50 + (i - Keys.Length) * (cw * 5), y0 + 4 * (ch + 6) + 6, cw * 5 - 8, ch) : new Rect2(50 + i % Wide * cw, y0 + i / Wide * (ch + 6), cw - 6, ch); _n._hit.Add(r); bool on = i == _n._at; DrawRect(r, on ? Ui.Red : new Color(Ui.Bone, .08f)); string s = i == Keys.Length ? "Rub out" : big ? "Done" : Keys[i] == ' ' ? "space" : Keys[i].ToString(); Ui.WriteMid(this, Ui.Text, s, r.GetCenter(), s == "space" ? 24 : b, on ? Ui.White : Ui.Bone, 0);
             }
         }
     }
-    string Heading => title;
+    string Heading => title; bool Code => code;
 }
 
 /// <summary>Between two races of a night: who leads, who owes whom, and the next road.</summary>
@@ -258,8 +258,8 @@ public partial class DebtWeb : Control
     public override void _Process(double d) { if (_t < 1) { _t = Math.Min(1, _t + (float)d * .7f); QueueRedraw(); } }
     public override void _Draw()
     {
-        DrawRect(new(default, Size), Ui.PanelColor); int px = Ui.Px(Ui.Small), k = _n.S.Seats.Count; float face = 84; int notes = Settings.TextScale > 1.2f ? 1 : 2; var debts = _n.S.Book.Debts.Where(x => _n.Seat(x.From) >= 0 || _n.Seat(x.To) >= 0).OrderByDescending(x => x.Marks).ToList(); var top = debts.Take(notes).ToList(); float foot = Math.Max(1, top.Count) * px * 1.25f + 20; var mid = new Vector2(Size.X * .5f, (Size.Y - foot - px) * .5f + 6); var rad = new Vector2(Size.X * .5f - 110, (Size.Y - foot - px) * .5f - face * .5f - 12);
-        Vector2 At(int i) => k == 2 ? mid + new Vector2(i == 0 ? -rad.X : rad.X, 0) : k == 3 ? mid + new Vector2(i == 0 ? 0 : i == 1 ? rad.X : -rad.X, i == 0 ? -rad.Y : rad.Y) : mid + new Vector2(i is 0 or 3 ? -rad.X : rad.X, i < 2 ? -rad.Y : rad.Y);
+        DrawRect(new(default, Size), Ui.PanelColor); int px = Ui.Px(Ui.Small), k = _n.S.Seats.Count; float face = k > 4 ? 62 : 84; int notes = Settings.TextScale > 1.2f ? 1 : 2; var debts = _n.S.Book.Debts.Where(x => _n.Seat(x.From) >= 0 || _n.Seat(x.To) >= 0).OrderByDescending(x => x.Marks).ToList(); var top = debts.Take(notes).ToList(); float foot = Math.Max(1, top.Count) * px * 1.25f + 20; var mid = new Vector2(Size.X * .5f, (Size.Y - foot - px) * .5f + 6); var rad = new Vector2(Size.X * .5f - 110, (Size.Y - foot - px) * .5f - face * .5f - 12);
+        Vector2 At(int i) => k > 4 ? mid + new Vector2(Mathf.Sin(i * Mathf.Tau / k) * rad.X, -Mathf.Cos(i * Mathf.Tau / k) * rad.Y) : k == 2 ? mid + new Vector2(i == 0 ? -rad.X : rad.X, 0) : k == 3 ? mid + new Vector2(i == 0 ? 0 : i == 1 ? rad.X : -rad.X, i == 0 ? -rad.Y : rad.Y) : mid + new Vector2(i is 0 or 3 ? -rad.X : rad.X, i < 2 ? -rad.Y : rad.Y);
         foreach (var d in debts)
         {
             int a = _n.Seat(d.From), b = _n.Seat(d.To); if (a < 0 || b < 0) continue; Vector2 p = At(a), q = At(b), dir = (q - p).Normalized(), side = dir.Orthogonal(); float down = Math.Abs(dir.Y) > .5f ? px * 1.1f : 0; p += dir * (face * .74f + (dir.Y > 0 ? down : 0)) + side * 15; q -= dir * (face * .74f + (dir.Y < 0 ? down : 0)) - side * 15; q = p.Lerp(q, Mathf.SmoothStep(0, 1, _t)); var c = Ui.PlayerColour(a).Lerp(Ui.White, .12f); float w = 3 + d.Marks * 3.5f; DrawLine(p, q - dir * 16, c, w, true); Ui.Tri(this, q, q - dir * 24 + side * (10 + w * .6f), q - dir * 24 - side * (10 + w * .6f), c);

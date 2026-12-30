@@ -23,6 +23,8 @@ public sealed class RaceRequest
     public Func<int, CraftLook?>? Look { get; init; }
     /// <summary>Course fly-by before the countdown. Skippable.</summary>
     public bool Intro { get; init; } = true;
+    /// <summary>Set when others drive on machines of their own. Config must be the room's.</summary>
+    public NetRace? Net { get; init; }
 }
 
 /// <summary>Failed: the race could not be built. Nothing was driven, and the outcome has no simulation.</summary>
@@ -40,7 +42,7 @@ public partial class RaceHost(RaceRequest request) : Node
 {
     static readonly Action<Node, Action<RaceExit?>> OpenPause = (at, done) => PauseMenu.Open(at, done);
 
-    enum Phase : byte { Curtain, Warm, Intro, Race, Over, Done }
+    enum Phase : byte { Curtain, Warm, Wait, Intro, Race, Over, Done }
     const float StripShare = .172f, FinishHold = 3.2f;
     /// <summary>Kept for the whole session, so no line repeats until all have been heard.</summary>
     public static readonly LinePicker Lines = new((ulong)DateTime.Now.Ticks);
@@ -65,8 +67,8 @@ public partial class RaceHost(RaceRequest request) : Node
 
     Phase _phase; int _frames; float _over, _resume; bool _menu; ulong _menuAt; double _limitShown = -1; ResultRow[]? _rows;
     readonly RaceOverlay _top = new(StripOf(request)); readonly List<IRaceDesk> _desks = []; readonly List<GhostCraft> _ghosts = []; GhostRecorder? _rec; Flyby[] _fly = []; Task? _jit;
-    RaceConfig Config => Request.Config;
-    static float StripOf(RaceRequest r) => r is { PartyDuel: true, Party: { } p } && DuelStrip.Needed(p) ? StripShare : 0;
+    RaceConfig Config => Request.Config; NetRace? Net => Request.Net;
+    static float StripOf(RaceRequest r) => r is { Net: null, PartyDuel: true, Party: { } p } && DuelStrip.Needed(p) ? StripShare : 0;
 
     // ---------------------------------------------------------------- opening
     public override void _Ready()
@@ -92,7 +94,7 @@ public partial class RaceHost(RaceRequest request) : Node
     void Build()
     {
         Sound.Init();
-        View = new RaceView(Config, Auto, Field) { Look = Request.Look ?? (Request.Campaign is { } c ? RaceLooks.For(c, Config) : null), NameOf = Request.Party is { } p ? PartyName : null, Strip = StripOf(Request), Manual = Manual, Rush = Rush };
+        View = new RaceView(Config, Auto, Field, Net) { Look = Request.Look ?? (Request.Campaign is { } c ? RaceLooks.For(c, Config) : null), NameOf = Request.Party is { } p ? PartyName : null, Strip = StripOf(Request), Manual = Manual, Rush = Rush };
         View.Hold(PauseWhy.Intro, true); AddChild(View); MoveChild(View, 0); View.Ticked += OnTick; View.Presented += Frame; View.RaceOver += OnOver; if (View.Fault is { } f) System.Runtime.ExceptionServices.ExceptionDispatchInfo.Throw(f); if (!Manual && WorldEnv.MayAdapt) WorldEnv.Current?.GoLive();
         if (StripOf(Request) > 0) { var strip = new CanvasLayer { Layer = 1, Name = "Strip" }; AddChild(strip); strip.AddChild(new DuelStrip(Request.Party!, StripShare)); }
         for (int i = 0; i < Request.Ghosts.Length; i++) { var g = new GhostCraft(View, Request.Ghosts[i], i); View.World.AddChild(g); _ghosts.Add(g); }
@@ -157,7 +159,9 @@ public partial class RaceHost(RaceRequest request) : Node
         foreach (var p in View.Panes) { p.CameraPass = null; p.Hud.Visible = true; p.Camera.On(new RaceEvent(Ev.Reset, p.Craft.Index, -1, 0, default)); }
         WorldEnv.FreeLook = false; _fly = []; _top.EndTitle(); _top.Curtain = MathF.Max(_top.Curtain, .9f); _phase = Phase.Race; View.Hold(PauseWhy.Intro, false); Opening(); if (_away) Pause();
     }
-    bool _away;
+    /// <summary>One line over the race: somebody came or left.</summary>
+    public void Say(string s) { if (_phase is Phase.Race or Phase.Over) _top.Banner(s, "", 3); }
+    bool _away; string _missing = ""; ScreenHost? _pages;
     bool _opening;
     /// <summary>First words on the grid, also after a restart.</summary>
     void Opening()
@@ -170,7 +174,7 @@ public partial class RaceHost(RaceRequest request) : Node
     public override void _Process(double delta)
     {
         if (_phase == Phase.Curtain) { _top.Frame((float)delta); if (++_frames == 3) { if (!TryBuild()) return; _phase = Phase.Warm; _frames = 0; _top.Warming = View.Panes[0].Hud.M; Built?.Invoke(); } return; }
-        if (_phase == Phase.Done || Manual) return;
+        if (_phase == Phase.Done || Manual) return; if (Net is { Ended: true }) { Finish(RaceExit.Quit); return; }
         if (_phase == Phase.Intro && Skip()) { foreach (var f in _fly) f.Skip(); Sound.Ui("confirm"); }
         else if (_phase == Phase.Race && !_menu && Engine.GetProcessFrames() - _menuAt > 3 && PlayerInput.Pressed(Act.Pause)) Pause();
         else if (_phase == Phase.Over && _over > .7f && Skip()) _over = FinishHold;
@@ -181,7 +185,7 @@ public partial class RaceHost(RaceRequest request) : Node
     {
         if (_phase >= Phase.Over) return;
         foreach (var d in _desks) d.Tick(sim); _rec?.Tick(sim);
-        foreach (var e in sim.Events) if (e.Kind == Ev.Finished && sim.Craft[e.A].Player >= 0) _top.Flag();
+        foreach (var e in sim.Events) if (e.Kind == Ev.Finished && (Net == null ? sim.Craft[e.A].Player >= 0 : View.InPane(View.Sim.Craft[e.A]))) _top.Flag();
         // The minute is up: stop the race where it stands, so the order cannot change while the flag is out.
         if (Request.PartyDuel && !sim.Over && PartySession.DuelOver(sim)) { View.Hold(PauseWhy.Other, true); _top.Flag(); _top.Banner("Time", "Whoever is ahead wins", FinishHold); OnOver(); }
     }
@@ -197,15 +201,18 @@ public partial class RaceHost(RaceRequest request) : Node
             case Phase.Warm:
                 // Six frames behind the curtain with one of everything in view.
                 foreach (var p in View.Panes) View.Fx.Warm(p.Camera);
-                if (++_frames >= 6 && (_jit?.IsCompleted ?? true) && WorldEnv.Current is not { Probing: true }) { _top.Warming = null; if (Request.Intro && Rush == 0) StartIntro(); else ToGrid(); }
+                if (++_frames >= 6 && (_jit?.IsCompleted ?? true) && WorldEnv.Current is not { Probing: true }) { _top.Warming = null; if (Net != null) { Net.Loaded(); _phase = Phase.Wait; } else if (Request.Intro && Rush == 0) StartIntro(); else ToGrid(); }
                 break;
+            // Everyone starts together, so the curtain stays down until the last machine has built the course.
+            case Phase.Wait: if (Net!.Go) ToGrid(); else if (Net.Missing() is var m && m != _missing) { _missing = m; _top.Title(Config.Course.Name, Where(), Goals(), m, 99); } break;
             case Phase.Intro: if (_fly[0].Over || View.PadGone) ToGrid(); break; // The message about a lost pad hangs on the race picture, which the fly-by hides.
             case Phase.Race: Clock(); break;
-            case Phase.Over: _over += dt; if (_over >= FinishHold) { Finish(RaceExit.Finished); return; } break;
+            // Only the host counts the points. The others stay on the road until the table arrives.
+            case Phase.Over: _over += dt; if (_over >= FinishHold && Net is not { Guest: not null }) { Finish(RaceExit.Finished); return; } break;
         }
         if (!View.Frozen) foreach (var d in _desks) d.Frame(dt);
         if (_resume > 0) { _resume -= dt; _top.Count(_resume <= 0 ? "" : Digits[Math.Clamp((int)MathF.Ceiling(_resume / ResumeStep), 0, 3)]); if (_resume <= 0) View.Hold(PauseWhy.Resume, false); }
-        if (_phase > Phase.Warm) _top.Curtain = Mathf.MoveToward(_top.Curtain, 0, dt * 2.6f);
+        if (_phase > Phase.Wait) _top.Curtain = Mathf.MoveToward(_top.Curtain, 0, dt * 2.6f);
         _top.Frame(dt);
     }
     static readonly string[] Digits = ["", "1", "2", "3"];
@@ -222,11 +229,11 @@ public partial class RaceHost(RaceRequest request) : Node
     /// <summary>Stops the race for everybody and opens the menu.</summary>
     public void Pause()
     {
-        if (_menu || _phase != Phase.Race) return; _menu = true; _resume = 0; _top.Count(""); View.Hold(PauseWhy.Resume, false); View.Hold(PauseWhy.Menu, true); Sound.RadioStop(); Sound.Ui("pause"); OpenPause(this, Answer);
+        if (_menu || _phase != Phase.Race) return; _menu = true; if (Net != null) { Net.Menu = true; Sound.Ui("pause"); _pages = PauseMenu.OpenShared(this, Net, Answer); return; } _resume = 0; _top.Count(""); View.Hold(PauseWhy.Resume, false); View.Hold(PauseWhy.Menu, true); Sound.RadioStop(); Sound.Ui("pause"); OpenPause(this, Answer);
     }
     void Answer(RaceExit? what)
     {
-        if (!_menu) return; _menu = false; _menuAt = Engine.GetProcessFrames();
+        if (!_menu) return; _menu = false; _menuAt = Engine.GetProcessFrames(); if (Net != null) { Net.Menu = false; if (what == RaceExit.Quit) Finish(RaceExit.Quit); return; }
         if (what == RaceExit.Restart) { Restart(); return; }
         if (what == RaceExit.Quit) { Finish(RaceExit.Quit); return; }
         View.Hold(PauseWhy.Menu, false); Ease();
@@ -237,7 +244,7 @@ public partial class RaceHost(RaceRequest request) : Node
     public override void _Notification(int what)
     {
         // Away before the start: the grid waits in the pause menu instead of leaving without its driver.
-        if (what == NotificationApplicationFocusIn) _away = false; if (what != NotificationApplicationFocusOut || Auto || Manual) return; _away = true; if (_phase == Phase.Race) Pause();
+        if (what == NotificationApplicationFocusIn) { _away = false; if (Net != null) Net.Away = false; } if (what != NotificationApplicationFocusOut || Auto || Manual) return; if (Net != null) { Net.Away = true; return; } _away = true; if (_phase == Phase.Race) Pause();
     }
 
     /// <summary>Straight back to the grid in the world that is already built. Nothing of the run is kept.</summary>
@@ -249,7 +256,7 @@ public partial class RaceHost(RaceRequest request) : Node
     }
     void Finish(RaceExit exit)
     {
-        if (_phase == Phase.Done) return; _phase = Phase.Done; Sound.RadioStop(); View.SetProcess(false);
+        if (_phase == Phase.Done) return; _phase = Phase.Done; if (IsInstanceValid(_pages)) _pages!.QueueFree(); Sound.RadioStop(); View.SetProcess(false);
         var looks = View.Visuals.ToDictionary(v => v.Craft.Index, v => v.Look);
         Done?.Invoke(new(exit, View.Sim, exit == RaceExit.Finished ? _rows : null, exit == RaceExit.Finished ? _rec?.Finish(View.Sim, Request.PaintId) : null, looks));
     }

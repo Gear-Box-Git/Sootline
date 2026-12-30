@@ -171,11 +171,13 @@ public static class PlayerInput
     }
     static float Pull(float v) => v < .06f ? 0 : Mathf.Min(1, (v - .06f) / .88f);
     /// <summary>The player's intent with their chosen driving help blended in. Use this for races.</summary>
-    public static CraftInput Read(RaceSim sim, Craft me) => Helped(sim, me, Read(me.Player));
-    internal static CraftInput Helped(RaceSim sim, Craft me, CraftInput i)
+    public static CraftInput Read(RaceSim sim, Craft me) => Read(sim, me, me.Player);
+    /// <summary>player is whose device to read. In a network race it is not the craft's player number.</summary>
+    public static CraftInput Read(RaceSim sim, Craft me, int player) => Helped(sim, me, Read(player), player);
+    internal static CraftInput Helped(RaceSim sim, Craft me, CraftInput i, int player = -1)
     {
-        var (steer, brake, auto) = HelpOf(me.Player) switch { DrivingHelp.Full => (true, true, true), DrivingHelp.Steering => (true, false, false), DrivingHelp.None => (false, false, false), _ => (Settings.AssistSteer, Settings.AssistBrake, Settings.AutoAccelerate) };
-        return steer || brake || auto ? Help[me.Player].Apply(sim, me, i, steer, brake, auto) : i;
+        if (player < 0) player = me.Player; var (steer, brake, auto) = HelpOf(player) switch { DrivingHelp.Full => (true, true, true), DrivingHelp.Steering => (true, false, false), DrivingHelp.None => (false, false, false), _ => (Settings.AssistSteer, Settings.AssistBrake, Settings.AutoAccelerate) };
+        return steer || brake || auto ? Help[player].Apply(sim, me, i, steer, brake, auto) : i;
     }
     /// <summary>Driving help one player chose on the join page. Null follows the settings.</summary>
     public static DrivingHelp? HelpOf(int player) => OwnHelp[player];

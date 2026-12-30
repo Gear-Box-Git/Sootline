@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.1.0
+**On several computers**
+- Up to eight people race, each on their own screen. Games on the same network show up by themselves.
+- Friends elsewhere join with a code of fourteen letters. No account and no server of ours.
+- A whole party night: points, debts, bets, duels and borrowed parts. Whoever drops out gets everything back when they return.
+- The race does not stop for a menu. The computer drives for you until you are back.
+
+**Known limits**
+- Some routers let nobody in. The game says so and names ways round it.
+- Everyone needs the same version.
+
 ## 1.0.0
 The first release.
 

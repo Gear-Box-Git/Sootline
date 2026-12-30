@@ -13,15 +13,15 @@ public class RestartTests
         for (int t = 0; t < ticks && !sim.Over; t++) { for (int i = 0; i < p.Length; i++) inp[i] = p[i].Think(sim, sim.Craft[i]); sim.Tick(inp); }
     }
     /// <summary>First difference between two object graphs, by field. A new field that Restart forgets shows up here.</summary>
-    static string? Differ(object? a, object? b, string path, HashSet<object> seen)
+    internal static string? Differ(object? a, object? b, string path, HashSet<object> seen)
     {
         if (a == null || b == null) return a == b ? null : path;
         var t = a.GetType(); if (t != b.GetType()) return path;
         if (t.IsPrimitive || t.IsEnum || a is string) return a.Equals(b) ? null : $"{path}: {a} and {b}";
-        if (a is Course or RaceConfig || !t.IsValueType && !seen.Add(a)) return null;
+        if (a is Course or RaceConfig or StateIo or Stack<Rocket> or List<RaceEvent> || !t.IsValueType && !seen.Add(a)) return null;
         if (a is float[] fa) return fa.AsSpan().SequenceEqual((float[])b) ? null : path;
         if (a is IList la) { var lb = (IList)b; if (la.Count != lb.Count) return path + ".Count"; for (int i = 0; i < la.Count; i++) if (Differ(la[i], lb[i], $"{path}[{i}]", seen) is { } d) return d; return null; }
-        foreach (var f in t.GetFields(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic)) if (Differ(f.GetValue(a), f.GetValue(b), $"{path}.{f.Name}", seen) is { } d) return d;
+        foreach (var f in t.GetFields(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic)) if (f.Name is not ("_borrowed" or "_slice" or "_laid") || a is not WaterField { Lent: true } && b is not WaterField { Lent: true }) if (Differ(f.GetValue(a), f.GetValue(b), $"{path}.{f.Name}", seen) is { } d) return d;
         return null;
     }
 

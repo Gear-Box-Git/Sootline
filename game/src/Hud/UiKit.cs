@@ -20,10 +20,10 @@ public static class Ui
     /// <summary>Help, friends, good news. Turns blue in colour-safe mode.</summary>
     public static Color Ally => Settings.ColourSafe ? new("7cbcf0") : new("9fc79a");
     public static readonly Color PanelColor = new(.11f, .102f, .094f, .93f), Track = new(.07f, .063f, .055f, .74f), Rule = new(.9f, .87f, .8f, .16f);
-    static readonly Color[] PlayerColours = [new("d13f24"), new("5f8a3a"), new("d9cfbb"), new("4a86b8")];
-    static readonly string[] PlayerNames = ["Player 1", "Player 2", "Player 3", "Player 4"];
-    public static Color PlayerColour(int player) => PlayerColours[Math.Clamp(player, 0, 3)];
-    public static string PlayerName(int player) => PlayerNames[Math.Clamp(player, 0, 3)];
+    static readonly Color[] PlayerColours = [new("d13f24"), new("5f8a3a"), new("d9cfbb"), new("4a86b8"), new("e0a33a"), new("8f6bb0"), new("3fa39a"), new("d98aa0")];
+    static readonly string[] PlayerNames = ["Player 1", "Player 2", "Player 3", "Player 4", "Player 5", "Player 6", "Player 7", "Player 8"];
+    public static Color PlayerColour(int player) => PlayerColours[Math.Clamp(player, 0, 7)];
+    public static string PlayerName(int player) => PlayerNames[Math.Clamp(player, 0, 7)];
     /// <summary>Readable text colour on a fill.</summary>
     public static Color On(Color fill) => fill.Luminance > .58f ? Ink : White;
 

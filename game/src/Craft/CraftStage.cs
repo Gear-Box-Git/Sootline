@@ -65,7 +65,7 @@ public partial class CraftStage : Node3D
         {
             var c = new Craft { Index = i, PilotId = Pilots.All[i].Id, Stats = new(), HasMast = i == 6, State = CraftState.Racing, Speed = 80, ForwardSpeed = 80, Pos = new((i % 4 - 1.5f) * 5.4f, i / 4 * 3.6f, 0) }; c.Input.Accel = 1; c.Hull = c.HullCapacity;
             switch (i) { case 0: c.Steer = 1; break; case 1: c.Input.AirLeft = 1; c.Steer = -.6f; break; case 2: c.SlamAnim = .25f; break; case 3: c.TurboOn = true; break; case 4: c.Protect = 1; break; case 5: c.State = CraftState.Wrecked; c.StateTime = 1; c.Hull = 0; break; case 6: c.Charged = true; break; case 7: c.Hull = 12; break; }
-            var v = CraftVisual.Create(c); AddChild(v); if (i == 7) { v.AddScar(true, "#a5311c", .8f); v.AddScar(false, "#c8781e", .6f); }
+            var v = CraftVisual.Create(c, c.Player >= 0); AddChild(v); if (i == 7) { v.AddScar(true, "#a5311c", .8f); v.AddScar(false, "#c8781e", .6f); }
             for (int k = 0; k < 33; k++) { v.BeginTick(); v.Present(1, 1 / 60f); }
         }
     }
