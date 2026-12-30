@@ -14,7 +14,7 @@ Read this first when resuming. Newest at the top.
 - A fresh check of those fixes found nothing serious. Fixed after it: a race that cannot be built with two players, unsaved crews at Quit, and picking the save in use after a failed save.
 - Open: a new act's page is still lost if the game is closed on the results page before it. The season goes on correctly.
 - Open: `ThinkingMakesNoGarbage` failed once in a full run with 32,664 bytes, and never in ten more tries. Cause not found. It now names the tick.
-- Next: tags `v1.0.0-rc.1` and `v1.0.0`. Creating tags needs the owner's yes here.
+- Next: tags `v1.0.0-rc.1` and `v1.0.0`. The owner said yes to both, but GitHub access from the build machine refuses tags by push and by API. So the owner makes them on the release page.
 - Version is 1.0.0-rc.1. The download has an icon, exe details, a README for players, and all licence texts. How to release: `ARCHITECTURE.md`, Releasing.
 - The export and the smoke test now fail on shader errors, script errors and missing imports. Both used to pass them.
 - A race that cannot be built returns to the menu with a message. Before, the player was stuck. Bad controls files, locked saves and bad settings are all survived and explained.

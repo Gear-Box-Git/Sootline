@@ -77,4 +77,10 @@ jobs:
             printf '\nBefore this release was made, this same zip ran on a clean Windows machine without a graphics card. The pictures and logs of that run are attached.\n\nSHA-256: `%s`\n' "$(cut -d' ' -f1 out/*-windows.zip.sha256)"
           } > notes.md
           pre=(); [[ $TAG != *-* ]] || pre=(--prerelease)
-          gh release create "$TAG" out/* --verify-tag --title "Sootline $v" --notes-file notes.md "${pre[@]}"
+          # A tag made on GitHub's release page comes with a release already. Then this one is filled in, and nothing else changes.
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" out/* --clobber
+            gh release edit "$TAG" --title "Sootline $v" --notes-file notes.md "${pre[@]}"
+          else
+            gh release create "$TAG" out/* --verify-tag --title "Sootline $v" --notes-file notes.md "${pre[@]}"
+          fi
