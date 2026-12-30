@@ -234,17 +234,34 @@ public sealed partial class RaceSim
         float L = Course.LapLength, u = MathX.Tau * Course.Routes[route].ToMain(s) / L;
         float phase = u * MathF.Max(1, MathF.Round(L / Tuning.RollerLength)) + 1.1f * MathF.Sin(u * 5) + lat * .02f * MathF.Sin(u * 3 + 1);
         float sets = MathF.Max(1, MathF.Round(L / Tuning.RollerSets)), set = MathX.Lerp(Tuning.RollerCalm, 1, MathX.SmoothStep(.15f, .6f, .5f + .5f * MathF.Sin(u * sets)));
+        set *= _bendLee[Math.Clamp((int)(Course.Routes[route].ToMain(s) / Course.Main.SampleStep), 0, _bendLee.Length - 1)];
         foreach (var p in _lee) set *= MathX.SmoothStep(Tuning.LeeFlat, Tuning.LeeFull, Vector2.Distance(p, new(pos.X, pos.Z)));
+        foreach (var p in _wreckLee) set *= MathX.Lerp(Tuning.WreckLee, 1, MathX.SmoothStep(Tuning.LeeFlat, Tuning.LeeFull, Vector2.Distance(p, new(pos.X, pos.Z))));
         return (phase, set);
     }
     float PhasePerMetre(int route) { var r = Course.Routes[route]; float L = Course.LapLength; return MathX.Tau * MathF.Max(1, MathF.Round(L / Tuning.RollerLength)) / L * (r.IsMain ? 1 : (r.MainEnd - r.MainStart) / r.Length); }
 
     /// <summary>Where a road begins or ends at the water. A hill of water there would hide the ramp or throw craft at it.</summary>
-    readonly List<Vector2> _lee = []; float _seaFrom;
+    readonly List<Vector2> _lee = [];
+    /// <summary>The last stretch before each long wreck. Lower hills there leave time to land and steer round its bow.</summary>
+    readonly List<Vector2> _wreckLee = []; float _seaFrom;
+    /// <summary>For each sample of the main route, the share of a roller's height its bend leaves. A craft in the air cannot turn, so tight bends have lower hills.</summary>
+    float[] _bendLee = [];
     void FindLee()
     {
+        var m = Course.Main; int n = m.Samples.Length, reach = (int)(80 / m.SampleStep); _bendLee = new float[n];
+        for (int i = 0; i < n; i++)
+        {
+            float bend = 0; for (int j = -reach; j <= reach; j++) bend += MathF.Abs(m.Samples[m.Closed ? (i + j + n) % n : Math.Clamp(i + j, 0, n - 1)].Curvature);
+            _bendLee[i] = MathX.Lerp(1, Tuning.BendLee, MathX.SmoothStep(.0025f, .0062f, bend / (2 * reach + 1)));
+        }
         foreach (var r in Course.Routes) for (int i = 1; i < r.Samples.Length; i++)
                 if (r.Samples[i].Kind != r.Samples[i - 1].Kind && (r.Samples[i].Kind, r.Samples[i - 1].Kind) is (SurfaceKind.Road, SurfaceKind.Water) or (SurfaceKind.Water, SurfaceKind.Road)) _lee.Add(new(r.Samples[i].Pos.X, r.Samples[i].Pos.Z));
+        for (int k = 0; k < Course.Obstacles.Length; k++)
+        {
+            var o = Course.Obstacles[k]; if (o.Look != "hull" || k > 0 && Course.Obstacles[k - 1] is { Look: "hull" } q && Vector3.Distance(q.Pos, o.Pos) < 40) continue;
+            var f = Course.Main.At(Course.Main.ProjectGlobal(o.Pos) - 75); _wreckLee.Add(new(f.Pos.X, f.Pos.Z));
+        }
     }
     /// <summary>A course without laps is driven once, so its sea starts with what earlier races left: nearly flat at the slipway and full-grown at the finish.</summary>
     void LayOldSea()

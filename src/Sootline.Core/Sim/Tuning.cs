@@ -75,6 +75,8 @@ public static class Tuning
     public const float RollerSets = 700f, RollerCalm = .4f;
     /// <summary>Water within the first distance of a ramp or slipway stays flat. Rollers are full-grown beyond the second.</summary>
     public const float LeeFlat = 40f, LeeFull = 130f;
+    /// <summary>Share of a roller's height left just before a long wreck, and in a tight bend.</summary>
+    public const float WreckLee = .45f, BendLee = .3f;
     public const float SwellBase = .5f, SwellPerLap = .9f;
     /// <summary>Water hover: contact range, skid half length, steepest slope felt, softest landing limit (m/s2) and fastest launch (m/s).</summary>
     public const float WaterRange = 2.7f, RideReach = 3.2f, RideSlope = .5f, LandingForce = 95f, MaxLaunch = 16f;
