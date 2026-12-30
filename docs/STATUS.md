@@ -3,13 +3,14 @@
 Read this first when resuming. Newest at the top.
 
 ## 2026-12-30
+- All work is merged. 459 rule tests pass, all 24 automatic playthroughs pass, and the Windows download runs on a clean cloud PC, folder names beyond ASCII included.
+- Next: publish 1.0.0-rc.1, two fresh audits of it, a last simulated campaign, then 1.0.0.
 - Version is 1.0.0-rc.1. The download has an icon, exe details, a README for players, and all licence texts. How to release: `ARCHITECTURE.md`, Releasing.
 - The export and the smoke test now fail on shader errors, script errors and missing imports. Both used to pass them.
 - A race that cannot be built returns to the menu with a message. Before, the player was stuck. Bad controls files, locked saves and bad settings are all survived and explained.
 - The 3D picture is native on 1440p and 4K. See `RENDER_COST.md`.
 - The shipped game ignores developer switches unless `SOOTLINE_DEV=1` is set.
-- Open: `release.yml` has never run. Neither has the new smoke test on Windows. It was run on Linux against a Linux export.
-- Open: starting from a folder with letters beyond ASCII is new in the smoke test. Nobody has seen it pass on Windows.
+- Open: `release.yml` has never run.
 - Open: automatic quality aims at 60 pictures a second, also on faster screens.
 - Open: the zip still has a few .NET debugging files. Taking them out means editing `Sootline.deps.json`, and only Windows can prove that.
 - Open: no licence has been chosen for our own code and content. That is the owner's choice.
