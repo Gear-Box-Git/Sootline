@@ -311,7 +311,7 @@ public partial class HudCentre : Control
             DrawRect(new(lx, ry, rx - lx, 2), Ui.Rule); float b = ry + body * 1.05f;
             Ui.Write(this, Ui.Text, k, new(lx, b), body, Ui.Bone with { A = a }, 0); Ui.Write(this, Ui.Stencil, v, new(rx - Ui.Width(Ui.Stencil, v, body), b), body, c with { A = a }, 0); ry += body * 1.5f;
         }
-        if (!fin) { Row(me.Salvage ? "Back in a moment, as salvage" : "Last when it counted", "", Ui.Bone); return; }
+        if (!fin) { Row(_h.Sim.EndsIn <= 0 ? "And that settles the race" : me.Salvage ? "Back in a moment, as salvage" : "Last when it counted", "", Ui.Bone); return; }
         Row("Time", _finTime, Ui.Bone); if (lap) Row("Best lap", _finBest, Ui.Lamp); if (me.FinishedCharged) Row("Live charge", "Points doubled", Ui.Violet);
     }
 

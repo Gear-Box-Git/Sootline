@@ -96,6 +96,8 @@ public partial class RaceStage(LaunchArgs args) : Node
         {
             if (args.Has("again")) { v.FastForward(at); v.Advance(.5f); h.Restart(); }
             v.FastForward(Mathf.Max(0, at - 1.5f)); v.Advance(Mathf.Min(at, 1.5f));
+            // --until WaterWall goes on until that happens to the player. --by is how many seconds after it the picture is taken.
+            if (args.Has("until")) { var want = Enum.Parse<Ev>(args.Get("until", ""), true); bool seen = false; void Look(RaceSim s) { foreach (var e in s.Events) seen |= e.Kind == want && e.A >= 0 && s.Craft[e.A].Player >= 0; } v.Ticked += Look; for (int i = 0; i < 4000 && !seen && !v.Sim.Over; i++) v.Advance(.05f); v.Ticked -= Look; v.Advance(args.Num("by", .4f)); if (!seen) Say($"no {want}"); }
             // Light and air are worked out on drawn frames, so a few must pass before the world stops.
             if (args.Has("pause")) { for (int i = 0; i < 5; i++) await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw); h.Pause(); v.Refresh(); }
         }

@@ -43,6 +43,14 @@ public class MetaSeasonTests
         var e = SeasonPlan.Get(16); Assert.Equal([1, 3, 5, 8, 8], Enumerable.Range(0, 5).Select(m => SeasonPlan.NeededPlace(e, m)));
         var c = new Campaign(new()); c.Data.Events["16"] = new() { Misses = 3 }; Assert.Equal("Reach the sea", c.TargetText(e, Road)); c.Data.Events["16"].Misses = 1; Assert.Equal("3rd or better", c.TargetText(e, Road));
     }
+    [Fact] public void AnEasedGoalIsExplained()
+    {
+        var c = new Campaign(new()); for (int i = 1; i < 16; i++) c.Data.Events[i.ToString()] = new() { Done = true }; var e = c.Event(16);
+        Assert.Contains("next try asks for less", c.EaseNote(e)); Assert.Null(c.NextTry(e, Road)); Go(c, 16, 4); Assert.Contains("one try", c.EaseNote(e)); Assert.Equal("Next try asks for less: 3rd or better.", c.NextTry(e, Road));
+        c.Data.Events["16"].Misses = 3; Assert.Contains("reach the sea", c.NextTry(e, Road)); c.Data.Events["16"].Done = true; Assert.Null(c.EaseNote(e)); Assert.Null(c.NextTry(e, Road));
+        c = new Campaign(new()); e = c.Event(1); Assert.Null(c.EaseNote(e)); Go(c, 1, 8); Assert.Null(c.NextTry(e, Road)); Go(c, 1, 8); Assert.Contains("One more miss", c.NextTry(e, Road)); Assert.NotNull(c.EaseNote(e));
+        Assert.Equal("her left engine", Speech.Of("vex", "Vex's left engine")); Assert.Equal("Latch's spare", Speech.Of("vex", "Latch's spare"));
+    }
     [Fact] public void LockedEventsAndDoubleRecordingAreRefused()
     {
         var c = new Campaign(new()); Assert.False(c.CanEnter(2)); Assert.Throws<InvalidOperationException>(() => Go(c, 5, 1)); var e = c.Event(1); var cfg = c.Build(e, Road, 1); var w = c.Watch(cfg); var rows = cfg.Entrants.Select((x, i) => new ResultRow(i, x.PilotId, x.Player, i + 1, 1, 1, 1, false, true, 0, 0)).ToArray();
