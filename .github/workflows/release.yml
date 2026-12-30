@@ -1,7 +1,9 @@
 name: Release
 # A tag such as v1.0.0 or v1.0.0-rc.1 makes a release, but only after the very zip that goes out has run on Windows.
+# A pull request that changes the version, the changelog or this file rehearses all of it and publishes nothing.
 on:
   push: { tags: ["v*"] }
+  pull_request: { paths: [Directory.Build.props, CHANGELOG.md, .github/workflows/release.yml] }
 permissions: { contents: read }
 concurrency: { group: "release-${{ github.ref }}", cancel-in-progress: false }
 jobs:
@@ -21,14 +23,16 @@ jobs:
       - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4.3.1
         with: { dotnet-version: 10.0.x }
       - name: The tag, the version and the changelog agree
-        run: mkdir -p build && tools/ci/notes.sh "$GITHUB_REF_NAME" > build/notes.md && cat build/notes.md
+        run: |
+          tag=$GITHUB_REF_NAME; [ "$GITHUB_EVENT_NAME" = push ] || tag=v$(sed -n 's:.*<Version>\(.*\)</Version>.*:\1:p' Directory.Build.props)
+          mkdir -p build && tools/ci/notes.sh "$tag" > build/notes.md && cat build/notes.md && echo "$tag" > build/tag
       - run: dotnet test tests/Sootline.Core.Tests -c Release --nologo
       - run: tools/setup.sh
       - run: tools/export.sh
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with: { name: sootline-windows, path: "build/Sootline-*.zip*", retention-days: 30, compression-level: 0, if-no-files-found: error }
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
-        with: { name: notes, path: build/notes.md, retention-days: 30, if-no-files-found: error }
+        with: { name: notes, path: "build/notes.md\nbuild/tag", retention-days: 30, if-no-files-found: error }
   windows-run:
     needs: build
     runs-on: windows-latest
@@ -55,18 +59,17 @@ jobs:
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: always()
         with: { name: windows-smoke, path: smoke, retention-days: 30 }
-  publish:
+  pack:
     needs: [build, windows-run]
     runs-on: ubuntu-24.04
     timeout-minutes: 15
-    permissions: { contents: write }
     steps:
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with: { path: in }
-      - name: Make the release
-        env: { GH_TOKEN: "${{ github.token }}", GH_REPO: "${{ github.repository }}", TAG: "${{ github.ref_name }}" }
+      - name: Put the files and the notes together
         run: |
           set -euo pipefail
+          TAG=$(cat in/notes/tag)
           (cd in/sootline-windows && sha256sum -c ./*.sha256)
           mkdir out; mv in/sootline-windows/Sootline-* out/; v=${TAG#v}
           (cd in/windows-smoke && zip -qr "../../out/Sootline-$v-smoke-test.zip" .)
@@ -76,6 +79,23 @@ jobs:
             printf '\n**To play:** download `Sootline-%s-windows.zip`, unpack it, start `Sootline.exe`. The game is not signed, so Windows may show a blue notice first: choose More info, then Run anyway.\n' "$v"
             printf '\nBefore this release was made, this same zip ran on a clean Windows machine without a graphics card. The pictures and logs of that run are attached.\n\nSHA-256: `%s`\n' "$(cut -d' ' -f1 out/*-windows.zip.sha256)"
           } > notes.md
+          cat notes.md; ls -l out
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with: { name: release, path: "out\nnotes.md", retention-days: 30, compression-level: 0, if-no-files-found: error }
+  publish:
+    if: github.event_name == 'push'
+    needs: pack
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions: { contents: write }
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with: { name: release }
+      - name: Make the release
+        env: { GH_TOKEN: "${{ github.token }}", GH_REPO: "${{ github.repository }}", TAG: "${{ github.ref_name }}" }
+        run: |
+          set -euo pipefail
+          v=${TAG#v}; (cd out && sha256sum -c ./*.sha256)
           pre=(); [[ $TAG != *-* ]] || pre=(--prerelease)
           # A tag made on GitHub's release page comes with a release already. Then this one is filled in, and nothing else changes.
           if gh release view "$TAG" >/dev/null 2>&1; then

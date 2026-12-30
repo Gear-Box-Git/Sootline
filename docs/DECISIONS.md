@@ -150,3 +150,4 @@
 | 2026-12-30 | Pictures of a place show the sea without its hills | The hills hid the craft in two endings. |
 | 2026-12-30 | A second copy of the game says so and closes | Two would write over each other's saves without a word. |
 | 2026-12-30 | A file another program holds is left alone for the whole run, settings and controls too | A locked file is not a damaged one. |
+| 2026-12-30 | No published release candidate. The pull request for 1.0.0 rehearses the release | The owner has to make every tag by hand. One click is enough if the steps have run before. |
