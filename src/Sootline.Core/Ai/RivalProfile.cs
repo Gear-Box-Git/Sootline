@@ -47,6 +47,8 @@ public sealed record RivalProfile
     public float Sloppy { get; init; } = .4f;
     /// <summary>0 spends turbo by plan, 1 burns it the moment there is some.</summary>
     public float Impulse { get; init; } = .2f;
+    /// <summary>Saves the whole tank and lets it go in one long burn on the straightest road of the lap, instead of many short ones.</summary>
+    public bool Hoards { get; init; }
     /// <summary>Appetite for pick-ups off the line.</summary>
     public float Greed { get; init; } = .5f;
     /// <summary>Where this pilot likes to shoot from. .5 takes what comes, 1 waits for the long clean shot.</summary>
@@ -70,8 +72,8 @@ public sealed record RivalProfile
         new() { Id = "silas", Edge = new(.06f, 0, .12f, .03f, 0, .15f), Aggression = .5f, Vengeance = .25f, Slam = .25f, Defend = .3f, Loyalty = .3f, Daring = 1, Showman = 1, Caution = .1f, Panic = .2f, Sloppy = .4f, Impulse = .35f, Greed = .45f, ChargeNerve = .95f },
         // Fast, rude and often in a wall.
         new() { Id = "latch", Edge = new(.07f, -.1f, -.2f, 0, -.1f, .1f), Aggression = 1, Vengeance = .4f, Slam = 1, Defend = .5f, Loyalty = .15f, Daring = .75f, Showman = .15f, Caution = .05f, Panic = .35f, Sloppy = .9f, Impulse = .9f, Greed = .8f, ChargeNerve = .7f },
-        // Ordinary elsewhere. In the storm, a master.
-        new() { Id = "quill", Edge = new(0, .05f, .05f, -.08f, .4f, .2f), Home = Place.Works, HomeEdge = .16f, Aggression = .4f, Vengeance = .3f, Slam = .2f, Defend = .3f, Loyalty = .4f, Daring = .4f, Showman = .2f, Caution = .45f, Panic = .1f, Sloppy = .25f, Impulse = .1f, Greed = .4f, ChargeNerve = 1 },
+        // Waits like the weather, then lets the whole tank go in one long burn. In the storm, a master.
+        new() { Id = "quill", Hoards = true, Edge = new(0, .05f, .05f, -.08f, .4f, .2f), Home = Place.Works, HomeEdge = .16f, Aggression = .4f, Vengeance = .3f, Slam = .2f, Defend = .3f, Loyalty = .4f, Daring = .4f, Showman = .2f, Caution = .45f, Panic = .1f, Sloppy = .25f, Impulse = .1f, Greed = .4f, ChargeNerve = 1 },
         // Ordinary on dry land. Reads water like print, and throws it at whoever follows.
         new() { Id = "nan", Edge = new(.02f, .05f, .08f, .4f, -.05f, .25f), Home = Place.Sump, HomeEdge = .17f, Waves = 3, Aggression = .45f, Vengeance = .35f, Slam = .45f, Defend = .25f, Loyalty = .5f, Daring = .5f, Showman = .15f, Caution = .4f, Panic = .1f, Sloppy = .25f, Impulse = .1f, Greed = .45f, ChargeNerve = .5f },
         // Stand-ins for a person at the pad. Difficulty does not touch them.

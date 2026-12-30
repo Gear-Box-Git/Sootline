@@ -212,6 +212,7 @@ public sealed partial class RivalPilot
     /// </summary>
     void PlanTurbo()
     {
+        if (Profile.Hoards) { PlanOneBurn(); return; }
         _burstLen = MathX.Lerp(1.9f, .55f, MathX.Clamp01(_drive * 1.05f)) * _rng.Range(.9f, 1.1f);
         var m = _book.Main; float L = m.Route.Closed ? m.Route.Length : _sim.RaceLength / 4; int parts = m.Route.Closed ? 1 : 4;
         int per = Math.Min(24 / parts, Math.Max(1, (int)(_me.TurboCapacity / _burstLen)));
@@ -236,6 +237,18 @@ public sealed partial class RivalPilot
         }
     }
 
+    /// <summary>One long burn a lap: the start of the straightest stretch that is long enough for a full tank.</summary>
+    void PlanOneBurn()
+    {
+        _burstLen = _me.TurboCapacity + .3f; var m = _book.Main; float L = m.Route.Closed ? m.Route.Length : _sim.RaceLength / 4, run = _top * 1.15f * _me.TurboCapacity; int parts = m.Route.Closed ? 1 : 4;
+        for (int part = 0; part < parts; part++)
+        {
+            float best = float.MaxValue, at = -1, from = (m.Route.Closed ? 0 : _sim.StartLine) + part * L;
+            for (float s = 5; s < L - run; s += 12) { float c = 0; for (float d = 0; d < run; d += 24) c += MathX.Clamp01(_top * 1.15f / m.Near(from + s + d).V - .8f); if (c < best) { best = c; at = from + s; } }
+            if (at >= 0) _burstAt[_bursts++] = at;
+        }
+    }
+
     bool WantTurbo(bool choose)
     {
         var me = _me; if (me.TurboTank <= 0) { _burn = 0; return false; }
@@ -253,7 +266,7 @@ public sealed partial class RivalPilot
         if (_fork >= 0 && _book.Lines[_fork].MinSpeed > _top * .97f) reserve = 1;
         if (me.TurboTank <= reserve + .12f) return false;
         // Recover from a hit.
-        if (_drive > .35f && me.Speed < _top * .78f && me.Speed > 20) { _burn = .45f; return true; }
+        if (!Profile.Hoards && _drive > .35f && me.Speed < _top * .78f && me.Speed > 20) { _burn = .45f; return true; }
         if (me.RouteId == 0)
         {
             var main = line.Route; float refill;
@@ -267,6 +280,7 @@ public sealed partial class RivalPilot
                 if (d >= 0 && d < me.Speed * .13f) { _burn = _burstLen; return true; }
             }
         }
+        if (Profile.Hoards) return false;
         // Impulse: burn it now, on anything nearly straight.
         if (_rng.Chance(.1f * Profile.Impulse * (p.Bend < .003f ? 1.2f : .3f))) { _burn = _rng.Range(.5f, 1.4f); return true; }
         // Finish a pass while the lane is clear, or run from someone close.
