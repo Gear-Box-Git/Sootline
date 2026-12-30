@@ -14,13 +14,13 @@ Read this first when resuming. Newest at the top.
 - A fresh check of those fixes found nothing serious. Fixed after it: a race that cannot be built with two players, unsaved crews at Quit, and picking the save in use after a failed save.
 - Open: a new act's page is still lost if the game is closed on the results page before it. The season goes on correctly.
 - Open: `ThinkingMakesNoGarbage` failed once in a full run with 32,664 bytes, and never in ten more tries. Cause not found. It now names the tick.
-- Next: tags `v1.0.0-rc.1` and `v1.0.0`. The owner said yes to both, but GitHub access from the build machine refuses tags by push and by API. So the owner makes them on the release page.
-- Version is 1.0.0-rc.1. The download has an icon, exe details, a README for players, and all licence texts. How to release: `ARCHITECTURE.md`, Releasing.
+- Next: tag `v1.0.0`. GitHub access from the build machine refuses tags by push and by API, so the owner makes it on the release page. There is no published release candidate. The pull request for 1.0.0 rehearses the release instead.
+- Version is 1.0.0. The download has an icon, exe details, a README for players, and all licence texts. How to release: `ARCHITECTURE.md`, Releasing.
 - The export and the smoke test now fail on shader errors, script errors and missing imports. Both used to pass them.
 - A race that cannot be built returns to the menu with a message. Before, the player was stuck. Bad controls files, locked saves and bad settings are all survived and explained.
 - The 3D picture is native on 1440p and 4K. See `RENDER_COST.md`.
 - The shipped game ignores developer switches unless `SOOTLINE_DEV=1` is set.
-- Open: `release.yml` has never run.
+- Open: only the last job of `release.yml`, `publish`, has never run. It needs a tag. It was tried with a stand-in for `gh`.
 - Open: automatic quality aims at 60 pictures a second, also on faster screens.
 - Open: the zip still has a few .NET debugging files. Taking them out means editing `Sootline.deps.json`, and only Windows can prove that.
 - Open: no licence has been chosen for our own code and content. That is the owner's choice.
