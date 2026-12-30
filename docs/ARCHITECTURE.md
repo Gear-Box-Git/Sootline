@@ -34,6 +34,7 @@
 1. Set the version in `Directory.Build.props`, `game/project.godot` and `game/export_presets.cfg`. `VersionTests` fails if they differ. The title page and the credits show it.
 2. Write the section in `CHANGELOG.md`. A candidate such as 1.0.0-rc.2 uses the section of 1.0.0.
 3. Push the tag `v` plus the version. `.github/workflows/release.yml` tests, exports, runs that zip on Windows (`tools/ci/windows_smoke.ps1`), and only then makes the release. A tag with a hyphen makes a prerelease.
+   Where a tag cannot be pushed, make a release with that tag on GitHub's release page. The workflow then fills it in: files, text and title.
 
 The texts for players are `docs/player/README.txt`, `CHANGELOG.md` and `CREDITS.md`. If the export notes that a .NET licence text has changed, copy the new one into `licences/`.
 
