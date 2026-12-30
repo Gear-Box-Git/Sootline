@@ -14,7 +14,7 @@ public sealed class NetRace
     public bool Menu, Away; public bool HandsOff => Menu || Away;
     /// <summary>What the player chose in the menu: true ends the race for everybody and keeps the room, false leaves the game.</summary>
     public bool StopOnly;
-    public NetRace(Room room) { Room = room; _id = room.RaceId; Seat = room.Seat; Host = (room as HostRoom)?.Race; Guest = (room as GuestRoom)?.Race; if (Host == null && Guest == null) throw new InvalidOperationException("No race is waiting in this room."); }
+    public NetRace(Room room) { Room = room; _id = room.RaceId; Host = (room as HostRoom)?.Race; Guest = (room as GuestRoom)?.Race; if (Host == null && Guest == null) throw new InvalidOperationException("No race is waiting in this room."); Seat = Array.Exists(Sim.Craft, c => c.Player >= 0 && c.Player == room.Seat) ? room.Seat : -1; }
     /// <summary>The host has moved on to another page, or the line is dead.</summary>
     public bool Ended => Room.RaceId != _id || Room is GuestRoom { Standing: Standing.Out };
     /// <summary>Everyone is here and the lights may go on.</summary>

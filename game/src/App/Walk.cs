@@ -32,7 +32,7 @@ public partial class Walk(Front f, LaunchArgs args) : Node
     {
         f.RaceStarted += Drive; f.Quick = true; await Until(() => f.Host.Top is not null and not BootScreen && !f.Host.Frozen, "the first page"); string what = args.Get("walk", "1"); if (what == "1" && args.Has("style")) what = "season"; if (what == "1" && args.Get("party", "") is "all" or "2" or "3" or "4" or "controls") what = "party";
         await Opening(); if (_fail == "") await (what switch { "1" => All(), "season" => Season(), "party" => Nights(), _ => Case(what) });
-        Say($"{(_fail == "" ? "passed" : "FAILED")} {what}: {_races} races, {_seen.Count} pages, {_w.Elapsed.TotalSeconds:0} s"); if (_fail != "") GD.PrintErr($"ERROR walk {what}: {_fail}"); return _fail == "" ? 0 : 1;
+        if (_fail != "" && f.Host.Top is AskScreen q) Say("told: " + string.Join(" | ", Texts(q))); Say($"{(_fail == "" ? "passed" : "FAILED")} {what}: {_races} races, {_seen.Count} pages, {_w.Elapsed.TotalSeconds:0} s"); if (_fail != "") GD.PrintErr($"ERROR walk {what}: {_fail}"); return _fail == "" ? 0 : 1;
     }
     /// <summary>Messages about the save, then the questions of the first run, then the title.</summary>
     async Task Opening()

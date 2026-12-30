@@ -84,7 +84,7 @@ public class RoomTests(ITestOutputHelper log)
     {
         var p = new Party9(); var bob = p.Join("192.168.1.11", "Bob", who: 77); p.In(2); p.Host.Start(); p.Until(() => p.Host.Race?.Tick > 300, 40); int seat = bob.Seat;
         var cy = p.Join("192.168.1.12", "Cy"); p.Until(() => cy.Race?.Known > 300); Assert.Equal(-1, cy.Seat); Assert.Equal(cy.Race!.Truth.Craft[0].Pos, cy.Race.Truth.Craft[0].Pos);
-        p.Guests.Remove(bob); p.Run(9); Assert.Equal(2, p.Host.State.People.Count); Assert.Null(p.Host.Race!.Remote(seat)); Assert.Null(p.Host.State.People.Find(m => m.Name == "Bob"));
+        p.Guests.Remove(bob); p.Run(16); Assert.Equal(2, p.Host.State.People.Count); Assert.Null(p.Host.Race!.Remote(seat)); Assert.Null(p.Host.State.People.Find(m => m.Name == "Bob"));
         var back = p.Join("192.168.1.11", "Bob", who: 77, port: 5001); p.Until(() => back.Race != null && p.Host.Race.Tick - back.Race.Known < 20, 20); Assert.Equal(seat, back.Seat); p.Run(1); Assert.NotNull(p.Host.Race.Remote(seat));
         // Cut off and back at once, before the host noticed: the new line takes over the place.
         var again = p.Join("192.168.1.11", "Bob", who: 77, port: 5002); p.Guests.Remove(back); p.Until(() => again.Standing == Standing.In); Assert.Equal(3, p.Host.State.People.Count); Assert.Equal(seat, again.Seat);
@@ -94,7 +94,7 @@ public class RoomTests(ITestOutputHelper log)
     public void ASlowMachineIsWaitedForButNotForever()
     {
         var p = new Party9(); var bob = p.Join("192.168.1.11", "Bob"); var cy = p.Join("192.168.1.12", "Cy"); p.In(3); p.NeverLoads.Add(cy); p.Host.Start(); p.Run(20); Assert.False(p.Host.Go); p.Until(() => p.Host.Go, 30); p.Until(() => bob.Race?.Known > 100);
-        p.Deaf.Add(cy); p.Until(() => bob.State.People.Count == 2, 45); bob.Leave(); p.Until(() => p.Host.State.People.Count == 1, 1); Assert.False(p.Host.CanStart);
+        p.Deaf.Add(cy); p.Until(() => bob.State.People.Count == 2, 95); bob.Leave(); p.Until(() => p.Host.State.People.Count == 1, 1); Assert.False(p.Host.CanStart);
     }
     [Fact]
     public void TheDoorIsKept()

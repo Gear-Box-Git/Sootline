@@ -11,7 +11,7 @@ public sealed record Profile(string Name, string Pilot, string Paint);
 public abstract class Room : IDisposable
 {
     /// <summary>Seconds of silence after which a line counts as dead. Building the world takes a slow machine a while, and it says nothing meanwhile.</summary>
-    protected const double Silence = 8, SilenceLoading = 40;
+    protected const double Silence = 15, SilenceLoading = 90;
     protected readonly IDatagrams Net; protected readonly string Game; protected readonly byte[] Buf = new byte[Wire.Most]; protected readonly StateIo W = new(), R = new();
     protected Room(IDatagrams net, string game) { Net = net; Game = game; }
     public RoomState State { get; protected set; } = new();
