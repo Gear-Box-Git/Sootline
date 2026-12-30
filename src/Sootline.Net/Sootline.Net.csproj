@@ -3,5 +3,5 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
   </PropertyGroup>
-  <ItemGroup><ProjectReference Include="../Sootline.Core/Sootline.Core.csproj" /></ItemGroup>
+  <ItemGroup><ProjectReference Include="../Sootline.Core/Sootline.Core.csproj" /><InternalsVisibleTo Include="Sootline.Core.Tests" /></ItemGroup>
 </Project>

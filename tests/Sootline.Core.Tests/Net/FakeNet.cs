@@ -12,7 +12,7 @@ public sealed class FakeNet(int seed = 1)
     public sealed class Router(IPAddress outside, bool shifting = false)
     {
         public IPAddress Outside => outside; int _next = 40000; readonly Dictionary<(IPEndPoint, IPEndPoint?), int> _doors = []; readonly HashSet<(int, IPEndPoint)> _open = []; public readonly Dictionary<int, IPEndPoint> Fixed = [];
-        public IPEndPoint Out(IPEndPoint inside, IPEndPoint to) { var k = (inside, shifting ? to : null); if (!_doors.TryGetValue(k, out int d)) _doors[k] = d = _next++; _open.Add((d, to)); return new(outside, d); }
+        public IPEndPoint Out(IPEndPoint inside, IPEndPoint to) { foreach (var (door, who) in Fixed) if (who.Equals(inside)) return new(outside, door); var k = (inside, shifting ? to : null); if (!_doors.TryGetValue(k, out int d)) _doors[k] = d = _next++; _open.Add((d, to)); return new(outside, d); }
         public IPEndPoint? In(IPEndPoint from, int door) => Fixed.TryGetValue(door, out var f) ? f : _open.Contains((door, from)) ? _doors.First(x => x.Value == door).Key.Item1 : null;
     }
     public void Put(IPAddress machine, Router r) => _routers[machine] = r;
