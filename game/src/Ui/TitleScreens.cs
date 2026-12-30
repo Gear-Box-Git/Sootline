@@ -43,7 +43,7 @@ public partial class TitleScreen(Front f) : Screen
     void AskQuit() => H.Ask("Leave the yard?", "Everything is saved.", ("Stay", null), ("Quit", () => Leaving.Go(GetTree())));
     protected override void Build()
     {
-        AddChild(At(Big.Head("Sootline", Big.Loud ? 120 : 190), 0, 0, 0, 0, Edge, 30, 1200, 260)); var v = Col(0); AddChild(At(v, 0, 1, 0, 1, Edge - 14, -Foot - Rows() * Ui.PxBig(Line) * 1.24f - 60, 640, 0));
+        AddChild(At(Big.Head("Sootline", Big.Loud ? 120 : 190), 0, 0, 0, 0, Edge, 30, 1200, 260)); var ver = Ui.Label(CrashLog.Version, Ui.Small, Ui.Bone with { A = .7f }); ver.HorizontalAlignment = HorizontalAlignment.Right; AddChild(At(ver, 1, 0, 1, 0, -Edge - 500, 30, -Edge, 30)); var v = Col(0); AddChild(At(v, 0, 1, 0, 1, Edge - 14, -Foot - Rows() * Ui.PxBig(Line) * 1.24f - 60, 640, 0));
         string Side() => f.Career is { } c ? c.Data.Duel != null ? $"{Speech.Short(c.Data.Duel.Rival)} is waiting" : $"Night {c.Current}" : "";
         void Add(string s, string note, Action a, string side = "") { var r = new MenuRow(s, a, Line) { Side = side, CustomMinimumSize = new(500, 0), OnFocus = () => _note!.Text = note }; v.AddChild(r); }
         _note = Ui.Label("", Ui.Body - 2, Ui.Bone); AddChild(At(_note, 0, 1, 1, 1, Edge + 4, -Foot - 14, -Edge, -Foot + 40));
@@ -78,23 +78,40 @@ public partial class SavesScreen(Front f) : Screen
     void Pick(int n, LoadResult<ProfileSave> r) { if (r.Status is LoadStatus.Missing or LoadStatus.Lost) { if (r.Status == LoadStatus.Lost) { H.Ask("This save is damaged", "No backup could be read. Starting again in this slot keeps the damaged file beside the new one.", ("Leave it", null), ("Start again", () => { f.NewSeason(n); f.Hub(); })); return; } f.NewSeason(n); } else { f.OpenSlot(n); SettingsFile.Save(); } f.TellNotes(() => f.Hub()); }
 }
 
-/// <summary>Credits come from the same CREDITS.md that ships with the source, so the two can never disagree.</summary>
+/// <summary>Credits come from the same CREDITS.md that ships with the source, and the licences are the ones in the download's licences folder.</summary>
 public partial class CreditsScreen : Screen
 {
-    public override Shade Shade => Shade.Full; public override string? AcceptText => null; ScrollBox _s = null!; float _hold;
+    static readonly string[] Tabs = ["Credits", "Godot", "Inside Godot", ".NET", "Fonts"];
+    public override Shade Shade => Shade.Full; public override string? AcceptText => null; ScrollBox _s = null!; TabBar9 _bar = null!; float _hold; int _tab;
     public override IEnumerable<(Act, string)> Hints => [(Act.MenuDown, "Read on")];
-    static string Read(string name) { using var s = typeof(CreditsScreen).Assembly.GetManifestResourceStream(name); if (s == null) return ""; using var r = new StreamReader(s); return r.ReadToEnd(); }
+    static Label Plain(string s, Color? c = null) => Para(s.Replace("`", ""), Ui.Small + 2, c);
+    static Control Part(string name) => Big.Head(name, 50, Ui.Amber);
+    /// <summary>Long texts go into many labels, because laying out one of eighty thousand letters would stop the picture.</summary>
+    static void Long(VBoxContainer v, string text)
+    {
+        var b = new System.Text.StringBuilder(); void Out() { if (b.Length > 0) v.AddChild(Plain(b.ToString().TrimEnd(), Ui.Ash)); b.Clear(); }
+        foreach (var line in text.Split('\n')) { b.Append(line).Append('\n'); if (b.Length > 1200 && line.Trim() == "" || b.Length > 4000) Out(); } Out();
+    }
     protected override void Build()
     {
-        Title("Credits"); var v = Col(12); v.AddChild(Big.Head("Sootline", 70, Ui.Amber)); v.AddChild(Para("Race patched-up cargo craft through a dying industrial city, and settle every score you start.", Ui.Body)); Label Plain(string s, Color? c = null) => Para(s.Replace("`", ""), Ui.Small + 2, c);
-        bool head = true; foreach (var raw in Read("CREDITS.md").Split('\n'))
+        Title("Credits"); _bar = new TabBar9(Tabs, _tab, n => { _tab = n; _hold = 0; Rebuild(); _s.ScrollVertical = 0; }); float y = 40 + Ui.PxBig(Ui.Title) * 1.12f; AddChild(At(_bar, 0, 0, 0, 0, Edge, y, Edge + _bar.GetCombinedMinimumSize().X, y + Ui.Px(Ui.Body) * 1.7f)); y += Ui.Px(Ui.Body) * 1.7f + 18;
+        var v = Col(12); switch (_tab) { case 0: Names(v); break; case 1: v.AddChild(Part("Godot Engine")); Long(v, Licences.Godot); break; case 2: Inside(v); break; case 3: foreach (var (t, f) in Licences.DotNet) { v.AddChild(Part(t)); Long(v, Licences.Embedded(f)); } break; default: foreach (var (t, f) in Licences.Fonts) { v.AddChild(Part(t)); Long(v, Licences.Embedded(f)); } break; }
+        v.AddChild(Gap(60)); _s = new ScrollBox(v); AddChild(At(_s, 0, 0, 0, 1, Edge, y, Edge + 1240, -Foot));
+    }
+    static void Names(VBoxContainer v)
+    {
+        v.AddChild(Big.Head("Sootline", 70, Ui.Amber)); v.AddChild(Para("Race patched-up cargo craft through a dying industrial city, and settle every score you start.", Ui.Body)); v.AddChild(Plain($"Version {CrashLog.Version}", Ui.Ash));
+        bool head = true; foreach (var raw in Licences.Embedded("CREDITS.md").Split('\n'))
         {
-            var s = raw.Trim(); if (s == "" || s.StartsWith("|--")) continue; if (s.StartsWith('#')) { string t = s.TrimStart('#', ' '); v.AddChild(Gap(14)); v.AddChild(Big.Head(t, 50, Ui.Amber)); continue; }
+            var s = raw.Trim(); if (s == "" || s.StartsWith("|--")) continue; if (s.StartsWith('#')) { v.AddChild(Gap(14)); v.AddChild(Part(s.TrimStart('#', ' '))); continue; }
             if (s.StartsWith('|')) { if (head) { head = false; continue; } var p = s.Trim('|').Split('|').Select(x => x.Trim()).ToArray(); v.AddChild(Col(0, Ui.Label(p[0], Ui.Body), Plain(string.Join(". ", p.Skip(1)), Ui.Ash))); continue; } v.AddChild(Plain(s.TrimStart('-', ' ')));
         }
-        v.AddChild(Gap(14)); v.AddChild(Big.Head("Godot Engine licence", 50, Ui.Amber)); v.AddChild(Plain(Engine.GetLicenseText(), Ui.Ash)); v.AddChild(Big.Head("Parts of the engine by others", 50, Ui.Amber));
-        foreach (var d in Engine.GetCopyrightInfo()) { var parts = d["parts"].AsGodotArray<Godot.Collections.Dictionary>(); v.AddChild(Col(0, Ui.Label(d["name"].AsString(), Ui.Small + 2), Plain(string.Join("; ", parts.SelectMany(q => q["copyright"].AsStringArray()).Distinct().Take(4)) + ". " + string.Join(", ", parts.Select(q => q["license"].AsString()).Distinct()), Ui.Ash))); }
-        v.AddChild(Big.Head("Fonts: SIL Open Font License 1.1", 50, Ui.Amber)); v.AddChild(Plain(Read("OFL-BigShouldersStencil.txt"), Ui.Ash)); v.AddChild(Plain(Read("OFL-BarlowCondensed.txt").Split('\n')[0], Ui.Ash)); v.AddChild(Gap(60)); _s = new ScrollBox(v); AddChild(At(_s, 0, 0, 0, 1, Edge, Top - 20, Edge + 1240, -Foot));
     }
+    static void Inside(VBoxContainer v)
+    {
+        v.AddChild(Part("Parts of the engine by others")); foreach (var (n, t) in Licences.EngineParts()) v.AddChild(Col(0, Ui.Label(n, Ui.Small + 2), Plain(t, Ui.Ash)));
+        foreach (var (n, t) in Licences.EngineTexts()) { v.AddChild(Gap(14)); v.AddChild(Part("Licence: " + n)); Long(v, t); }
+    }
+    public override bool Pressed(Act a) => a switch { Act.PageLeft => _bar.Turn(-1), Act.PageRight => _bar.Turn(1), _ => false };
     public override void Tick(float dt) { float d = 0; if (PlayerInput.Held(0, Act.MenuDown)) d = 1; if (PlayerInput.Held(0, Act.MenuUp)) d = -1; _hold = Mathf.Lerp(_hold, d, 1 - Mathf.Exp(-9 * dt)); if (Math.Abs(_hold) > .02f) _s.ScrollVertical += (int)Math.Round(_hold * 1500 * dt); }
 }

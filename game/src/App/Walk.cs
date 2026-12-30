@@ -48,7 +48,7 @@ public partial class Walk(Front f, LaunchArgs args) : Node
     {
         foreach (var key in new[] { "Quick race", "Party", "Time trial", "Duel", "Practice", "Settings", "Credits" })
         {
-            if (!await To(key)) return; await Tap(Act.Accept); await Settle(); if (f.Host.Top is TitleScreen) { _fail = $"{key} does nothing"; return; } if (key == "Settings") for (int i = 0; i < 5; i++) { await Tap(Act.PageRight); for (int k = 0; k < 4; k++) await Tap(Act.MenuDown); await Tap(Act.MenuRight); await Tap(Act.MenuLeft); }
+            if (!await To(key)) return; await Tap(Act.Accept); await Settle(); if (f.Host.Top is TitleScreen) { _fail = $"{key} does nothing"; return; } if (key == "Credits") for (int i = 0; i < 5; i++) { await Tap(Act.PageRight); await Tap(Act.MenuDown); } if (key == "Settings") for (int i = 0; i < 5; i++) { await Tap(Act.PageRight); for (int k = 0; k < 4; k++) await Tap(Act.MenuDown); await Tap(Act.MenuRight); await Tap(Act.MenuLeft); }
             await Home(); if (_fail != "") return; if (f.Host.Top!.Focus?.Key != key) { _fail = $"focus lost after {key}: {f.Host.Top.Focus?.Key}"; return; }
         }
         if (!await To("Quit")) return; await Tap(Act.Accept); await Settle(); if (f.Host.Top is not AskScreen) { _fail = "Quit does not ask"; return; } await Tap(Act.Back); await Settle(); await To("Season");

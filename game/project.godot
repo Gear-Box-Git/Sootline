@@ -2,13 +2,21 @@ config_version=5
 
 [application]
 config/name="Sootline"
-config/version="0.1.0"
+config/version="1.0.0-rc.1"
+config/icon="res://icon.png"
+config/windows_native_icon="res://icon.ico"
 run/main_scene="res://scenes/main.tscn"
 config/features=PackedStringArray("4.7", "C#", "Forward Plus")
 config/use_custom_user_dir=true
 config/custom_user_dir_name="Sootline"
+run/flush_stdout_on_print=true
 boot_splash/bg_color=Color(0.05, 0.047, 0.04, 1)
 boot_splash/show_image=false
+
+[debug]
+file_logging/enable_file_logging.pc=true
+file_logging/log_path="user://logs/sootline.log"
+file_logging/max_log_files=10
 
 [display]
 window/size/viewport_width=1920
@@ -27,6 +35,8 @@ common/physics_ticks_per_second=60
 renderer/rendering_method="forward_plus"
 textures/vram_compression/import_s3tc_bptc=true
 rendering_device/driver.windows="d3d12"
+rendering_device/fallback_to_vulkan=true
+rendering_device/fallback_to_opengl3=true
 environment/defaults/default_clear_color=Color(0.1, 0.09, 0.08, 1)
 
 [shader_globals]

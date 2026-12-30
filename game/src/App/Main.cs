@@ -11,6 +11,7 @@ public partial class Main : Node
         CrashLog.Watch(); _args = new LaunchArgs(OS.GetCmdlineUserArgs()); if (!LaunchArgs.Allowed && OS.GetCmdlineUserArgs().Length > 0) GD.Print("Developer switches are ignored in this build."); GetTree().AutoAcceptQuit = false;
         // Staged runs keep a fixed picture and leave the player's files alone. --live lets them measure and adapt like real play.
         SettingsFile.ReadOnly = true; WorldEnv.MayAdapt = _args.Has("live");
+        if (_args.Has("licences")) { try { Licences.Write(_args.Get("licences", "")); GetTree().Quit(); } catch (Exception e) { GD.PushError(e.ToString()); GetTree().Quit(1); } return; }
         if (ClipStage.Wants(_args)) { AddChild(new ClipStage(_args)); return; }
         if (WorldBench.Wants(_args)) { AddChild(new WorldBench(_args)); return; }
         if (RaceStage.Wants(_args)) { AddChild(new RaceStage(_args)); return; }
