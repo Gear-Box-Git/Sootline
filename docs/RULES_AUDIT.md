@@ -38,12 +38,12 @@ Verdicts: **holds**, **fixed** (was broken, now holds), **read** (checked by rea
 
 | Rule | Where | Proof | Verdict |
 |---|---|---|---|
-| Wakes persist and build each lap | `WaterField` | `WakesPersistAndBuildEachLap` | holds |
+| Wakes persist and build each lap | `WaterField` | `WakesPersistAndBuildEachLap`, `HillsStayLongAndSmoothHoweverManyPass` | holds |
 | Airborne is faster | `RaceSim` | `AirIsFasterThanWaterAndAMissedBuoySlowsYou` | holds |
 | The leader gets flatter water | `WaterField` | `FreshWakeSettlesSoTheLeaderMeetsCalmerWater` | holds |
 | Slam throws a wall | `WaterField` | `AWallStopsOneRivalThenBecomesARamp`, `AWallNeverStopsItsMakerAndAlwaysFades` | holds |
 | Waves capped and fair | `WaterField` | `WakeStaysWithinItsCaps`, `ARaceOnWaterStaysControlled` | holds |
-| Identical in all views | one `WaterField`; `water_field.gdshaderinc` repeats it | `SameInputsGiveTheSameWater`; caps and formula compared by eye | read for the shader |
+| Identical in all views | one `WaterField`; `water_field.gdshaderinc` repeats it | `SameInputsGiveTheSameWater`; `--watercheck`: rms under 1 cm, worst 1.7 cm on lap 3; 16 cm on the edge of a wall | measured |
 
 ## The Long Haul
 

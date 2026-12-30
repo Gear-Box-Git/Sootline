@@ -71,7 +71,8 @@ public sealed partial class RivalPilot : IPilot
     /// <summary>True when a wreck or a rig leg stands between this craft and its line, too near to cross in front. lat is then the way past on the near side.</summary>
     bool Pass(RouteLine line, float vx, float vy, out float lat)
     {
-        lat = 0; float see = MathF.Max(30, vx * 1.3f), at = _me.Lat + vy * .25f; var me = _me; // sideways speed left over from a jump counts
+        // Sideways speed left over from a jump counts, and in the air nothing can be done about it until the craft is down.
+        float fly = Aloft(); lat = 0; float see = MathF.Max(30, vx * (1.3f + (OnWater ? .5f : 0))), at = _me.Lat + vy * (.25f + fly); var me = _me;
         foreach (var b in line.Blocks)
         {
             float d = line.Route.Closed ? MathX.LoopDelta(me.S, b.S, line.Route.Length) : b.S - me.S;
@@ -86,6 +87,13 @@ public sealed partial class RivalPilot : IPilot
     }
 
     const float PassSlope = .12f;
+
+    /// <summary>Seconds until this craft is back on the sea. 0 on the surface and off the water.</summary>
+    float Aloft()
+    {
+        if (!_me.Airborne || !OnWater) return 0; float vy = _me.Vel.Y, h = Math.Clamp(_me.Height - Tuning.HoverHeight, 0, 12);
+        return MathF.Min(1.2f, (vy + MathF.Sqrt(MathF.Max(0, vy * vy + 2 * Tuning.Gravity * h))) / Tuning.Gravity);
+    }
 
     /// <summary>One line of inner state for tools.</summary>
     public string Trace() => $"s {_me.S:F0} lat {_me.Lat:F1} goal {_goal:F1} off {_off:F1} slip {_slip:F1} wander {_wander:F1} fork {_fork} open {_forkOpen} quarry {_board.Quarry(_i)} pressure {_pressure:F2} h {_me.Height:F1} v {_me.Speed:F0} air {_me.Airborne}";
@@ -229,7 +237,7 @@ public sealed partial class RivalPilot : IPilot
         if (_forkOpen == 0 && !passing)
         {
             // Will this sideways speed still fit when we get there? If not, start checking it now. The fastest craft takes half a second to answer the stick.
-            const float See = .65f; ref readonly var w4 = ref line.Near(me.S + v * See); float then = me.Lat + vy * See;
+            float See = MathF.Max(.65f, Aloft() + .3f); ref readonly var w4 = ref line.Near(me.S + v * See); float then = me.Lat + vy * See;
             if (then > w4.Hi) course -= MathF.Min(.35f, (then - w4.Hi) / (v * See) * 1.6f); else if (then < w4.Lo) course += MathF.Min(.35f, (w4.Lo - then) / (v * See) * 1.6f);
         }
         float nose = me.Airborne ? course : course + k * v / grip;

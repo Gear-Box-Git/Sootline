@@ -58,7 +58,7 @@ What never lifting costs, by course:
 Wins on Normal, 216 races, %: seven 16, nan 15, silas 13, latch 13, doc 12, quill 12, hob 10, vex 9. Quill wins 21 to 29% in the Works, Nan 21 to 33% in the Sump.
 In all four classes without grudges (288 races) average Seven comes 4.1 on average. No failures, no rescues.
 
-Wall hits a race over eight craft: 5.5 to 9.6 on road courses at Rated. Hopper Lane at Unlicensed has about 10, was 59 to 68. Dead Fleet at Unlicensed has 1.3. A swell threw craft wide there, and they pressed into the wrecks near 2,370 and 2,960 m. `spots` finds such places.
+Wall hits a race over eight craft: 5.5 to 9.6 on road courses at Rated. Hopper Lane at Unlicensed has about 10, was 59 to 68. Dead Fleet at Unlicensed has 3.4 in the new water, was .4. The other Sump races have 0 to 4. `spots` finds such places.
 
 Hits on average Seven a race with `--grudges`: 1.75 slams, .9 rockets, .7 water walls. Without the lower slam rate it was 3.7 in all.
 
@@ -255,11 +255,34 @@ An average player had 2.0 duels a season. Now 3.4 on Normal.
 - Vex opens at +2 and Doc at +1.
 - All three endings are reached by average play: 41% feuds, 8% allies, 50% balanced. Clean play ends among allies 87% of the time, rough play always in feuds.
 
+## Water (`tools/WaterLab`, eight `CruisePilot`s, 2026-12-30)
+
+Hills are measured from trough to crest halfway round the lap, over the lap ahead of the leader. Median, then the tallest tenth.
+
+| Course, class | Lap 1 | Lap 2 | Lap 3 | Time in the air, lap 1, 2, 3 | Median leap, lap 3 | Tallest tenth of leaps, lap 3 |
+|---|--:|--:|--:|--:|--:|--:|
+| Slick Field, Rated | 1.4, 2.5 m | 3.0, 5.6 m | 5.3, 7.1 m | 0, 10 to 16, 50% | .98 s | 1.10 s |
+| Slick Field, Unlicensed | 1.1, 2.4 m | 2.9, 4.8 m | 5.1, 7.1 m | 0, 33 to 37, 45 to 48% | .83 s | 1.05 s |
+| Dead Fleet, Rated | 1.3, 2.5 m | 2.1, 4.6 m | 3.5, 6.5 m | 0, 3 to 5, 27% | .67 s | 1.05 s |
+| Burnoff, Rated | 1.1, 2.0 m | 3.1, 4.9 m | 4.6, 7.4 m | 0, 8 to 13, 40 to 43% | .92 s | 1.12 s |
+
+- Lap 1 numbers include hills that craft behind the leader have already raised. The leader's own water is flat.
+- Before, the highest crest on lap 3 was 2.4 to 2.9 m above still water. Now it is 4.5 to 5 m.
+- The Long Haul has no laps, so its sea starts with old hills: flat at the slipway, 4.9 m near the finish.
+- No landing exceeds about 120 m/s2. No rescues in 192 rival races. 80 fuzz cases passed.
+- Winners' times moved by at most 2 s on the loops. Slick Field 178, Dead Fleet 174, Burnoff 168 s at Rated. Seven's mean place there is 4.2, as before.
+- Rivals miss about as many gates as before. A plain autopilot that never lifts misses more at Unlicensed.
+- Twelve average seasons: 3.0 duels each, Bad Water passed 91% of the time at the first try, The Long Haul in 1.8 tries.
+- A slam wall is 7.8 m tall, was 5.2. It sags to a 3.4 m ramp.
+- One tick of the race costs .16 to .2 ms at sea with all eight craft, was about .1.
+
 ## Knobs
 
 | To change | Edit |
 |---|---|
 | How much a bend asks | `Tuning.YawHigh`, `AirBrakeYaw`; cost of a mistake: `WallScrub`, `WallGrind` |
+| How tall the sea gets each lap | `Tuning.RollerHeight`, `SwellPerLap`; how fast: `RollerTake`, `DeepRise`; spacing: `RollerLength` |
+| Where it stays low | `Tuning.BendLee`, `WreckLee`, `LeeFlat`, `LeeFull` |
 | Quick race level | `RivalProfile.Level(Difficulty)` |
 | Season level | `SeasonEvent.RivalSkill`, mapped by `RivalProfile.Level(float, Difficulty)`. `DuelSkill` goes through the same map |
 | Goals | `SeasonPlan.Events`; how they ease: `MetaRules.EaseAfter`, `FinalePlaces` |

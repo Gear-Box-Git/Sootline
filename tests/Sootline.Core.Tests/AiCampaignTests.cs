@@ -70,10 +70,10 @@ public class AiLevelTests
 
 public class SeasonStyleTests
 {
-    /// <summary>Whole seasons on real courses. sootsim season gives the shares; this checks that temper, not luck, picks the ending.</summary>
+    /// <summary>Whole seasons on real courses. sootsim season gives the shares; this checks that temper, not luck, picks the ending. Three seasons a style, because a single clean season can have three duels.</summary>
     [Fact] public void HowYouRaceDecidesHowItEnds()
     {
-        string[] styles = ["rough", "clean"]; var logs = Many(2, k => SeasonRunner.Play(SeasonRunner.Style(styles[k % 2]), Difficulty.Normal, (ulong)k + 1));
+        string[] styles = ["rough", "clean"]; var logs = Many(6, k => SeasonRunner.Play(SeasonRunner.Style(styles[k % 2]), Difficulty.Normal, (ulong)k + 1));
         Assert.All(logs, l => Assert.True(l.Finished)); Assert.All(logs, l => Assert.InRange(l.Races, 16, 45));
         var rough = logs.Where(l => l.Style == "rough").ToArray(); var clean = logs.Where(l => l.Style == "clean").ToArray();
         Assert.All(rough, l => Assert.Equal(Ending.Feuds, l.Ending)); Assert.All(clean, l => Assert.NotEqual(Ending.Feuds, l.Ending)); Assert.All(rough, l => Assert.InRange(l.Duels, 3, 9)); Assert.True(clean.Average(l => l.Duels) < rough.Average(l => l.Duels));

@@ -30,7 +30,7 @@ public partial class FxDirector
             case Ev.ChargeBurst: OnBurst(e); break;
             case Ev.WaterWall: OnWaterWall(_sim.Craft[e.A]); break;
             case Ev.WaterWallHit: { var c = _sim.Craft[e.B]; Ground(c); Splash(c, 1.5f); Flecks(e.B, c.Pos.G(), c.Vel.G(), 10); break; }
-            case Ev.Launched: _cs[e.A].DripUntil = _sim.Time + .7f; break;
+            case Ev.Launched: _cs[e.A].DripUntil = _sim.Time + .9f; OffCrest(_sim.Craft[e.A]); break;
             case Ev.Landed: OnLanded(e); break;
             case Ev.Finished: OnFinish(e); break;
             case Ev.Eliminated: { var c = _sim.Craft[e.A]; Ground(c); Explode(c.Pos.G(), Vector3.Zero, .8f, true, .3f); break; }
@@ -182,6 +182,14 @@ public partial class FxDirector
         for (int i = N(30 * k); i > 0; i--) { float a = R(0, Mathf.Tau); var d = new Vector3(Mathf.Cos(a), 0, Mathf.Sin(a)); Spray(p + d * R(1.4f, 2.6f), v * R(.45f, .75f) + d * R(6, 13) * k + Vector3.Up * R(7, 15) * Mathf.Sqrt(k), R(.6f, 1.15f), R(.8f, 1.5f), 1.5f, A(Foam, .9f), R(0, .35f)); }
         for (int i = N(9 * k); i > 0; i--) Spray(p + Dir(), v * .5f + Dir() * 4 + Vector3.Up * 5, R(1.0f, 1.7f), R(1.6f, 2.4f), 1.8f, A(Mist, .4f), 1, 5);
         for (int i = N(34 * k); i > 0; i--) { var d = Dir(); d.Y = Mathf.Abs(d.Y) + .4f; Drop(p + d, v * R(.5f, .85f) + d * R(7, 18) * Mathf.Sqrt(k), R(.6f, 1.2f), .055f, A(new(.6f, .66f, .62f), .85f)); }
+    }
+    /// <summary>The top of the hill torn off as a craft leaves it: two fans of spray to the sides and beads thrown on ahead. Taller water throws more.</summary>
+    void OffCrest(Craft c)
+    {
+        if (!Near(c.Pos.G())) return; Ground(c); if (!_water) return;
+        float k = Mathf.Clamp((_gp.Y - _sim.Water!.BaseY) * .3f, 0, 1.2f); if (k < .2f) return; var v = c.Vel.G(); var r = c.Right.G(); var p = new Vector3(c.Pos.X, _gp.Y + .1f, c.Pos.Z);
+        for (int i = N(26 * k); i > 0; i--) { float side = R() < .5f ? -1 : 1; Spray(p + r * side * R(1.2f, 3.2f) - c.Fwd.G() * R(0, 4), v * R(.5f, .8f) + r * side * R(3, 12) + Vector3.Up * R(4, 11) * k, R(.6f, 1.1f), R(.6f, 1.2f), 1.5f, A(Foam, .7f), R(0, .35f)); }
+        for (int i = N(24 * k); i > 0; i--) Drop(p + r * R(-2, 2), v * R(.75f, 1.02f) + r * R(-6, 6) + Vector3.Up * R(3, 11) * k, R(.5f, 1), .055f, A(new(.6f, .66f, .62f), .85f));
     }
     void OnLanded(in RaceEvent e)
     {

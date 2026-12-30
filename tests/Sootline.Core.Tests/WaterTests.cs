@@ -7,28 +7,51 @@ public class WaterTests
 {
     static WaterField Field() => new(new WaterSpec());
     static float Peak(WaterField w, float from = -200, float to = 200) { float m = 0; for (float z = from; z < to; z += 1) m = MathF.Max(m, MathF.Abs(w.Grid(0, z))); return m; }
-    /// <summary>Drives a straight pass along x = 0, then lets the water rest.</summary>
+    /// <summary>Drives a straight pass along x = 0 as a craft does, then lets the water rest.</summary>
     static void Pass(WaterField w, float rest)
     {
-        for (float z = 250; z > -250; z -= 80 * Tuning.Dt) { w.StampWake(new(0, 1, z), new(0, 0, -80), z * MathX.Tau / Tuning.RollerLength, Tuning.Dt); w.Step(Tuning.Dt); }
+        const float k = MathX.Tau / Tuning.RollerLength; int n = 0;
+        for (float z = 250; z > -250; z -= 80 * Tuning.Dt)
+        {
+            w.StampWake(new(0, 1, z), new(0, 0, -80), -z * k, Tuning.Dt); if (n++ % 4 == 0) w.StampRoller(new(0, z), new(0, -1), -z * k, k, Tuning.RollerHeight[w.SwellLevel], 80 * Tuning.Dt * 4, Tuning.RollerTake); w.Step(Tuning.Dt);
+        }
         for (float t = 0; t < rest; t += Tuning.Dt) w.Step(Tuning.Dt);
     }
 
     [Fact] public void WakesPersistAndBuildEachLap()
     {
         var w = Field(); var seen = new List<float>();
-        for (int lap = 0; lap < 3; lap++) { for (int craft = 0; craft < 3; craft++) Pass(w, 0); for (int t = 0; t < 60 * 45; t++) w.Step(Tuning.Dt); seen.Add(Peak(w)); }
-        Assert.True(seen[0] > .15f, $"lap 1 {seen[0]}"); Assert.True(seen[1] > seen[0] * 1.3f); Assert.True(seen[2] > seen[1] * 1.1f);
+        for (int lap = 1; lap <= 3; lap++) { w.SetLeaderLap(lap); seen.Add(Peak(w)); for (int craft = 0; craft < 8; craft++) Pass(w, 0); for (int t = 0; t < 60 * 45; t++) w.Step(Tuning.Dt); }
+        // What each lap finds: flat water, low hills, and hills taller than a craft is long.
+        Assert.Equal(0, seen[0]); Assert.InRange(seen[1], 1.8f, 3.2f); Assert.InRange(seen[2], seen[1] * 1.35f, 5f);
+    }
+    [Fact] public void HillsStayLongAndSmoothHoweverManyPass()
+    {
+        var w = Field(); w.SetLeaderLap(3); for (int i = 0; i < 40; i++) Pass(w, 0); for (int t = 0; t < 60 * 60; t++) w.Step(Tuning.Dt);
+        float steep = 0, low = 0, high = 0; for (float z = -150; z < 150; z += 1) { steep = MathF.Max(steep, MathF.Abs(w.Grid(0, z + 1) - w.Grid(0, z))); low = MathF.Min(low, w.Grid(0, z)); high = MathF.Max(high, w.Grid(0, z)); }
+        Assert.InRange(high - low, 5f, 8.5f); Assert.True(steep < .3f, $"steepest {steep}");
+        // As tall 20 m to the side, so it is a hill and not a hump under one craft.
+        float side = 0; for (float z = -150; z < 150; z += 1) side = MathF.Max(side, w.Grid(20, z)); Assert.True(side > high * .7f, $"{side} beside {high}");
     }
     [Fact] public void WakeStaysWithinItsCaps()
     {
-        var w = Field();
+        var w = Field(); w.SetLeaderLap(9);
         for (int i = 0; i < 80; i++) Pass(w, .2f);
         for (int i = 0; i < 60 * 60; i++) w.Step(Tuning.Dt);
-        Assert.InRange(Peak(w), 1.2f, Tuning.DeepCap + Tuning.FreshCap);
-        w.SetLeaderLap(9);
+        Assert.InRange(Peak(w), 3f, Tuning.RollerHeight[^1] + Tuning.FreshCap);
         for (float x = -400; x < 400; x += 7) for (float z = -400; z < 400; z += 7) Assert.InRange(w.Height(x, z, 33) - w.BaseY, -Tuning.WaveCap, Tuning.WaveCap);
         Assert.All(w.Total, h => Assert.True(float.IsFinite(h)));
+    }
+    [Fact] public void AWallStandsWellAboveTheTallestHill()
+    {
+        float full = 0; for (float a = 0; a < Tuning.WallLife; a += .1f) full = MathF.Max(full, WaterField.WallAmp(new WaterField.Wall { Age = a }));
+        Assert.True(full > Tuning.RollerHeight[^1] * 1.4f, $"wall {full}");
+    }
+    [Fact] public void TheLastSeaGrowsTowardTheFinishAndIsFlatAtTheSlipway()
+    {
+        var sim = RaceTests.Make(1, "haul"); var m = sim.Course.Main; float Top(float a, float b) { float t = 0; for (float s = a; s < b; s += 5) t = MathF.Max(t, sim.Water!.Grid(m.At(s).Pos.X, m.At(s).Pos.Z)); return t; }
+        Assert.True(Top(28890, 28930) < .3f); Assert.True(Top(29300, 30300) < 2); Assert.InRange(Top(34300, 36700), 3, 5);
+        sim.Water!.Reset(); Assert.InRange(Top(34300, 36700), 3, 5);
     }
     [Fact] public void FreshWakeSettlesSoTheLeaderMeetsCalmerWater()
     {
@@ -64,7 +87,8 @@ public class WaterTests
             }
         }
         Assert.All(sim.Results(), r => Assert.True(r.Finished)); Assert.Equal(0, resets);
-        Assert.True(leaps[1] <= 8 * 3, $"lap 1 leaps {leaps[1]}"); Assert.InRange(leaps[3], 8 * 10, 8 * 32); Assert.True(good[3] > leaps[3] * .8f, $"{good[3]} of {leaps[3]}");
+        // Lap 1 stays down, lap 2 hops, lap 3 leaps from most hills of the lap and lands from nearly all within 1.3 s.
+        Assert.True(leaps[1] <= 8 * 3, $"lap 1 leaps {leaps[1]}"); Assert.True(leaps[2] > leaps[1] && leaps[3] > leaps[2] * 1.4f, $"{leaps[1]} {leaps[2]} {leaps[3]}"); Assert.InRange(leaps[3], 8 * 20, 8 * 36); Assert.True(good[3] > leaps[3] * .85f, $"{good[3]} of {leaps[3]}");
         Assert.True(worst < 150, $"worst vertical acceleration {worst}");
     }
 

@@ -54,7 +54,9 @@ void fragment() {
 	// Foam: fresh trails from the field, a thin line along sharp crests, and everything the wall tears loose.
 	float lace = mix(texture(u_detail, p / 7.7 + r1 * 0.05).b, d2.b, 0.35), grain = mix(d3.a, d2.a, 0.5);
 	lace = mix(lace, grain, wall.x > 0.05 ? smoothstep(0.2, 1.0, wall.x) : 0.25);
-	float crest = smoothstep(0.35, 1.2, high) * smoothstep(0.0010, 0.0060, -bend) * 0.66;
+	// Low hills carry a little lace. Tall ones wear a bone crest that tears off down the back.
+	// Height alone decides, or the grooves of single wakes would cut the foam into tape.
+	float crest = smoothstep(0.35, 1.4, high) * smoothstep(0.0010, 0.0060, -bend) * 0.36 + smoothstep(1.7, 4.3, high) * 0.84;
 	float cover = clamp(mid.y * 0.80 + crest, 0.0, 1.0);
 	float wallness = 0.0, torn = 0.5;
 	if (wall.x > 0.05) {
@@ -63,7 +65,7 @@ void fragment() {
 		vec2 fall = vec2(wall.z * 0.085 + r1.x * 0.012, wall.x * 0.016 - t * 0.10);
 		float veins = texture(u_detail, fall).a * 0.62 + texture(u_detail, fall * vec2(2.9, 2.1) + 0.37).a * 0.48;
 		torn = veins;
-		float lip = smoothstep(0.80 - 0.14 * veins, 0.99, wall.y);
+		float lip = smoothstep(0.80 - 0.34 * veins, 0.97 - 0.12 * veins, wall.y);
 		cover = max(cover, clamp(lip * 1.25 + (smoothstep(0.30, 0.95, wall.y) * 0.85 + smoothstep(0.22, 0.03, wall.y) * 0.45) * smoothstep(0.50, 0.80, veins), 0.0, 1.0) * wallness);
 	}
 	float foam = smoothstep(1.0 - cover, 1.35 - cover, lace * 0.62 + grain * 0.5) * smoothstep(0.02, 0.12, cover);
@@ -72,12 +74,18 @@ void fragment() {
 	// Body: near-black oil green, glassy green where low sun comes through a raised back.
 	float through = pow(max(dot(-V, SUN), 0.0), 2.0) * 0.6 + 0.4;
 	vec3 deep = vec3(0.010, 0.025, 0.020), glass = vec3(0.030, 0.105, 0.062);
-	float raise = clamp(high * 0.16 + 0.12, 0.0, 0.5) * smoothstep(0.02, 0.35, steep + 0.1) + wallness * smoothstep(0.1, 0.95, wall.y) * 0.85;
+	float raise = clamp(high * 0.20 + 0.10, 0.0, 0.85) * smoothstep(0.02, 0.35, steep + 0.1) + wallness * smoothstep(0.35, 1.0, wall.y + (torn - 0.5) * 0.5) * 0.95;
 	vec3 body = mix(deep, glass, clamp(raise * through, 0.0, 1.0)) + vec3(0.030, 0.033, 0.022) * (1.0 - nv) * 0.6;
 	vec3 R = reflect(-V, N); R.y = abs(R.y) + 0.015; R = normalize(R);
 	float fres = 0.022 + 0.80 * pow(1.0 - nv, 4.6);
 	vec3 mirror = min(air_sky(R, dist < 260.0 ? 3 : 2, v_zone), vec3(1.6));
-	vec3 col = mix(body, mirror, fres);
+	// Down in a trough the neighbouring hills stand in front of the low sky, so the water there mirrors dark water.
+	float open = smoothstep(-0.02, 0.10, R.y + 0.045 * (high - 0.6)); mirror = mix(deep * 1.6 + mirror * 0.10, mirror, open);
+	vec3 col = mix(body, mirror, fres) * mix(0.50, 1.0, smoothstep(-2.6, 0.8, high));
+	// Hills read by their sides: a face that rises before the driver is dark at its foot and glows green where it is thin, a back lies under the open sky.
+	float face = dot(slope, -V.xz / max(length(V.xz), 0.01)) * (1.0 - wallness) * smoothstep(1500.0, 500.0, dist), top = smoothstep(0.2, 3.6, high);
+	float front = smoothstep(0.02, 0.16, face), back = smoothstep(0.02, 0.16, -face);
+	col = col * (1.0 - 0.55 * front * (1.0 - top)) + vec3(0.052, 0.112, 0.062) * front * top * (1.0 - nv) * (1.0 - nv) * (0.35 + 1.3 * through) + smog_colour(vec3(0.0, 0.5, 0.0), v_zone) * back * (0.25 + 0.75 * top) * 0.55;
 
 	// Oil film: thin interference colours in wandering patches, only where the water lies slick.
 	float film = smoothstep(0.70, 0.95, slick + r1.x * 0.16) * (1.0 - foam) * exp(-dist * 0.006) * (1.0 - wallness * 0.6);
@@ -88,7 +96,10 @@ void fragment() {
 		col += (bow - 0.42) * (film - 0.01) * (0.006 + 0.055 * fres);
 	}
 
-	vec3 bone = mix(vec3(0.20, 0.25, 0.215), vec3(0.62, 0.61, 0.54), smoothstep(0.22, 0.75, mix(grain, torn, wallness * 0.6))) * mix(1.0, 0.62 + 0.38 * smoothstep(0.35, 0.95, wall.y), wallness);
+	// A wall is a cliff: black at its foot, streaked down its face, thin and lit only near the lip.
+	col *= mix(1.0, mix(0.22, 1.15, smoothstep(0.15, 0.95, wall.y)) * (0.55 + 0.9 * torn), wallness);
+
+	vec3 bone = mix(vec3(0.20, 0.25, 0.215), vec3(0.62, 0.61, 0.54), smoothstep(0.22, 0.75, mix(grain, torn, wallness * 0.6))) * mix(1.0, 0.95 + 0.45 * smoothstep(0.35, 0.95, wall.y), wallness);
 	vec3 Nf = normalize(N + vec3(d3.r - 0.5, 0.0, d3.g - 0.5) * 1.6 + vec3(d2.r - 0.5, 0.0, d2.g - 0.5) * 1.2);
 	vec3 lit = smog_colour(normalize(Nf + vec3(0.0, 0.35, 0.0)), v_zone) * 0.62 + vec3(0.55, 0.45, 0.28) * max(dot(Nf, SUN), 0.0) + 0.03;
 	// Light also soaks through torn water, so a crest against the sun glows instead of going black.

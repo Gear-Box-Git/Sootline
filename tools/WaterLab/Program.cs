@@ -10,6 +10,7 @@ var cruise = new CruisePilot(); var inp = new CraftInput[8]; var sw = new Stopwa
 int laps = sim.Laps; var L = new Acc[laps + 1, 8]; var hist = new int[laps + 1, 9]; var airs = new List<float>[laps + 1]; for (int i = 0; i <= laps; i++) airs[i] = [];
 var lt = new float[laps + 1, 8]; var prevV = new Vector3[8]; int bad = 0; var hush = new int[8]; float maxY = 0; var cnt = new Dictionary<Ev, int>();
 if (args.Contains("map")) Console.WriteLine($"x {course.Main.Samples.Min(s => s.Pos.X)}..{course.Main.Samples.Max(s => s.Pos.X)} z {course.Main.Samples.Min(s => s.Pos.Z)}..{course.Main.Samples.Max(s => s.Pos.Z)}");
+var shape = new List<string>(); int shaped = 0; float water0 = 0; if (!course.Main.Closed) while (course.Main.At(water0).Kind != SurfaceKind.Water) water0 += 20;
 while (!sim.Over && ticks < 60 * 900)
 {
     foreach (var c in sim.Craft)
@@ -19,6 +20,9 @@ while (!sim.Over && ticks < 60 * 900)
         prevV[c.Index] = c.Vel;
     }
     double t0 = sw.Elapsed.TotalMilliseconds; sw.Start(); sim.Tick(inp); sw.Stop(); worstMs = Math.Max(worstMs, sw.Elapsed.TotalMilliseconds - t0); ticks++;
+    // Twice a lap the hills ahead of the leader are measured from trough to crest, along three lanes.
+    var ld = sim.Craft[sim.Order[0]]; int half = course.Main.Closed ? (int)(ld.Progress / course.LapLength * 2) : ld.S < water0 ? 0 : (int)((ld.S - water0) / (course.LapLength - water0) * 6);
+    if (half > shaped) { shaped = half; Measure(half, ld); }
     foreach (var e in sim.Events)
     {
         cnt[e.Kind] = cnt.GetValueOrDefault(e.Kind) + 1;
@@ -57,6 +61,25 @@ for (int lap = 1; lap <= laps; lap++)
 Console.WriteLine(string.Join(", ", cnt.Select(k => $"{k.Key}={k.Value}")));
 Console.WriteLine(string.Join(" ", sim.Results().Select(r => $"{r.PilotId}:{r.Time:F1}")));
 
+shape.ForEach(Console.WriteLine);
+
+void Measure(int half, Craft ld)
+{
+    var hs = new List<float>(); var gaps = new List<float>(); float top = 0, low = 0, steep = 0; var w = sim.Water!;
+    foreach (float lat in (float[])[-14, 0, 14])
+    {
+        float lastH = float.NaN, ext = float.NaN, extS = 0, seen = 0, lastCrest = -1; int dir = 0; float reach = course.Main.Closed ? course.LapLength : course.LapLength - ld.S;
+        for (float s = 0; s < reach; s += 4)
+        {
+            var f = course.Main.At(ld.S + 60 + s); if (f.Kind != SurfaceKind.Water) continue; var p = f.Pos + f.Right * lat; float h = w.Height(p.X, p.Z, sim.Time) - w.BaseY; top = MathF.Max(top, h); low = MathF.Min(low, h);
+            if (!float.IsNaN(lastH)) steep = MathF.Max(steep, MathF.Abs(h - lastH) / 4); lastH = h; if (float.IsNaN(ext)) { ext = seen = h; continue; }
+            // An extreme counts once the water has turned back by .5 m.
+            if (dir >= 0 && h > ext || dir <= 0 && h < ext) { ext = h; extS = s; if (dir == 0 && MathF.Abs(h - seen) > .5f) dir = MathF.Sign(h - seen); }
+            else if (MathF.Abs(h - ext) > .5f && dir != 0) { hs.Add(MathF.Abs(ext - seen)); if (dir > 0) { if (lastCrest >= 0) gaps.Add(extS - lastCrest); lastCrest = extS; } seen = ext; ext = h; dir = -dir; }
+        }
+    }
+    hs.Sort(); gaps.Sort(); shape.Add($"half-lap {half}: swell {w.SwellAmp:F2}, hills {hs.Count}, trough to crest median {(hs.Count > 0 ? hs[hs.Count / 2] : 0):F1} p90 {(hs.Count > 0 ? hs[(int)(hs.Count * .9)] : 0):F1} max {(hs.Count > 0 ? hs[^1] : 0):F1} m, crest {top:F1} trough {low:F1}, spacing {(gaps.Count > 0 ? gaps[gaps.Count / 2] : 0):F0} m, steepest {steep:F2}");
+}
 CraftInput Drive(Craft c)
 {
     var i = cruise.Think(sim, c); if (kind == "cruise") return i;

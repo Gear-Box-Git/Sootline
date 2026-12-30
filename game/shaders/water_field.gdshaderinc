@@ -3,7 +3,7 @@ uniform sampler2DArray u_grid : filter_linear, repeat_disable; // r = metres, g 
 uniform vec2 u_origin;
 uniform float u_cell = 2.0;
 uniform float u_base = 0.0;
-uniform float u_cap = 5.5;
+uniform float u_cap = 7.0;
 uniform float u_time_s = 0.0;
 uniform float u_swell = 0.5;
 uniform vec4 u_swells[4];

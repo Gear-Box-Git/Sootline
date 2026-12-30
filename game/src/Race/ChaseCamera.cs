@@ -14,7 +14,7 @@ public partial class ChaseCamera : Camera3D
     /// <summary>Developer view: a fixed offset in craft space, looking at the craft.</summary>
     public Vector3? Stage;
     CraftVisual _v = null!; RaceSim? _sim;
-    Vector3 _fwd, _up = Vector3.Up, _last, _kick, _kickVel; float _y, _yVel, _pitch, _roll, _fov = 60, _dist = 8, _lift, _turbo, _air, _trauma, _time, _wreck, _finish = -1, _side = 1, _punch, _slide, _slideV, _surge, _surgeV, _speed, _pull; bool _first = true;
+    Vector3 _fwd, _up = Vector3.Up, _last, _kick, _kickVel; float _y, _yVel, _pitch, _roll, _fov = 60, _dist = 8, _lift, _turbo, _air, _trauma, _time, _wreck, _finish = -1, _side = 1, _punch, _slide, _slideV, _surge, _surgeV, _speed, _pull, _hill, _sea; bool _first = true;
 
     public void Setup(CraftVisual v, RaceSim? sim = null) { _v = v; _sim = sim; Far = 4000; Near = .25f; _side = v.Craft.Index % 2 == 0 ? 1 : -1; }
 
@@ -81,11 +81,20 @@ public partial class ChaseCamera : Camera3D
         if (_first) { _fwd = want; _up = level; _y = p.Y; _yVel = c.Vel.Y; _kick = _kickVel = default; _slide = _slideV = _surge = _surgeV = _pull = 0; _speed = c.Speed; }
         _fwd = Turn(_fwd, want, Ease(c.State == CraftState.Spinning ? 2 : 6.5f, dt)); _up = _up.Lerp(level, Ease(4.5f, dt)).Normalized();
 
+        // At sea the eye sits low and leans with the hill by part of its slope, so faces rise in front and troughs open below.
+        _sea = _first ? (water ? 1 : 0) : Mathf.MoveToward(_sea, water ? 1 : 0, dt * .8f); float slope = 0;
+        if (water && _sim!.Water is { } sea && c.State != CraftState.Spinning)
+        {
+            var d = new Vector3(_fwd.X, 0, _fwd.Z).Normalized(); const float reach = 16; float t = _sim.Time;
+            slope = Mathf.Clamp((sea.Roll(p.X + d.X * reach * 1.6f, p.Z + d.Z * reach * 1.6f, t) - sea.Roll(p.X - d.X * reach * .4f, p.Z - d.Z * reach * .4f, t)) / (2 * reach), -.3f, .3f) * (Settings.ReducedShake ? .2f : .5f);
+        }
+        _hill = _first ? slope : Mathf.Lerp(_hill, slope, Ease(5, dt));
+
         // --- height: a critically damped follow on water and in the air, tight on road
         // On road it also knows the slope, so long climbs and drops do not leave it behind.
         float w = water ? 4.2f : c.Airborne ? 9 : 22, vy0 = water ? 0 : c.Airborne ? c.Vel.Y * .5f : fr.Fwd.Y * c.ForwardSpeed, off = _y - (p.Y - vy0 * dt), offV = _yVel - vy0;
         Follow(ref off, ref offV, 0, w, dt); _y = p.Y + off; _yVel = offV + vy0;
-        float slack = water ? 1.35f : 1.2f; if (Mathf.Abs(p.Y - _y) > slack) { _y = p.Y - Mathf.Sign(p.Y - _y) * slack; }
+        float slack = 1.2f + (c.Airborne ? 1.1f : .5f) * _sea; if (Mathf.Abs(p.Y - _y) > slack) { _y = p.Y - Mathf.Sign(p.Y - _y) * slack; }
         var anchor = new Vector3(p.X, _y, p.Z);
 
         // --- lens. Narrow panes open the vertical angle so the road ahead is as wide as in a full view.
@@ -109,11 +118,11 @@ public partial class ChaseCamera : Camera3D
         if (_air > .02f && _sim != null)
         {
             float vy = c.Vel.Y, h = Mathf.Max(0, c.Height < 50 ? c.Height : 8), t = (vy + Mathf.Sqrt(vy * vy + 2 * Tuning.Gravity * h)) / Tuning.Gravity; float run = Mathf.Max(20, c.Speed * t);
-            drop = Mathf.Clamp(Mathf.Atan2(h + 3, run), .02f, .32f) * _air;
+            drop = Mathf.Clamp(Mathf.Atan2(h + 3, run), .02f, .32f) * _air * (1 - .75f * _sea);
         }
-        float lift = 2.35f + _dist * .055f + 1.3f * _air; _lift = _first ? lift : Mathf.Lerp(_lift, lift, Ease(5, dt));
+        float lift = 2.35f + _dist * .055f - .75f * _sea + 1.3f * _air * (1 - _sea); _lift = _first ? lift : Mathf.Lerp(_lift, lift, Ease(5, dt));
         // Horizon sits a little above the middle: a pitch of about a tenth of the lens.
-        float pitch = Mathf.DegToRad(_fov) * .075f + drop; _pitch = _first ? pitch : Mathf.Lerp(_pitch, pitch, Ease(4, dt));
+        float pitch = Mathf.DegToRad(_fov) * .075f + drop - _hill; _pitch = _first ? pitch : Mathf.Lerp(_pitch, pitch, Ease(4, dt));
 
         // --- roll into the turn
         float roll = -c.Steer * (.045f + .02f * sp) - (_sim != null && !water ? Mathf.Clamp(fr.Curvature * 6, -.03f, .03f) : 0); if (Settings.ReducedShake) roll *= .3f;
