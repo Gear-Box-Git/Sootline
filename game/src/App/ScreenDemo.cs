@@ -36,7 +36,7 @@ public static class ScreenDemo
 
     public static void Open(Front f, string name, LaunchArgs a)
     {
-        var h = f.Host; int night = (int)a.Num("night", name is "part" or "partdone" or "results" or "card" ? 7 : 4); if (name is not ("title0" or "firstrun")) f.Use(Career(name is "feuds" or "allies" or "balanced" ? 7 : night)); var c = f.Career; void Page(Screen s) { f.Mood("yard"); h.Reset(new TitleScreen(f), s); }
+        var h = f.Host; int night = (int)a.Num("night", name is "part" or "partdone" or "results" or "card" ? 7 : 4); if (name is not ("title0" or "firstrun")) f.Use(Career(name is "feuds" or "allies" or "balanced" || name.StartsWith("end-") ? 7 : night)); var c = f.Career; void Page(Screen s) { f.Mood("yard"); h.Reset(new TitleScreen(f), s); }
         switch (name)
         {
             case "firstrun": f.ShowYard(YardShot.Title); h.Reset(new FirstRunScreen(f.Title)); break; case "title": f.Title(); break; case "saves": Page(new SavesScreen(f)); break; case "credits": Page(new CreditsScreen()); break;
@@ -58,6 +58,8 @@ public static class ScreenDemo
             case "backing": Night(f, 4, true); if (f.Night!.S.Duel != null) Page(new BackingScreen(f)); break; case "spoils": case "spoilsdone": { Night(f, 4, true); if (f.Night!.S.Duel is not { } d) break; foreach (var s in f.Night.S.Seats) f.Night.S.Bet(s.Id, d.Owed); f.ShowYard(YardShot.Crew); Page(new SpoilsScreen(f, d.Owed, d)); if (name == "spoilsdone") h.Top!.Items()[0].Click(); break; }
             case "nightend": Night(f, 4, false); f.ShowYard(YardShot.Crew); Page(new NightEndScreen(f)); break;
             case "pause": f.ShowPlace("stacks1", PlaceShot.Street, [], .1f); h.Hide(true); PauseMenu.Open(f, _ => { }); break; case "ask": f.Title(); ((TitleScreen)h.Top!).Back(); break; case "cover": { var e = c!.Event(c.Current); var k = CourseLibrary.Get(e.CourseId); f.Cover.Show(k, e.Name, k.Name + ". " + Front.Describe(e.Mode, e.Class, k, e.Laps), $"“{Lines.For(Speech.Marl, Moment.Before, e.Number)[0].Text}”  Marl"); break; }
+            // end-allies-2 is page 2 of that ending; page 9 is the last word.
+            case var x when x.StartsWith("end-"): { var s = new EndingScreen(f, Enum.Parse<Ending>(x.Split('-')[1], true)); h.Reset(s); s.Last(x[^1] - '0'); break; }
             default: GD.PrintErr($"ERROR no screen called {name}. Known: {string.Join(", ", Names)}"); break;
         }
     }

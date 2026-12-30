@@ -40,7 +40,7 @@ public partial class HubScreen(Front f) : Screen
         if (c.Data.Duel == null) { var card = EventInfo.Card(c, e, Big.Loud ? 100 : 190, !Big.Loud); AddChild(At(card, 1, 0, 1, 0, -Edge - 500 * (1 + (Settings.TextScale - 1) * .25f), 36, -Edge, 40)); }
         else { var g = c.Data.Grudges.Rows().First(r => r.Rival == c.Data.Duel.Rival); AddChild(At(new GrudgeCard(g.Rival, g.Text, g.Score, 640) { MouseFilter = MouseFilterEnum.Ignore }, 1, 0, 1, 0, -Edge - 640, 36, -Edge, 40)); }
     }
-    void NextSeason() => H.Ask($"Run it again as season {C.Data.Season + 1}?", "Every race goes up a class and rivals drive better. Parts, paint, scrap and scars stay with you.", ("Not yet", null), ("Start the season", () => { C.StartNextSeason(); f.Save(); f.Dress(); f.Radio.Say(f.Lines.Pick(Speech.Marl, Moment.SeasonTwo)); H.Go(new ActScreen(f, 1)); }));
+    void NextSeason() => H.Ask($"Run it again as season {C.Data.Season + 1}?", "Every race goes up a class and rivals drive better. Parts, paint, scrap and scars stay with you.", ("Not yet", null), ("Start the season", () => { C.StartNextSeason(); f.Save(); f.Dress(); H.Go(new ActScreen(f, 1)); f.Radio.Say(f.Lines.Pick(Speech.Marl, Moment.SeasonTwo)); }));
     public override void Shown(bool again)
     {
         f.ShowYard(YardShot.Hub); f.Yard.Hang(null); f.Dress(); f.Mood("yard"); f.Radio.Centre = .46f; if (again) return; int last = C.Current - 1;

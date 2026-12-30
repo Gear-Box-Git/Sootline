@@ -23,7 +23,7 @@ public partial class Front : Node
 
     public override void _Ready()
     {
-        AddChild(Stage); AddChild(Host); AddChild(Cover); var top = new CanvasLayer { Layer = 30 }; AddChild(top); top.AddChild(Radio); top.AddChild(new PadNotice(this)); PlayerInput.AssignDefaults(1); Store = new SaveStore(new DiskFiles(ProjectSettings.GlobalizePath(SaveFolder)));
+        AddChild(Stage); AddChild(Host); AddChild(Cover); var top = new CanvasLayer { Layer = 30 }; AddChild(top); top.AddChild(Radio); Radio.Page = () => Host.Top; Host.Changed += Radio.Turned; top.AddChild(new PadNotice(this)); PlayerInput.AssignDefaults(1); Store = new SaveStore(new DiskFiles(ProjectSettings.GlobalizePath(SaveFolder)));
     }
     public void Note(string? s) { if (!string.IsNullOrEmpty(s)) _notes.Add(s); }
     /// <summary>Loads everything the menus need. Called behind the boot title.</summary>
@@ -31,7 +31,7 @@ public partial class Front : Node
     {
         yield return "sound"; Sound.Init(); yield return "craft"; CraftVisual.Preload(); yield return "courses"; foreach (var id in CourseLibrary.Ids) CourseLibrary.Get(id); yield return "yard"; Yard = new YardScene { Name = "Yard" }; Stage.Home = Yard; Stage.Show(Yard, true); yield return "saves"; OpenSlot(Slot); LoadCrews();
     }
-    public void ShowYard(YardShot shot, bool cut = false) { if (Stage.Scene != Yard) { Stage.Show(Yard); cut = true; } if (shot is not (YardShot.Crew or YardShot.Join)) Yard.ClearGuests(); Yard.Go(shot, cut); }
+    public void ShowYard(YardShot shot, bool cut = false) { if (Stage.Scene != Yard) { Stage.Show(Yard); cut = true; } if (shot is not (YardShot.Crew or YardShot.Join)) Yard.ClearGuests(); Yard.Seven.SetDamage(shot == YardShot.Alone ? .8f : 0); Yard.Go(shot, cut); }
 
     /// <summary>Puts a real course behind the page. Asking for the same one again only moves the camera.</summary>
     public void ShowPlace(string course, PlaceShot shot, (string id, CraftLook look)[] craft, float at = 0) { if (Stage.Scene is PlaceScene p && p.CourseId == course) p.Aim(shot, craft, at); else Stage.Show(new PlaceScene(course, shot, craft, at) { Name = "Place" }); }

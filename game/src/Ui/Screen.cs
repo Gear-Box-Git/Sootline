@@ -69,7 +69,7 @@ public abstract partial class Screen : Control
     /// <summary>Page title in the top left corner, as on the workshop picture, with an optional line under it.</summary>
     protected Control Title(string s, string? under = null)
     {
-        var v = Col(2, Big.Head(s, Ui.Title)); if (under != null) v.AddChild(Ui.Label(under, Ui.Small + 4, Ui.Bone with { A = .86f })); AddChild(At(v, 0, 0, 0, 0, Edge, 26, Edge + 900, 26)); return v;
+        var v = Col(2, Big.Head(s, Ui.Title)); if (under != null) { var l = Ui.Label(under, Ui.Small + 4, Ui.Bone); if (Shade == Shade.Full) v.AddChild(l); else { var p = Panel(l, 10, 1, .72f); p.SizeFlagsHorizontal = SizeFlags.ShrinkBegin; v.AddChild(p); } } AddChild(At(v, 0, 0, 0, 0, Edge, 26, Edge + 900, 26)); return v;
     }
     /// <summary>Height left clear for the title and the hint line at the current text size.</summary>
     protected static float Top => 40 + Ui.PxBig(Ui.Title) * 1.12f + Ui.Px(Ui.Small + 4) * 1.3f;
