@@ -127,6 +127,12 @@ public static class PauseMenu
         var h = new ScreenHost { Layer = 90, Name = "PauseMenu", Player = -1 }; parent.AddChild(h); bool told = false; Sound.Ui("pause"); Input.MouseMode = Input.MouseModeEnum.Visible;
         h.Go(new PauseScreen(title ?? (player >= 0 && PlayerInput.Device(1).Kind != DeviceKind.None ? $"{Ui.PlayerName(player)} paused" : "Paused"), r => { if (told) return; told = true; Input.MouseMode = Input.MouseModeEnum.Hidden; h.QueueFree(); done(r); })); return h;
     }
+    /// <summary>The same in a race with others, which does not stop. The computer drives our craft while the menu is open.</summary>
+    public static ScreenHost OpenShared(Node parent, NetRace net, Action<RaceExit?> done)
+    {
+        var h = new ScreenHost { Layer = 90, Name = "PauseMenu", Player = -1 }; parent.AddChild(h); bool told = false; Input.MouseMode = Input.MouseModeEnum.Visible;
+        h.Go(new SharedPauseScreen(net, r => { if (told) return; told = true; Input.MouseMode = Input.MouseModeEnum.Hidden; h.QueueFree(); done(r); })); return h;
+    }
 }
 /// <summary>Who holds which device. For pads that came back in the wrong hands, and for changing over in the middle of a night.</summary>
 public partial class SeatsScreen : Screen
@@ -149,6 +155,19 @@ public partial class SeatsScreen : Screen
     void Again() { if (_ask < 0 && IsInsideTree()) Rebuild(); }
     public override void Closed() { PlayerInput.DevicesChanged -= Again; InputHub.CancelGrab(); }
     public override void _ExitTree() { PlayerInput.DevicesChanged -= Again; }
+}
+public partial class SharedPauseScreen(NetRace net, Action<RaceExit?> done) : Screen
+{
+    public override Shade Shade => Shade.Left; public override string? BackText => "Back to the race";
+    protected override void Build()
+    {
+        bool host = net.Host != null; Title("The race goes on", net.Seat >= 0 ? "The computer drives for you until you are back." : "You are watching. You drive in the next race."); var v = Col(4); void Add(string s, Action a) => v.AddChild(new MenuRow(s, a, 62) { CustomMinimumSize = new(560, 0) });
+        Add("Back to the race", () => done(null)); Add("Settings", () => H.Go(new SettingsScreen())); if (host) Add("Stop this race", () => H.Ask("Stop the race for everybody?", "Nobody gets points for it. You all go back to the lobby.", ("Race on", null), ("Stop it", () => Quit(true)))); Add(host ? "Close the game" : "Leave the game", () => H.Ask(host ? "Close the game?" : "Leave the game?", host ? "Everybody goes home. Points and debts of tonight are gone." : "The computer takes over your craft. You can come back with the same name while the game is open.", ("Race on", null), (host ? "Close it" : "Leave", () => Quit(false))));
+        v.GrowVertical = GrowDirection.Both; AddChild(At(v, 0, .5f, 0, .5f, 120, 0, 700, 0));
+    }
+    void Quit(bool stop) { net.StopOnly = stop; done(RaceExit.Quit); }
+    public override void Back() { Sound.Ui("back"); done(null); }
+    public override void Tick(float dt) { if (PlayerInput.Pressed(Act.Pause) && !PlayerInput.Pressed(Act.Back) && !PlayerInput.Pressed(Act.Accept)) Back(); }
 }
 public partial class PauseScreen(string title, Action<RaceExit?> done) : Screen
 {

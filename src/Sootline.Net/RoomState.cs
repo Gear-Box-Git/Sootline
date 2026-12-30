@@ -42,15 +42,15 @@ public sealed class RaceTicket
     }
 }
 /// <summary>How the last race ended.</summary>
-public sealed class RaceReport { public string Course { get; set; } = ""; public RaceMode Mode { get; set; } public ResultRow[] Rows { get; set; } = []; public int[] Bonus { get; set; } = []; public string[] Notes { get; set; } = []; }
+public sealed class RoomReport { public string Course { get; set; } = ""; public RaceMode Mode { get; set; } public ResultRow[] Rows { get; set; } = []; public int[] Bonus { get; set; } = []; public string[] Notes { get; set; } = []; }
 /// <summary>How the last duel ended. Winner is null after a dead heat; Part is null until it is chosen.</summary>
-public sealed class DuelReport { public string? Winner { get; set; } public string? Loser { get; set; } public bool Settled { get; set; } public string? Part { get; set; } public string[] Right { get; set; } = []; }
+public sealed class RoomDuel { public string? Winner { get; set; } public string? Loser { get; set; } public bool Settled { get; set; } public string? Part { get; set; } public string[] Right { get; set; } = []; }
 
 /// <summary>The whole room as the host sees it. It is sent whole whenever something in it changes: that is seldom, and nothing can get out of step.</summary>
 public sealed class RoomState
 {
     public RoomPhase Phase { get; set; } public List<Member> People { get; set; } = []; public RoomRules Rules { get; set; } = new(); public NightState? Night { get; set; } public int Races { get; set; }
-    public RaceTicket? Ticket { get; set; } public RaceReport? Last { get; set; } public DuelReport? Duel { get; set; }
+    public RaceTicket? Ticket { get; set; } public RoomReport? Last { get; set; } public RoomDuel? Duel { get; set; }
     /// <summary>Seconds until the page goes on by itself, or 0.</summary>
     public double Left { get; set; }
 

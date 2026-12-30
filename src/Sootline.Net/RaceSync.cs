@@ -107,6 +107,8 @@ public sealed class GuestRace
     public int Repairs { get; private set; }
     /// <summary>Nothing new from the host for so long that the picture stands still.</summary>
     public bool Waiting => Now - Known >= Furthest;
+    /// <summary>The host has begun.</summary>
+    public bool Started => _log.Count > 1;
 
     public GuestRace(RaceConfig cfg, byte id, int seat)
     {
@@ -165,7 +167,7 @@ public sealed class GuestRace
         if (Waiting) return false; Now++; _mine[Now & 255] = mine.Rounded(); Shown.Tick(Guess(Now)); foreach (var e in Shown.Events) if (Own(e) && !Seen(e, Now, 12)) { Events.Add(e); _told.Add((e.Kind, e.B, Now)); }
         if (_told.Count > 64) _told.RemoveRange(0, 32); return true;
     }
-    CraftInput[] Guess(int t) { _log[^1].CopyTo(_guess, 0); if (_me >= 0) _guess[_me] = _mine[t & 255]; return _guess; }
+    CraftInput[] Guess(int t) { _log[^1].CopyTo(_guess, 0); if (_me >= 0 && !Truth.Craft[_me].Finished) _guess[_me] = _mine[t & 255]; return _guess; }
     /// <summary>Things that come from the driver's own hands or from the starter's clock. They are right nearly always, and late they would feel wrong.</summary>
     bool Own(in RaceEvent e) => e.Kind is Ev.CountdownBeep or Ev.Go || _me >= 0 && e.A == _me && e.Kind is Ev.TurboOn or Ev.TurboEmpty or Ev.ShieldUp or Ev.ShieldEmpty or Ev.Fired or Ev.Slammed or Ev.WaterWall or Ev.Launched or Ev.Landed or Ev.WallHit or Ev.PadTaken;
     bool Seen(in RaceEvent e, int at, int near) { for (int i = _told.Count - 1; i >= 0; i--) { var (k, b, t) = _told[i]; if (k == e.Kind && b == e.B && Math.Abs(t - at) <= near && (k is not (Ev.WallHit or Ev.PadTaken) || Math.Abs(t - at) <= 5)) return true; } return false; }

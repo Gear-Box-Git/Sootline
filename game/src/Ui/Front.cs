@@ -13,6 +13,10 @@ public partial class Front : Node
     public LinePicker Lines { get; } = new((ulong)Time.GetTicksUsec() | 1); public PartyNight? Night; public int Slot => SettingsFile.Slot;
     /// <summary>The race now running, or null.</summary>
     public RaceHost? Race { get; private set; }
+    /// <summary>From the first loading page until the page after the race is in place.</summary>
+    public bool Busy { get; private set; }
+    /// <summary>Playing with others on their own machines.</summary>
+    public NetGame Net { get; private set; } = null!;
     /// <summary>Where saves live. Tests point it elsewhere.</summary>
     public string SaveFolder = "user://saves";
     public event Action<RaceHost>? RaceStarted;
@@ -23,7 +27,7 @@ public partial class Front : Node
 
     public override void _Ready()
     {
-        AddChild(Stage); AddChild(Host); AddChild(Cover); var top = new CanvasLayer { Layer = 30 }; AddChild(top); top.AddChild(Radio); Radio.Page = () => Host.Top; Host.Changed += Radio.Turned; top.AddChild(new PadNotice(this)); PlayerInput.AssignDefaults(1); Store = new SaveStore(new DiskFiles(ProjectSettings.GlobalizePath(SaveFolder)));
+        AddChild(Net = new NetGame(this)); AddChild(Stage); AddChild(Host); AddChild(Cover); var top = new CanvasLayer { Layer = 30 }; AddChild(top); top.AddChild(Radio); Radio.Page = () => Host.Top; Host.Changed += Radio.Turned; top.AddChild(new PadNotice(this)); PlayerInput.AssignDefaults(1); Store = new SaveStore(new DiskFiles(ProjectSettings.GlobalizePath(SaveFolder)));
     }
     public void Note(string? s) { if (!string.IsNullOrEmpty(s)) _notes.Add(s); }
     /// <summary>Loads everything the menus need. Called behind the boot title.</summary>
@@ -74,17 +78,17 @@ public partial class Front : Node
     /// </summary>
     public async void Run(string title, string sub, Course course, string tip, Func<RaceRequest> make, Action<RaceRequest, RaceOutcome> done, Action quit)
     {
-        if (Race != null || Host.Frozen) return; Host.Frozen = true; Radio.Hush(); Sound.StopMusic(.6f);
+        if (Race != null || Host.Frozen) return; Host.Frozen = Busy = true; Radio.Hush(); Sound.StopMusic(.6f);
         while (true)
         {
             Cover.Show(course, title, sub, tip); ulong t0 = Time.GetTicksMsec(); while (!Cover.Closed) await Frame(); Stage.Run(false); Host.Hide(true); Sound.Ambience(null); await Frame(2);
             RaceOutcome? o = null; RaceRequest? req = null; RaceHost? h = null; try { req = make(); h = new RaceHost(req) { Name = "Race" }; } catch (Exception e) { GD.PushError($"{title} could not be set up: {e}"); }
-            if (h == null || req == null) { Back(quit, true); await Frame(2); Cover.Lift(); return; }
+            if (h == null || req == null) { Back(quit, true); await Frame(2); Cover.Lift(); Busy = false; return; }
             Race = h; h.Done += x => o ??= x; h.ProcessMode = ProcessModeEnum.Disabled; AddChild(h); MoveChild(h, 0);
             // A few frames in place first: shaders compile while the cover is still down.
             await Frame(8); while (Time.GetTicksMsec() - t0 < 900 && !Quick) await Frame(); Input.MouseMode = Input.MouseModeEnum.Hidden; h.ProcessMode = ProcessModeEnum.Inherit; Cover.Lift(); RaceStarted?.Invoke(h);
             while (o == null) await Frame(); Cover.Black(); while (!Cover.Closed) await Frame(); Race = null; h.QueueFree(); GetTree().Paused = false; await Frame(2); if (o.Exit == RaceExit.Restart) continue;
-            if (o.Exit == RaceExit.Finished && o.Rows != null) { Menus(); done(req, o); } else Back(quit, o.Exit == RaceExit.Failed); await Frame(2); Cover.Lift(); return;
+            if (o.Exit == RaceExit.Finished && o.Rows != null) { Menus(); done(req, o); } else Back(quit, o.Exit == RaceExit.Failed); await Frame(2); Cover.Lift(); Busy = false; return;
         }
     }
     void Menus() { Input.MouseMode = Input.MouseModeEnum.Visible; Stage.Run(true); Host.Hide(false); Host.Frozen = false; }

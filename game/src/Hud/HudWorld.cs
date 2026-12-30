@@ -103,7 +103,7 @@ public partial class HudWorld : Control
         int size = Ui.Px(M.Name); string s = c.Salvage ? _salvage[c.Index] ??= _h.Names[c.Index] + ", salvage" : _h.Names[c.Index]; bool friend = c.Team >= 0 && c.Team == _h.Me.Team; float w = Ui.Width(Ui.Text, s, size), pip = size * .34f, gap = size * .3f;
         var r = Place(new Rect2(p.X - (w + pip + gap) * .5f, p.Y - size * 1.5f, w + pip + gap, size));
         // The pip wears the craft's paint, so the name teaches the colour. Team mates get a shield instead.
-        var paint = c.Team >= 0 ? TeamPaint[c.Team & 3] : c.Player >= 0 && _h.Panes > 1 ? Ui.PlayerColour(c.Player) : _paint[c.Index] ??= new Color(Pilots.Get(c.PilotId).Paint).Lightened(.18f);
+        var paint = c.Team >= 0 ? TeamPaint[c.Team & 3] : c.Player >= 0 && _h.Coloured ? Ui.PlayerColour(c.Player) : _paint[c.Index] ??= new Color(Pilots.Get(c.PilotId).Paint).Lightened(.18f);
         // A stack three high is noise: the furthest names give way.
         if (p.Y - r.End.Y > size * 2.4f || r.Position.Y < Size.Y * (_h.Compact && _h.Me.Charged ? .37f : .26f)) { if (_placedCount > 0) _placedCount--; return; } if (Blocked(ref r, 0, false)) return;
         float cy = r.GetCenter().Y; if (friend) Ui.Icon(this, UiIcon.Shield, new(r.Position.X + pip * .4f, cy), size * .62f, Ui.Ally with { A = a }); else { Ui.Slant(this, r.Position.X - 2, cy - size * .38f, pip + 3, size * .76f, size * .2f, Ui.Ink with { A = a * .7f }); Ui.Slant(this, r.Position.X, cy - size * .3f, pip, size * .6f, size * .16f, paint with { A = a }); }
@@ -180,7 +180,7 @@ public partial class HudWorld : Control
         Ui.Leader(this, new Rect2(am - acts * .5f, acts), c + new Vector2(.84f, -.54f) * (rin + band * .5f), Ui.Bone with { A = a }, Mathf.Max(3, M.Tag * .1f)); Ui.Tag(this, act, am, size, now ? TagStyle.Bone : can ? TagStyle.Dark : TagStyle.Red, a);
     }
     string _now = "", _soon = ""; int _glyphs = -1;
-    void Words() { if (_glyphs == PlayerInput.Version) return; _glyphs = PlayerInput.Version; string g = PlayerInput.Glyph(Math.Max(0, _h.Me.Player), Act.Shield); _now = _h.Panes > 1 ? "Shield now" : "Shield now to throw it back"; _soon = $"{g}: shield when it closes"; }
+    void Words() { if (_glyphs == PlayerInput.Version) return; _glyphs = PlayerInput.Version; string g = PlayerInput.Glyph(_h.Device, Act.Shield); _now = _h.Panes > 1 ? "Shield now" : "Shield now to throw it back"; _soon = $"{g}: shield when it closes"; }
     string ShieldNow() { Words(); return _now; }
     string ShieldSoon() { Words(); return _soon; }
     void DrawPraise()

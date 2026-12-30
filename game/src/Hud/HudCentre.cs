@@ -78,7 +78,7 @@ public partial class HudCentre : Control
         foreach (Match m in Braces().Matches(_prompt))
         {
             if (m.Index > at) _bits.Add(new(_prompt[at..m.Index], false)); at = m.Index + m.Length;
-            string w = m.Groups[1].Value; int who = Math.Max(0, _h.Me.Player);
+            string w = m.Groups[1].Value; int who = _h.Device;
             if (w == "steer")
             {
                 // One stick, or two keys.
@@ -177,7 +177,7 @@ public partial class HudCentre : Control
         if (target >= 0)
         {
             // The one moment the charge can be thrown: say who gets it and which button does it.
-            int key = target * 1000 + PlayerInput.Version % 1000; if (_lockKey != key) { _lockKey = key; _lockText = $"{PlayerInput.Glyph(Math.Max(0, me.Player), Act.Fire)}: pass to {_h.Names[target]}"; }
+            int key = target * 1000 + PlayerInput.Version % 1000; if (_lockKey != key) { _lockKey = key; _lockText = $"{PlayerInput.Glyph(_h.Device, Act.Fire)}: pass to {_h.Names[target]}"; }
             var r = Ui.Tag(this, _lockText, new(cx, ty + cap * .1f), cap, TagStyle.Red); Mark(r); return r.End.Y + 4;
         }
         if (mine && me.ChargeFrom != _fromKey) { _fromKey = me.ChargeFrom; _fromText = _fromKey >= 0 ? "Live charge from " + _h.Names[_fromKey] : "Live charge"; }
@@ -334,13 +334,13 @@ public partial class HudCentre : Control
         }
         DrawSetTransform(Vector2.Zero);
     }
-    bool Playing(int p) { foreach (var c in _h.Sim.Craft) if (c.Player == p) return true; return false; }
+    bool Playing(int p) { foreach (var c in _h.Sim.Craft) if (_h.Race.LocalOf(c) == p) return true; return false; }
     static readonly string[] Lost = ["Player 1’s controller is gone", "Player 2’s controller is gone", "Player 3’s controller is gone", "Player 4’s controller is gone"];
     void DrawPadLost(float cx)
     {
         int who = 0; while (who < 3 && !(PlayerInput.IsLost(who) && Playing(who))) who++;
         DrawRect(new(Vector2.Zero, Size), new Color(.05f, .045f, .04f, .62f)); int big = Ui.PxBig(M.Splash * .62f), small = Ui.Px(M.Tag * .92f);
-        Ui.WriteMid(this, Ui.Stencil, Lost[who], new(cx, Size.Y * .45f), big, Ui.Bone);
-        Ui.WriteMid(this, Ui.Text, "Plug it back in, or press a button on another device", new(cx, Size.Y * .45f + big * .6f + small * .7f), small, Ui.Lamp);
+        Ui.WriteMid(this, Ui.Stencil, _h.Race.Net != null ? "Your controller is gone" : Lost[who], new(cx, Size.Y * .45f), big, Ui.Bone);
+        Ui.WriteMid(this, Ui.Text, _h.Race.Net != null ? "The computer drives until you plug it in or press a button on another device" : "Plug it back in, or press a button on another device", new(cx, Size.Y * .45f + big * .6f + small * .7f), small, Ui.Lamp);
     }
 }

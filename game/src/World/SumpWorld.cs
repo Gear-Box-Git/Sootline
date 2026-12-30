@@ -190,7 +190,7 @@ public partial class GateBuoys : Node3D
 {
     /// <summary>Render layers 17 to 20 belong to players 1 to 4.</summary>
     const int FirstLayer = 16;
-    readonly RaceSim _sim; readonly (Transform3D l, Transform3D r)[] _at; readonly (Craft craft, Node3D left, Node3D right)[] _signs; bool _masked;
+    readonly RaceSim _sim; readonly (Transform3D l, Transform3D r)[] _at; (Craft craft, Node3D left, Node3D right)[] _signs; bool _masked;
     public GateBuoys(RaceSim sim, WaterView water)
     {
         _sim = sim; Name = "Gates"; var main = sim.Course.Main; float y = sim.Water!.BaseY;
@@ -204,10 +204,10 @@ public partial class GateBuoys : Node3D
         for (int s = 0; s < 2; s++) AddChild(SumpWorld.Many(SumpModels.GateBuoy(s == 0), water.Share(new ShaderMaterial { Shader = shader }), [.. _at.Select(a => s == 0 ? a.l : a.r)], true));
         var sign = GD.Load<Shader>("res://shaders/water_sign.gdshader"); ArrayMesh ml = SumpModels.NextSign(true), mr = SumpModels.NextSign(false);
         var a = water.Share(new ShaderMaterial { Shader = sign }); a.SetShaderParameter("u_side", 1f); var c = water.Share(new ShaderMaterial { Shader = sign }); c.SetShaderParameter("u_side", -1f);
-        var who = sim.Craft.Where(x => x.Player >= 0).ToArray(); if (who.Length == 0) who = [sim.Craft[0]];
-        _signs = [.. who.Select(x =>
+        // One pair for everybody until it is known who looks on. Then each pane keeps its own.
+        _signs = [.. sim.Craft.Select(x =>
         {
-            uint layer = 1u << (FirstLayer + Math.Max(0, x.Player)); MeshInstance3D Make(Mesh m, Material mat) { var n = new MeshInstance3D { Mesh = m, MaterialOverride = mat, Layers = layer, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, CustomAabb = new Aabb(new(-30, -10, -30), new(60, 60, 60)) }; AddChild(n); return n; }
+            MeshInstance3D Make(Mesh m, Material mat) { var n = new MeshInstance3D { Mesh = m, MaterialOverride = mat, Layers = 1u << FirstLayer, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, CustomAabb = new Aabb(new(-30, -10, -30), new(60, 60, 60)) }; AddChild(n); return n; }
             return (x, (Node3D)Make(ml, a), (Node3D)Make(mr, c));
         })];
     }
@@ -216,7 +216,7 @@ public partial class GateBuoys : Node3D
         if (!_masked) Mask();
         foreach (var (craft, left, right) in _signs)
         {
-            bool on = craft.Active && !craft.Finished; left.Visible = right.Visible = on; if (!on) continue;
+            bool on = craft.Active && !craft.Finished && (_masked || craft.Index == 0); left.Visible = right.Visible = on; if (!on) continue;
             var (l, r) = _at[craft.NextGate]; left.Transform = l; right.Transform = r;
         }
     }
@@ -225,7 +225,9 @@ public partial class GateBuoys : Node3D
     {
         Node? n = this; while (n != null && n is not RaceView) n = n.GetParent();
         if (n is not RaceView race || race.Panes.Length == 0) return;
-        foreach (var p in race.Panes) for (int i = 0; i < 4; i++) p.Camera.SetCullMaskValue(FirstLayer + 1 + i, i == Math.Max(0, p.Craft.Player));
+        foreach (var (craft, left, right) in _signs) { int k = Array.FindIndex(race.Panes, p => p.Craft == craft); if (k < 0) { left.QueueFree(); right.QueueFree(); } else foreach (var m in new[] { left, right }) ((MeshInstance3D)m).Layers = 1u << (FirstLayer + k); }
+        _signs = [.. _signs.Where(s => Array.Exists(race.Panes, p => p.Craft == s.Item1))];
+        for (int k = 0; k < race.Panes.Length; k++) for (int i = 0; i < 4; i++) race.Panes[k].Camera.SetCullMaskValue(FirstLayer + 1 + i, i == k);
         _masked = true;
     }
 }

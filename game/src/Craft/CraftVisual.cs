@@ -39,11 +39,11 @@ public partial class CraftVisual : Node3D
     float _roll, _rollV, _yaw, _pitch, _sink, _sinkV, _throttle, _turbo, _blink, _damage = -1, _charge, _airL, _airR, _fan, _t, _slamPrev; Vector3 _flapLAt, _flapRAt; bool _wasAir; float _scarRest;
 
     // ---------- making ----------
-    public static CraftVisual Create(Craft c)
+    public static CraftVisual Create(Craft c, bool lamp)
     {
         var v = new CraftVisual { Craft = c, Name = "Craft_" + c.PilotId, _t = c.Index * 1.7f };
         v.Build(c.PilotId, CraftLook.Default(c.PilotId) with { HasMast = c.HasMast }, display: false);
-        if (c.Player >= 0)
+        if (lamp)
             v._model.AddChild(v._glow = new OmniLight3D { Position = new(0, .15f, 4.2f), OmniRange = 10, LightColor = new Color(Pilots.Get(c.PilotId).Flame), LightEnergy = 0, ShadowEnabled = false, LightSpecular = .6f, OmniAttenuation = 1.4f });
         v._prev = v.Shown = v.Pose(); v.Transform = v.Shown; return v;
     }
@@ -278,12 +278,16 @@ public partial class CraftVisual : Node3D
     // ---------- moving ----------
     Transform3D Pose() => new(Conv.BasisOf(Craft.Fwd.G(), Craft.Up.G()), Craft.Pos.G());
     public void BeginTick() => _prev = Pose();
+    Vector3 _off;
+    /// <summary>The race has put this craft somewhere else by this much, because news came in. The picture goes there gently. A long way is a jump and shown as one.</summary>
+    public void Nudge(Vector3 by) { _off += by; if (_off.LengthSquared() > 144) _off = Vector3.Zero; }
     static float Ease(float from, float to, float rate, float dt) => Mathf.Lerp(from, to, 1 - Mathf.Exp(-rate * dt));
 
     public void Present(float alpha, float dt)
     {
         var c = Craft; var now = Pose(); _t += dt;
         Shown = _prev.Origin.DistanceSquaredTo(now.Origin) > 400 ? now : _prev.InterpolateWith(now, alpha);
+        if (_off != Vector3.Zero) { _off = _off.LengthSquared() < 1e-6f ? Vector3.Zero : _off * Mathf.Exp(-dt * 9); Shown = new(Shown.Basis, Shown.Origin + _off); }
         bool live = c.State is CraftState.Racing or CraftState.Finished; float wreck = c.State == CraftState.Wrecked ? Math.Min(1, c.StateTime * 2) : 0;
 
         // burners: a finished craft coasts, a wreck goes dark, a hit makes them stutter

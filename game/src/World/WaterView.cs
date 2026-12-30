@@ -90,7 +90,8 @@ public partial class WaterView : Node3D
         {
             if (c.Airborne || c.State is CraftState.Eliminated or CraftState.Waiting) continue;
             // A wake reaches 20 m plus the border texel.
-            int x0 = At(c.Pos.X - _w.Origin.X - 28), x1 = At(c.Pos.X - _w.Origin.X + 28), z0 = At(c.Pos.Z - _w.Origin.Y - 28), z1 = At(c.Pos.Z - _w.Origin.Y + 28);
+            // In a network race the water belongs to the race as it is known, which is a moment behind the craft on screen.
+            float far = _w.Lent ? 28 + MathF.Min(50, c.Speed * .35f) : 28; int x0 = At(c.Pos.X - _w.Origin.X - far), x1 = At(c.Pos.X - _w.Origin.X + far), z0 = At(c.Pos.Z - _w.Origin.Y - far), z1 = At(c.Pos.Z - _w.Origin.Y + far);
             for (int z = z0; z <= z1; z++) for (int x = x0; x <= x1; x++) _dirty[z * Side + x] = true;
         }
         _dirty[_next] = true; _dirty[(_next + 27) % _dirty.Length] = true; _next = (_next + 1) % _dirty.Length;
