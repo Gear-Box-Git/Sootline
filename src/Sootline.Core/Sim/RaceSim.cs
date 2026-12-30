@@ -579,7 +579,7 @@ public sealed partial class RaceSim
             c.Astray = near > Tuning.SalvageRange ? c.Astray + dt : 0; if (c.Astray < Tuning.SalvageLost) return;
         }
         var q = Craft[Order[left / 2]]; if (!DropIn(c, q, Tuning.SalvageLead)) return;
-        c.Astray = 0; c.HitSlow = c.WaterSlow = c.Wobble = c.ShoveTime = c.StuckTime = 0; c.Airborne = false; c.AirTime = 0; c.DropShots(); if (first) { c.TurboTank = c.TurboCapacity; c.ShieldTank = c.ShieldCapacity; c.SlamCd = 0; }
+        c.Astray = 0; c.HitSlow = c.WaterSlow = c.Wobble = c.ShoveTime = c.StuckTime = 0; c.Airborne = false; c.AirTime = 0; c.DropShots(); c.Hull = c.HullCapacity; if (first) { c.TurboTank = c.TurboCapacity; c.ShieldTank = c.ShieldCapacity; c.SlamCd = 0; }
         Emit(Ev.Salvaged, c.Index, q.Index, first ? 0 : 1, c.Pos);
     }
 

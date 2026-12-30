@@ -28,6 +28,7 @@ public partial class HudBoard : Control
     public float Height => _count * Size1 * 1.25f + (_count > 0 ? Ui.Px(_h.M.Lap) * .5f : 0) + (_h.ShowsBest ? Ui.Px(_h.M.Lap) * 1.2f : 0);
 
     /// <summary>Lower edge of the goal card and of the rows, or 0 while they are not shown.</summary>
+    public bool GoalUp => _age < _life;
     public float GoalBottom => _age < _life ? _goalEnd : 0; float _goalEnd;
     public float RowsBottom => _count > 0 ? Top + Height : 0;
 

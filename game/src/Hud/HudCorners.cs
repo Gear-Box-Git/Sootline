@@ -56,7 +56,7 @@ public partial class HudCorners : Control
         _speed.Key((int)(Math.Abs(me.ForwardSpeed) * Tuning.DialKmh));
         _bars.Visible = _load.Visible = _speed.Visible = !over; _place.Visible = _lap.Visible = !me.Finished;
     }
-    int LapNumber() => _h.Sim.Course.Main.Closed ? Math.Clamp(_h.Me.Lap, 1, _h.Sim.Laps) : Math.Clamp(_h.Me.Quarter + 1, 1, 4);
+    int LapNumber() => _h.Sim.Course.Main.Closed ? Math.Clamp(_h.Me.Salvage ? _h.Sim.LeaderLap : _h.Me.Lap, 1, _h.Sim.Laps) : Math.Clamp(_h.Me.Quarter + 1, 1, 4);
     float SlamFill => 1 - Mathf.Clamp(_h.Me.SlamCd / ((_h.Me.Salvage ? Tuning.SalvageSlam : Tuning.SlamCooldown) / _h.Me.Stats.Slam), 0, 1);
 
     // ---------------------------------------------------------------- blocks

@@ -90,6 +90,7 @@ public partial class HudCentre : Control
         }
         if (at < _prompt.Length) _bits.Add(new(_prompt[at..], false));
     }
+    public bool PromptUp => _promptLeft > 0;
     public void Reflow() => QueueRedraw();
 
     // ---------------------------------------------------------------- time
@@ -108,7 +109,7 @@ public partial class HudCentre : Control
         if (_card != null && !hold && (_cardAge += dt) > _card.Life) _card = null;
         while (_card == null && !hold && _queue.Count > 0) { var (c, at) = _queue.Dequeue(); if (_t - at < 12) { _card = c; _cardAge = 0; _aside = false; } }
         // On the grid and beside the goal card the radio keeps left, so that the road, the lamps and the goal all stay in view.
-        if (_h.Panes == 1 && (!_h.Sim.Started || _h.GoalBottom > 0)) _aside = true;
+        if (_h.Panes == 1 && (!_h.Sim.Started || _h.GoalUp)) _aside = true;
         bool any = !_h.Sim.Started || _goAge < 1.2f || DialOn || _card != null || _warnAge < 2.4f || WrongWay || _splashAge < _splashLife || _promptLeft > 0 || _finishAge >= 0 || _notes[0].Age < NoteLife || _notes[1].Age < NoteLife || _notes[2].Age < NoteLife
             || _h.Me.State is CraftState.Wrecked or CraftState.Eliminated || _h.Me.StuckTime > .7f || _h.InDanger() || _h.Race.PadGone || EndsIn <= 15;
         if (any || _drew) QueueRedraw(); else _busyN = 0; _drew = any;

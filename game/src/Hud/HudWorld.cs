@@ -171,7 +171,7 @@ public partial class HudWorld : Control
 
         // Who fired. The leader goes to their craft if it is in view, otherwise to the arrow.
         int size = Ui.Px(M.Tag); string who = _h.Names[r.Owner]; var ts = Ui.TagSize(who, size); bool seen = Project(PosOf(r.Owner), out var op) && op.X > 0 && op.X < Size.X && op.Y > 0 && op.Y < Size.Y;
-        var tag = seen ? new Vector2(Keep(op.X - ts.X * 1.3f, ts.X, Size.X - ts.X), Mathf.Max(ts.Y * 2, op.Y - ts.Y * 1.6f)) : new Vector2(tip.X - ts.X * .5f - ah * 1.9f, Keep(tip.Y, ts.Y * 2, _h.Safe.End.Y - ts.Y * .5f));
+        var tag = seen ? new Vector2(Keep(op.X - ts.X * 1.3f, ts.X, Size.X - ts.X), Mathf.Max(ts.Y * 2, op.Y - ts.Y * 1.6f)) : new Vector2(tip.X - ts.X * .5f - ah * 1.9f, Keep(tip.Y, ts.Y * 2, _h.Safe.End.Y - ts.Y * (_h.PromptUp ? 2.3f : .5f)));
         Ui.Leader(this, new Rect2(tag - ts * .5f, ts), seen ? op : tip + dir * ah * .2f, Ui.Red with { A = a }, Mathf.Max(3, M.Tag * .11f)); Ui.Tag(this, who, tag, size, TagStyle.Red, a);
 
         // What to do about it.

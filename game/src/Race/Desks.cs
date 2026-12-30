@@ -214,7 +214,7 @@ public sealed class ModeDesk : IRaceDesk
     void Next(RaceSim sim)
     {
         var (last, far) = sim.NextOut; int k = last < 0 ? -1 : last * 100 + Math.Min(99, (int)(far / 50) + 1); if (k == _next) return; _next = k; string m = last < 0 ? "" : In[k % 100];
-        foreach (var p in _v.Panes) if (last < 0) p.Hud.SetRow(0, "", "", default); else if (p.Craft.Index == last) p.Hud.SetRow(0, "You go out in", m, Ui.RedText); else p.Hud.SetRow(0, _outIn[last] ??= p.Hud.Names[last] + " goes out in", m, Ui.Bone);
+        foreach (var p in _v.Panes) if (last < 0) p.Hud.SetRow(0, "", "", default); else if (p.Craft.Index == last) p.Hud.SetRow(0, "You go out next", "", Ui.RedText); else p.Hud.SetRow(0, _outIn[last] ??= p.Hud.Names[last] + " goes out in", m, Ui.Bone);
     }
     void Teams(RaceSim sim)
     {
