@@ -27,9 +27,9 @@ public readonly record struct Binding(BindKind Kind, int Code, int Side = 0)
     {
         var p = s.Split(':');
         if (p.Length < 2) return default;
-        if (p[0] == "key" && Enum.TryParse<Key>(p[1], out var k)) return K(k, p.Length < 3 ? 0 : p[2] == "left" ? 1 : 2);
-        if (p[0] == "button" && Enum.TryParse<JoyButton>(p[1], out var b)) return B(b);
-        if (p[0] == "axis" && Enum.TryParse<JoyAxis>(p[1], out var a)) return X(a, p.Length > 2 && p[2] == "-" ? -1 : 1);
+        if (p[0] == "key" && Enum.TryParse<Key>(p[1], out var k) && k > Key.None) return K(k, p.Length < 3 ? 0 : p[2] == "left" ? 1 : 2);
+        if (p[0] == "button" && Enum.TryParse<JoyButton>(p[1], out var b) && b is >= 0 and < JoyButton.Max) return B(b);
+        if (p[0] == "axis" && Enum.TryParse<JoyAxis>(p[1], out var a) && a is >= 0 and < JoyAxis.Max) return X(a, p.Length > 2 && p[2] == "-" ? -1 : 1);
         return default;
     }
 }

@@ -4,7 +4,7 @@
 set -uo pipefail
 cd "$(dirname "$0")/.."; OUT=${OUT:-/tmp/sootline-walk}; JOBS=${JOBS:-3}; rm -rf "$OUT"; mkdir -p "$OUT"
 dotnet build game/Sootline.csproj -v q --nologo | grep -E "error" && exit 1
-[ -d game/.godot/imported ] || godot --headless --path game --import >/dev/null 2>&1 || true
+tools/import.sh || exit 1
 # play <folder> <log> [switches]: --fixed-fps lets time run as fast as the machine can.
 play() { XDG_DATA_HOME="$OUT/$1" timeout "${LIMIT:-1500}" godot --headless --verbose --fixed-fps 60 --path game -- --quality 0 --walk "${@:3}" >"$OUT/$2.log" 2>&1; }
 one() {
@@ -15,18 +15,20 @@ one() {
     settings) play settings settings-1 set --real && play settings settings-2 kept --real ;;
     leave) play leave leave-1 leave --real && play leave leave-2 back --real ;;
     party2|party3|party4) play "$1" "$1" party --party "${1#party}" ;;
+    badkeys) mkdir -p "$OUT/badkeys/Sootline"; echo '{"Players":[null]}' >"$OUT/badkeys/Sootline/input.json"; play badkeys badkeys leave --real ;;
     controls) play controls controls party --party controls ;;
     *) play "$1" "$1" "$1" ;;
   esac
 }
 export -f play one; export OUT LIMIT
-[ $# -gt 0 ] || set -- tour duels retry trial modes practice paint files settings leave rough clean average reformed poor two party2 party3 party4 controls
+[ $# -gt 0 ] || set -- tour duels retry broken trial modes practice paint files badkeys settings leave rough clean average reformed poor two party2 party3 party4 controls
 printf '%s\n' "$@" | xargs -P "$JOBS" -I{} bash -c 'one {}'
 bad=0
 for f in "$OUT"/*.log; do
   n=$(basename "$f" .log); end=$(grep -oE "walk (passed|FAILED).*" "$f" | tail -1)
   # A walk must pass, and the game must leave without a word: no error, no warning, nothing left behind.
-  noise=$(grep -cE "^(ERROR|WARNING|SCRIPT ERROR|Unhandled)|Leaked instance|xception" "$f")
+  # The broken race is broken on purpose, and one error about it is what we want.
+  noise=$(grep -E "^(ERROR|WARNING|SCRIPT ERROR|SHADER ERROR|Unhandled)|Leaked instance|xception" "$f" | { [ "$n" = broken ] && grep -vE "A test asked for|could not be built" || cat; } | wc -l)
   [[ $end == *passed* && $noise == 0 ]] || bad=1
   printf '%-12s %-60s %s\n' "$n" "${end:-did not end}" "$([ "$noise" = 0 ] && echo quiet || echo "$noise lines of trouble")"
 done

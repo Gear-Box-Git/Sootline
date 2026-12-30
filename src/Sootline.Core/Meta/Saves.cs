@@ -22,7 +22,8 @@ public interface ISaveFiles
 public sealed class DiskFiles(string root) : ISaveFiles
 {
     string P(string n) => Path.Combine(root, n);
-    public byte[]? Read(string n) => File.Exists(P(n)) ? File.ReadAllBytes(P(n)) : null;
+    /// <summary>Virus scanners and cloud folders hold a file for a moment after it changed, so a locked one is asked for again before giving up.</summary>
+    public byte[]? Read(string n) { for (int i = 0; ; i++) try { return File.Exists(P(n)) ? File.ReadAllBytes(P(n)) : null; } catch (IOException) when (i < 5) { Thread.Sleep(40); } }
     public void WriteFlushed(string n, byte[] d) { Directory.CreateDirectory(Path.GetDirectoryName(P(n))!); using var f = new FileStream(P(n), FileMode.Create, FileAccess.Write, FileShare.None); f.Write(d); f.Flush(true); }
     public void Rename(string a, string b) => File.Move(P(a), P(b), true);
     public void Delete(string n) { if (File.Exists(P(n))) File.Delete(P(n)); }
@@ -34,8 +35,8 @@ public sealed class DiskFiles(string root) : ISaveFiles
 [JsonSerializable(typeof(CrewsSave))]
 public sealed partial class SaveJson : JsonSerializerContext;
 
-/// <summary>Missing: nothing saved yet. Restored: the newest file was damaged and an older one was used. Lost: files exist but none is readable. TooNew: written by a later version.</summary>
-public enum LoadStatus : byte { Ok, Missing, Restored, Lost, TooNew }
+/// <summary>Missing: nothing saved yet. Restored: the newest file was damaged and an older one was used. Lost: files exist but none is readable. TooNew: written by a later version. Busy: the disk or another program keeps the file from being read, so nothing is known about it and it must be left alone.</summary>
+public enum LoadStatus : byte { Ok, Missing, Restored, Lost, TooNew, Busy }
 public sealed record LoadResult<T>(T? Value, LoadStatus Status, string Message) where T : class;
 public sealed record SaveResult(bool Ok, string Message);
 
@@ -50,12 +51,12 @@ public sealed class SaveStore(ISaveFiles files)
     static string Main(string n) => n + ".json"; static string Tmp(string n) => n + ".tmp"; static string Bak(string n, int i) => $"{n}.bak{i}";
     static string Sum(byte[] b) => Convert.ToHexString(SHA256.HashData(b));
 
-    enum Health : byte { Absent, Damaged, TooNew, Good }
+    enum Health : byte { Absent, Damaged, TooNew, Good, Busy }
     readonly record struct Found(Health Health, int Version, long Seq, string Data);
 
     Found Open(string file, string kind, int version)
     {
-        byte[]? b; try { b = files.Read(file); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return new(Health.Damaged, 0, 0, ""); }
+        byte[]? b; try { b = files.Read(file); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return new(Health.Busy, 0, 0, ""); }
         if (b == null) return default;
         try
         {
@@ -77,6 +78,8 @@ public sealed class SaveStore(ISaveFiles files)
         {
             var found = Candidates(name).Select(f => (file: f, x: Open(f, kind.Name, kind.Version))).ToList();
             if (found.Exists(f => f.x.Health == Health.TooNew)) return new(false, "This save belongs to a newer version of the game. It was left alone.");
+            // Without knowing what is in it, writing beside it could make an old save the newest.
+            if (found[0].x.Health == Health.Busy || found[1].x.Health == Health.Busy) return new(false, "Could not save: another program is holding the save file. The game will try again at the next save.");
             long seq = found.Max(f => f.x.Seq) + 1; string data = JsonSerializer.Serialize(value, kind.Type);
             var bytes = Encoding.UTF8.GetBytes($"{{\"kind\":\"{kind.Name}\",\"version\":{kind.Version},\"seq\":{seq},\"sum\":\"{Sum(Encoding.UTF8.GetBytes($"{kind.Name}|{kind.Version}|{seq}|{data}"))}\",\"data\":{data}}}");
             // If the last save died before its rename, its finished file may be the only good copy. Put it away before reusing the name.
@@ -102,6 +105,7 @@ public sealed class SaveStore(ISaveFiles files)
         var all = Candidates(name).Select(f => (file: f, x: Open(f, kind.Name, kind.Version))).Where(f => f.x.Health != Health.Absent).ToList();
         if (all.Count == 0) return new(null, LoadStatus.Missing, "");
         if (all.Exists(f => f.x.Health == Health.TooNew)) return new(null, LoadStatus.TooNew, "This save was made by a newer version of the game. Update to open it.");
+        bool sure = all.Exists(f => f.file == Main(name) && f.x.Health == Health.Good); if (all.Exists(f => f.x.Health == Health.Busy && (!sure || f.file == Tmp(name)))) return new(null, LoadStatus.Busy, "This save cannot be read right now, because another program is holding the file. It was left alone. Close other programs, or start the game again.");
         bool mainBad = !all.Exists(f => f.file == Main(name) && f.x.Health == Health.Good);
         foreach (var (file, x) in all.Where(f => f.x.Health == Health.Good).OrderByDescending(f => f.x.Seq))
         {
@@ -134,7 +138,11 @@ public sealed class SaveStore(ISaveFiles files)
     public LoadResult<ProfileSave> LoadProfile(int slot) => Load(ProfileKind, Slot(slot));
     public SaveResult SaveProfile(int slot, ProfileSave p) => Save(ProfileKind, Slot(slot), p);
     /// <summary>Removes the profile, its backups and its ghosts. Crews are untouched.</summary>
-    public void DeleteProfile(int slot) { foreach (var f in files.List(Slot(slot) + ".").Concat(files.List($"ghosts/{Slot(slot)}/")).ToList()) files.Delete(f); }
+    public SaveResult DeleteProfile(int slot)
+    {
+        try { foreach (var f in files.List(Slot(slot) + ".").Concat(files.List($"ghosts/{Slot(slot)}/")).ToList()) files.Delete(f); return new(true, "Deleted."); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return new(false, "Could not delete all of it: " + e.Message); }
+    }
     /// <summary>A missing or unreadable crews file gives an empty list, so party play always works. Check Status before saving over it.</summary>
     public (CrewsSave crews, LoadStatus status, string message) LoadCrews() { var r = Load(CrewsKind, "crews"); return (r.Value ?? new(), r.Status, r.Message); }
     public SaveResult SaveCrews(CrewsSave c) => Save(CrewsKind, "crews", c);

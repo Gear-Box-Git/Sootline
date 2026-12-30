@@ -6,7 +6,7 @@ using Sootline.Core;
 namespace Sootline.Game;
 
 /// <summary>
-/// Short walks that each prove one thing: --walk duels|retry|trial|modes|practice|paint|files. The pairs set and kept, leave and back, and hurt, newer
+/// Short walks that each prove one thing: --walk duels|retry|broken|trial|modes|practice|paint|files. The pairs set and kept, leave and back, and hurt, newer
 /// and lost need --real and one user folder between them, because they look at what is left after the game was closed. tools/walk.sh runs them all.
 /// </summary>
 public partial class Walk
@@ -14,7 +14,7 @@ public partial class Walk
     Task Case(string what) => what switch
     {
         "duels" => Duels(), "retry" => Retry(), "trial" => Trial(), "modes" => EveryMode(), "practice" => TryPractice(), "paint" => Paint(), "files" => Files(),
-        "set" => SetSettings(), "kept" => KeptSettings(), "leave" => LeaveInRace(), "back" => BackAfterLeaving(), _ => Unknown(what)
+        "set" => SetSettings(), "kept" => KeptSettings(), "broken" => Broken(), "leave" => LeaveInRace(), "back" => BackAfterLeaving(), _ => Unknown(what)
     };
     async Task Unknown(string what) { await Frames(1); _fail = "no walk called " + what; }
     bool Check(bool ok, string otherwise) { if (!ok) _fail = otherwise; return _fail == ""; }
@@ -54,6 +54,12 @@ public partial class Walk
         await Press(Act.Accept); await Press(Act.Accept); Check(c.Data.RacesStarted > 0 && f.Host.Top is ResultsScreen, $"no result after coming back but {At}");
         // Three misses in a row and the season goes on all the same.
         for (int i = 0; i < 12 && _fail == "" && c.Current == 1; i++) await Press(Act.Accept); Say($"through night 1 after {_races} starts, {(c.Record(1)!.Vouched ? "signed by Marl" : "by place")}");
+    }
+    /// <summary>A race that cannot be built says so, changes nothing, and the next one runs.</summary>
+    async Task Broken()
+    {
+        var c = await ToYard(); int scrap = c.Garage.Scrap; await Press(Act.Accept); RaceView.FailNext = true; await Press(Act.Accept); Check(f.Host.Top is AskScreen, $"no word about the broken race, but {At}"); if (_fail != "") return; Say("told: " + string.Join(" | ", Texts(f.Host.Top!)));
+        Check(c.Current == 1 && (c.Record(1)?.Misses ?? 0) == 0 && c.Garage.Scrap == scrap && _last is { Exit: RaceExit.Failed }, "the broken race left a mark"); await Press(Act.Accept); Check(f.Host.Top is EventScreen, $"Continue leads to {At}"); await Press(Act.Accept); Check(_last?.Rows != null && f.Host.Top is ResultsScreen, $"the next race did not run, at {At}");
     }
     async Task InRace(float seconds) { var h = f.Race!; if (!await Until(() => !IsInstanceValid(h) || f.Race != h || h.View.Sim.Clock > 0, "the start")) return; h.View.AutoDrive = true; await Until(() => f.Race != h || h.View.Sim.Clock > seconds, "a bit of racing"); }
     /// <summary>Pause, go down or up to a line, press it and say yes.</summary>

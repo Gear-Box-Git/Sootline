@@ -7,7 +7,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."; out=$(realpath -m "$1"); shift; mkdir -p "$(dirname "$out")"; fps=${FPS:-30}
 [ -n "${NOBUILD:-}" ] || built=$(dotnet build game/Sootline.csproj -v q --nologo 2>&1) || { grep -E "error" <<<"$built" | sort -u; exit 1; }
-[ -d game/.godot/imported ] || godot --headless --path game --import >/dev/null 2>&1 || true
+tools/import.sh
 say() { grep -E "STATS|ERROR|WARNING|xception|   at " | grep -v "leaked\|still in use" | head -${LINES_MAX:-20} || true; }
 if [ -n "${TRACE:-}" ]; then timeout "${LIMIT:-240}" godot --headless --audio-driver Dummy --path game --resolution "${RES:-1280x720}" -- --trace "$out.csv" "$@" 2>&1 | say; exit 0; fi
 dir=$(mktemp -d /tmp/clip.XXXXXX); [ -n "${KEEP:-}" ] || trap 'rm -rf "$dir"' EXIT

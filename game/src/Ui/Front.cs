@@ -40,7 +40,7 @@ public partial class Front : Node
     /// <summary>Opens a solo save. Returns false if it must not be touched.</summary>
     public bool OpenSlot(int slot)
     {
-        var r = Store.LoadProfile(slot); Career = null; if (r.Status is LoadStatus.Restored or LoadStatus.Lost or LoadStatus.TooNew) Note(r.Message); SettingsFile.Slot = slot; if (r.Status is LoadStatus.TooNew or LoadStatus.Lost || r.Value == null) return r.Status == LoadStatus.Missing; Career = new Campaign(r.Value); Dress(); return true;
+        var r = Store.LoadProfile(slot); Career = null; if (r.Status is LoadStatus.Restored or LoadStatus.Lost or LoadStatus.TooNew or LoadStatus.Busy) Note(r.Message); SettingsFile.Slot = slot; if (r.Status is LoadStatus.TooNew or LoadStatus.Lost or LoadStatus.Busy || r.Value == null) return r.Status == LoadStatus.Missing; Career = new Campaign(r.Value); Dress(); return true;
     }
     public void NewSeason(int slot) { SettingsFile.Slot = slot; SettingsFile.Save(); Career = new Campaign(new ProfileSave { Name = "Seven" }); Save(); Dress(); }
     /// <summary>Makes a save for someone who has only driven trials so far. False if the slot must not be touched.</summary>
@@ -48,10 +48,10 @@ public partial class Front : Node
     public void Use(Campaign c) { Career = c; Dress(); }
     /// <summary>Writes the solo save. Called after every result, purchase and choice.</summary>
     public void Save() { if (Career == null) return; var r = Store.SaveProfile(Slot, Career.Data); if (!r.Ok) Host.Toast(r.Message, true); }
-    void LoadCrews() { var (c, status, msg) = Store.LoadCrews(); Crews = c; _crewsOk = status is not (LoadStatus.TooNew or LoadStatus.Lost); if (msg != "") Note(msg); }
+    void LoadCrews() { var (c, status, msg) = Store.LoadCrews(); Crews = c; _crewsOk = status is not (LoadStatus.TooNew or LoadStatus.Lost or LoadStatus.Busy); if (msg != "") Note(msg); }
     public void SaveCrews() { if (!_crewsOk) { Host.Toast("Crews could not be read, so they are not being saved over.", true); return; } var r = Store.SaveCrews(Crews); if (!r.Ok) Host.Toast(r.Message, true); }
     /// <summary>Shows waiting messages, one page at a time, then goes on.</summary>
-    public void TellNotes(Action then) { if (_notes.Count == 0) { then(); return; } string s = _notes[0]; _notes.RemoveAt(0); Host.Go(new AskScreen("About your save", s, [("Continue", () => TellNotes(then))])); }
+    public void TellNotes(Action then) { if (_notes.Count == 0) { then(); return; } string s = _notes[0]; _notes.RemoveAt(0); Host.Go(new AskScreen("About your files", s, [("Continue", () => TellNotes(then))])); }
     public void Dress(Part? tryOn = null, string? paint = null) { if (Career != null && Yard?.Seven != null) Yard.Seven.ApplyLook(Outfit.Seven(Career, tryOn, paint)); }
     public static Difficulty Level => (Difficulty)Settings.Difficulty;
 
@@ -62,7 +62,7 @@ public partial class Front : Node
     {
         if (Career == null) { NewSeason(Slot); } Mood("yard"); if (Career!.Data.Part != null) { Host.Reset(new TitleScreen(this), new PartScreen(this)); return; } Host.Reset(new TitleScreen(this), new HubScreen(this));
     }
-    public void Season() { if (Career != null) Hub(); else if (Store.LoadProfile(Slot).Status is LoadStatus.TooNew or LoadStatus.Lost) Host.Go(new SavesScreen(this)); else { NewSeason(Slot); Hub(); } }
+    public void Season() { if (Career != null) Hub(); else if (Store.LoadProfile(Slot).Status is LoadStatus.TooNew or LoadStatus.Lost or LoadStatus.Busy) Host.Go(new SavesScreen(this)); else { NewSeason(Slot); Hub(); } }
 
     /// <summary>
     /// Runs one race behind a loading cover. make is called again for every restart, so nothing of the old race is left. done gets a race run to its end;
@@ -74,12 +74,21 @@ public partial class Front : Node
         while (true)
         {
             Cover.Show(course, title, sub, tip); ulong t0 = Time.GetTicksMsec(); while (!Cover.Closed) await Frame(); Stage.Run(false); Host.Hide(true); Sound.Ambience(null); await Frame(2);
-            RaceOutcome? o = null; var req = make(); var h = Race = new RaceHost(req) { Name = "Race" }; h.Done += x => o ??= x; h.ProcessMode = ProcessModeEnum.Disabled; AddChild(h); MoveChild(h, 0);
+            RaceOutcome? o = null; RaceRequest? req = null; RaceHost? h = null; try { req = make(); h = new RaceHost(req) { Name = "Race" }; } catch (Exception e) { GD.PushError($"{title} could not be set up: {e}"); }
+            if (h == null || req == null) { Back(quit, true); await Frame(2); Cover.Lift(); return; }
+            Race = h; h.Done += x => o ??= x; h.ProcessMode = ProcessModeEnum.Disabled; AddChild(h); MoveChild(h, 0);
             // A few frames in place first: shaders compile while the cover is still down.
             await Frame(8); while (Time.GetTicksMsec() - t0 < 900 && !Quick) await Frame(); Input.MouseMode = Input.MouseModeEnum.Hidden; h.ProcessMode = ProcessModeEnum.Inherit; Cover.Lift(); RaceStarted?.Invoke(h);
             while (o == null) await Frame(); Cover.Black(); while (!Cover.Closed) await Frame(); Race = null; h.QueueFree(); GetTree().Paused = false; await Frame(2); if (o.Exit == RaceExit.Restart) continue;
-            Input.MouseMode = Input.MouseModeEnum.Visible; Stage.Run(true); Host.Hide(false); Host.Frozen = false; if (o.Exit == RaceExit.Finished && o.Rows != null) done(req, o); else { Mood(Host.Top is DuelScreen ? "duel" : Night != null || Host.Top is HubScreen or EventScreen or SeasonScreen ? "yard" : "menu"); quit(); } await Frame(2); Cover.Lift(); return;
+            if (o.Exit == RaceExit.Finished && o.Rows != null) { Menus(); done(req, o); } else Back(quit, o.Exit == RaceExit.Failed); await Frame(2); Cover.Lift(); return;
         }
+    }
+    void Menus() { Input.MouseMode = Input.MouseModeEnum.Visible; Stage.Run(true); Host.Hide(false); Host.Frozen = false; }
+    /// <summary>To the page the race was started from. If the race could not be built, that page says so.</summary>
+    void Back(Action quit, bool failed)
+    {
+        Menus(); Mood(Host.Top is DuelScreen ? "duel" : Night != null || Host.Top is HubScreen or EventScreen or SeasonScreen ? "yard" : "menu"); quit();
+        if (failed) Host.Ask("The race could not start", $"Something in the game went wrong while the course was being built. Your save is as it was. Try again, or pick another course. If it keeps happening, send us the newest file from this folder:\n{CrashLog.Folder}", ("Continue", null));
     }
     /// <summary>Tests skip the short minimum time on the loading page.</summary>
     public bool Quick;

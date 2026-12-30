@@ -1,7 +1,6 @@
 using System.Text.Json;
 using Godot;
 using Sootline.Core;
-using FileAccess = Godot.FileAccess;
 namespace Sootline.Game;
 
 public enum DeviceKind : byte
@@ -198,24 +197,31 @@ public static class PlayerInput
     }
 
     // ---------------------------------------------------------------- saving
-    sealed class FileDto { public int Version { get; set; } = 1; public List<InputProfile.Dto> Players { get; set; } = []; }
+    sealed class FileDto { public int Version { get; set; } = 1; public List<InputProfile.Dto?>? Players { get; set; } = []; }
     static readonly JsonSerializerOptions Json = new() { WriteIndented = true };
     public static void Save()
     {
         if (SettingsFile.ReadOnly) return; // a walk or a staged page must not touch the player's own keys
-        using var f = FileAccess.Open(File, FileAccess.ModeFlags.Write);
-        if (f == null) { GD.PushWarning($"Controls not saved: {FileAccess.GetOpenError()}"); return; }
-        f.StoreString(JsonSerializer.Serialize(new FileDto { Players = [.. Profiles.Select(p => p.Save())] }, Json));
+        UserFile.Save(File, JsonSerializer.Serialize(new FileDto { Players = [.. Profiles.Select(p => p.Save())] }, Json), t => Parse(t) != null);
     }
+    /// <summary>All four players' controls, or null if the file as a whole makes no sense. A missing player or a single odd entry gets the default.</summary>
+    static InputProfile[]? Parse(string text)
+    {
+        var list = JsonSerializer.Deserialize<FileDto>(text)?.Players; if (list is not { Count: > 0 } || list.All(p => p == null)) return null;
+        return [.. Enumerable.Range(0, MaxPlayers).Select(i => i < list.Count && list[i] is { } d ? InputProfile.Load(d) : new InputProfile())];
+    }
+    /// <summary>What to tell the player about the controls file, or null when all is well.</summary>
+    public static string? Trouble { get; private set; }
     public static void Load()
     {
-        if (!FileAccess.FileExists(File)) return;
+        bool any = false; Trouble = null;
+        // Nothing in here may throw: it runs in the static constructor, and the game would have no input at all for the whole run.
         try
         {
-            var d = JsonSerializer.Deserialize<FileDto>(FileAccess.GetFileAsString(File));
-            for (int i = 0; i < MaxPlayers && i < (d?.Players.Count ?? 0); i++) Profiles[i] = InputProfile.Load(d!.Players[i]);
+            if (!UserFile.Load(File, t => { if (Parse(t) is not { } all) return false; all.CopyTo(Profiles, 0); return any = true; }))
+                Trouble = any ? "The controls file was damaged. The last good one is back." : "The controls file was damaged. Buttons and keys are back to normal.";
         }
-        catch (JsonException e) { GD.PushWarning($"Controls file unreadable, using defaults: {e.Message}"); }
+        catch (Exception e) { GD.PushWarning($"Controls file unreadable, using defaults: {e.Message}"); }
         Touch();
     }
     public static void ResetProfile(int player) { Profiles[player] = new InputProfile(); Touch(); }

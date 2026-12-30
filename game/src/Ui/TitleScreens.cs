@@ -63,8 +63,8 @@ public partial class SavesScreen(Front f) : Screen
         Title("Saves", "Each save is one driver at Yard 9. Crews are kept apart from these."); var v = Col(14);
         for (int i = 1; i <= SaveStore.ProfileSlots; i++)
         {
-            int n = i; var r = f.Store.LoadProfile(n); string text = r.Status switch { LoadStatus.Missing => "Empty", LoadStatus.TooNew => "From a newer version of the game", LoadStatus.Lost => "Damaged", _ => About(r.Value!) };
-            v.AddChild(new PlateButton($"Save {n}" + (n == f.Slot && r.Status != LoadStatus.Missing ? ", in use" : ""), () => Pick(n, r)) { Note = text, Wide = true, First = n == f.Slot, Key = "s" + n, OnFocus = () => _slot = n, CustomMinimumSize = new(900, 0), Locked = r.Status == LoadStatus.TooNew ? "This save needs a newer version of the game. It was left alone." : null, Hint = r.Status == LoadStatus.Missing ? "Start" : "Open" });
+            int n = i; var r = f.Store.LoadProfile(n); string text = r.Status switch { LoadStatus.Missing => "Empty", LoadStatus.TooNew => "From a newer version of the game", LoadStatus.Lost => "Damaged", LoadStatus.Busy => "In use by another program", _ => About(r.Value!) };
+            v.AddChild(new PlateButton($"Save {n}" + (n == f.Slot && r.Status != LoadStatus.Missing ? ", in use" : ""), () => Pick(n, r)) { Note = text, Wide = true, First = n == f.Slot, Key = "s" + n, OnFocus = () => _slot = n, CustomMinimumSize = new(900, 0), Locked = r.Status == LoadStatus.TooNew ? "This save needs a newer version of the game. It was left alone." : r.Status == LoadStatus.Busy ? "Another program is holding this file. Close it and come back." : null, Hint = r.Status == LoadStatus.Missing ? "Start" : "Open" });
         }
         AddChild(At(v, 0, 0, 0, 0, Edge, Top + 16, Edge + 900, 0));
     }
@@ -73,7 +73,7 @@ public partial class SavesScreen(Front f) : Screen
     public override bool Pressed(Act a)
     {
         if (a != Act.Extra) return false; int n = _slot; if (f.Store.LoadProfile(n).Status == LoadStatus.Missing) { Sound.Ui("error"); return true; }
-        H.Ask($"Delete save {n}?", "The season, parts, paints, best times and ghosts of this save will be gone for good.", ("Keep it", null), ("Delete", () => { f.Store.DeleteProfile(n); if (n == f.Slot) f.OpenSlot(n); Rebuild(); H.Toast($"Save {n} deleted."); })); return true;
+        H.Ask($"Delete save {n}?", "The season, parts, paints, best times and ghosts of this save will be gone for good.", ("Keep it", null), ("Delete", () => { var r = f.Store.DeleteProfile(n); if (n == f.Slot) f.OpenSlot(n); Rebuild(); H.Toast(r.Ok ? $"Save {n} deleted." : r.Message, !r.Ok); })); return true;
     }
     void Pick(int n, LoadResult<ProfileSave> r) { if (r.Status is LoadStatus.Missing or LoadStatus.Lost) { if (r.Status == LoadStatus.Lost) { H.Ask("This save is damaged", "No backup could be read. Starting again in this slot keeps the damaged file beside the new one.", ("Leave it", null), ("Start again", () => { f.NewSeason(n); f.Hub(); })); return; } f.NewSeason(n); } else { f.OpenSlot(n); SettingsFile.Save(); } f.TellNotes(() => f.Hub()); }
 }

@@ -59,9 +59,18 @@ public partial class RaceView : Node
     public bool PadGone { get { foreach (var p in Panes) if (p.Craft.Player >= 0 && !p.Craft.Finished && p.Craft.State != CraftState.Eliminated && PlayerInput.IsLost(p.Craft.Player)) return true; return false; } }
     public IPilot Pilot(int craft) => _pilots[craft];
 
+    /// <summary>What went wrong while the world was built, or null. The engine would only write it down and carry on with half a race, so RaceHost asks.</summary>
+    public Exception? Fault { get; private set; }
+    /// <summary>Tests set this to see how a race that cannot be built ends.</summary>
+    internal static bool FailNext;
     public override void _Ready()
     {
-        AddChild(World);
+        try { Raise(); if (Panes.Length == 0) throw new InvalidOperationException("The race has no view."); }
+        catch (Exception e) { Fault = e; SetProcess(false); ProcessMode = ProcessModeEnum.Disabled; }
+    }
+    void Raise()
+    {
+        AddChild(World); if (FailNext) { FailNext = false; throw new InvalidOperationException("A test asked for a race that cannot be built."); }
         World.AddChild(WorldBuilder.Build(Sim));
         Visuals = [.. Sim.Craft.Select(CraftVisual.Create)];
         foreach (var v in Visuals) { World.AddChild(v); Dress(v); }

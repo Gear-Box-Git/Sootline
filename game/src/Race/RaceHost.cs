@@ -25,8 +25,9 @@ public sealed class RaceRequest
     public bool Intro { get; init; } = true;
 }
 
-public enum RaceExit { Finished, Restart, Quit }
-/// <summary>What the front end gets back. Rows is null unless the race was run to its end. Exit is never Restart: the host does that itself.</summary>
+/// <summary>Failed: the race could not be built. Nothing was driven, and the outcome has no simulation.</summary>
+public enum RaceExit { Finished, Restart, Quit, Failed }
+/// <summary>What the front end gets back. Rows is null unless the race was run to its end. Sim is null only when Exit is Failed. Exit is never Restart: the host does that itself.</summary>
 public sealed record RaceOutcome(RaceExit Exit, RaceSim Sim, ResultRow[]? Rows, Ghost? Ghost, IReadOnlyDictionary<int, CraftLook> Looks);
 
 /// <summary>
@@ -71,18 +72,28 @@ public partial class RaceHost(RaceRequest request) : Node
     public override void _Ready()
     {
         var layer = new CanvasLayer { Layer = 5, Name = "Overlay" }; AddChild(layer); layer.AddChild(_top); PlayerInput.PadRestored += OnPadBack;
-        if (Manual) { Build(); _phase = Phase.Race; View.Hold(PauseWhy.Intro, false); _top.Curtain = 0; Opening(); Built?.Invoke(); return; }
+        if (Manual) { if (!TryBuild()) return; _phase = Phase.Race; View.Hold(PauseWhy.Intro, false); _top.Curtain = 0; Opening(); Built?.Invoke(); return; }
         string name = Config.Course.Name; _top.Title(name, Where(), Goals(), "", 99);
         // The rules get their first run on another thread: it compiles them and works out the racing lines while the world is built.
         var cfg = Config; _jit = Task.Run(() => { var s = new RaceSim(cfg); var p = Rivals.Field(s, Difficulty.Normal); var inp = new CraftInput[p.Length]; for (int t = 0; t < 1500; t++) { for (int i = 0; i < p.Length; i++) inp[i] = p[i].Think(s, s.Craft[i]); s.Tick(inp); } });
     }
-    public override void _ExitTree() { PlayerInput.PadRestored -= OnPadBack; _jit?.Wait(); }
+    public override void _ExitTree() { PlayerInput.PadRestored -= OnPadBack; try { _jit?.Wait(3000); } catch (AggregateException e) { GD.PushWarning($"The rehearsal failed: {e.InnerException?.Message}"); } }
 
+    /// <summary>Builds the race, or ends it at once with Failed. Logged once, and nobody is left waiting behind the curtain.</summary>
+    bool TryBuild()
+    {
+        try { Build(); return true; }
+        catch (Exception e)
+        {
+            GD.PushError($"The race on {Config.Course.Id} could not be built: {e}"); _phase = Phase.Done; if (IsInstanceValid(View)) { View.Ticked -= OnTick; View.Presented -= Frame; View.RaceOver -= OnOver; View.ProcessMode = ProcessModeEnum.Disabled; }
+            Done?.Invoke(new(RaceExit.Failed, null!, null, null, new Dictionary<int, CraftLook>())); return false;
+        }
+    }
     void Build()
     {
         Sound.Init();
         View = new RaceView(Config, Auto, Field) { Look = Request.Look ?? (Request.Campaign is { } c ? RaceLooks.For(c, Config) : null), NameOf = Request.Party is { } p ? PartyName : null, Strip = StripOf(Request), Manual = Manual, Rush = Rush };
-        View.Hold(PauseWhy.Intro, true); AddChild(View); MoveChild(View, 0); View.Ticked += OnTick; View.Presented += Frame; View.RaceOver += OnOver; if (!Manual && WorldEnv.MayAdapt) WorldEnv.Current?.GoLive();
+        View.Hold(PauseWhy.Intro, true); AddChild(View); MoveChild(View, 0); View.Ticked += OnTick; View.Presented += Frame; View.RaceOver += OnOver; if (View.Fault is { } f) System.Runtime.ExceptionServices.ExceptionDispatchInfo.Throw(f); if (!Manual && WorldEnv.MayAdapt) WorldEnv.Current?.GoLive();
         if (StripOf(Request) > 0) { var strip = new CanvasLayer { Layer = 1, Name = "Strip" }; AddChild(strip); strip.AddChild(new DuelStrip(Request.Party!, StripShare)); }
         for (int i = 0; i < Request.Ghosts.Length; i++) { var g = new GhostCraft(View, Request.Ghosts[i], i); View.World.AddChild(g); _ghosts.Add(g); }
         if (View.Spare is { } sp && Request.Party is { } night) sp.Debts = () => Owed(night);
@@ -156,7 +167,7 @@ public partial class RaceHost(RaceRequest request) : Node
     // ---------------------------------------------------------------- running
     public override void _Process(double delta)
     {
-        if (_phase == Phase.Curtain) { _top.Frame((float)delta); if (++_frames == 3) { Build(); _phase = Phase.Warm; _frames = 0; _top.Warming = View.Panes[0].Hud.M; Built?.Invoke(); } return; }
+        if (_phase == Phase.Curtain) { _top.Frame((float)delta); if (++_frames == 3) { if (!TryBuild()) return; _phase = Phase.Warm; _frames = 0; _top.Warming = View.Panes[0].Hud.M; Built?.Invoke(); } return; }
         if (_phase == Phase.Done || Manual) return;
         if (_phase == Phase.Intro && Skip()) { foreach (var f in _fly) f.Skip(); Sound.Ui("confirm"); }
         else if (_phase == Phase.Race && !_menu && Engine.GetProcessFrames() - _menuAt > 3 && PlayerInput.Pressed(Act.Pause)) Pause();

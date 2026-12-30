@@ -1,17 +1,18 @@
 using System.Text.Json;
 using Godot;
-using FileAccess = Godot.FileAccess;
 namespace Sootline.Game;
 
 /// <summary>
-/// Keeps Settings in user://settings.json. A new file is written beside the old one and then renamed; the last good one stays as a backup.
+/// Keeps Settings in user://settings.json. UserFile writes it so that a crash cannot lose it.
 /// A missing or odd value falls back to its default, so an old or edited file never stops the game.
 /// </summary>
 public static class SettingsFile
 {
-    const string Path = "user://settings.json", Tmp = Path + ".tmp", Bak = Path + ".bak";
+    const string Path = "user://settings.json";
     /// <summary>False until the first-run questions were answered.</summary>
     public static bool FirstRunDone; public static int Slot = 1; public static string QuickCourse = "stacks1";
+    /// <summary>The player has been told once that this machine draws the simple picture.</summary>
+    public static bool ToldSimple;
     /// <summary>Set by tests, so a run never touches the player's own file.</summary>
     public static bool ReadOnly;
     sealed class Dto
@@ -19,33 +20,27 @@ public static class SettingsFile
         public int Version { get; set; } = 1; public bool FirstRunDone { get; set; } public int Slot { get; set; } = 1;
         public float Master { get; set; } = .9f; public float Music { get; set; } = .75f; public float Sfx { get; set; } = 1; public float Voice { get; set; } = 1; public float TextScale { get; set; } = 1;
         public bool Subtitles { get; set; } = true; public bool ReducedFlash { get; set; } public bool ReducedShake { get; set; } public bool ColourSafe { get; set; } public bool AssistSteer { get; set; } public bool AssistBrake { get; set; } public bool AutoAccelerate { get; set; }
-        public float Vibration { get; set; } = 1; public int Quality { get; set; } = 2; public float RenderScale { get; set; } = 1; public bool AutoQuality { get; set; } = true; public bool Measured { get; set; } public bool Fullscreen { get; set; } = true; public bool VSync { get; set; } = true; public bool MotionBlur { get; set; } = true; public bool FilmGrain { get; set; } = true; public float Brightness { get; set; } = 1; public int Difficulty { get; set; } = 1;
+        public float Vibration { get; set; } = 1; public int Quality { get; set; } = 2; public float RenderScale { get; set; } = 1; public bool AutoQuality { get; set; } = true; public bool Measured { get; set; } public bool Fullscreen { get; set; } = true; public bool VSync { get; set; } = true; public int FrameLimit { get; set; } public bool ToldSimple { get; set; } public bool MotionBlur { get; set; } = true; public bool FilmGrain { get; set; } = true; public float Brightness { get; set; } = 1; public int Difficulty { get; set; } = 1;
     }
     /// <summary>Reads the file into Settings. Returns a plain message if the newest file was damaged.</summary>
     public static string? Load()
     {
-        bool bad = false;
-        foreach (var p in new[] { Path, Bak })
-        {
-            if (!FileAccess.FileExists(p)) continue;
-            try { if (JsonSerializer.Deserialize<Dto>(FileAccess.GetFileAsString(p)) is { } d) { Take(d); return bad ? "The settings file was damaged. The last good one is back." : null; } } catch (JsonException) { }
-            bad = true;
-        }
-        return bad ? "The settings file was damaged. Settings are back to normal." : null;
+        bool any = false; if (UserFile.Load(Path, t => { if (Read(t) is not { } d) return false; Take(d); return any = true; })) return null;
+        return any ? "The settings file was damaged. The last good one is back." : "The settings file was damaged. Settings are back to normal.";
     }
+    static Dto? Read(string t) => JsonSerializer.Deserialize<Dto>(t);
     static void Take(Dto d)
     {
         static float C(float v, float lo, float hi, float or) => float.IsFinite(v) ? Math.Clamp(v, lo, hi) : or;
         FirstRunDone = d.FirstRunDone; Slot = Math.Clamp(d.Slot, 1, 4); Settings.Master = C(d.Master, 0, 1, .9f); Settings.Music = C(d.Music, 0, 1, .75f); Settings.Sfx = C(d.Sfx, 0, 1, 1); Settings.Voice = C(d.Voice, 0, 1, 1); Settings.TextScale = C(d.TextScale, 1, 1.5f, 1);
         Settings.Subtitles = d.Subtitles; Settings.ReducedFlash = d.ReducedFlash; Settings.ReducedShake = d.ReducedShake; Settings.ColourSafe = d.ColourSafe; Settings.AssistSteer = d.AssistSteer; Settings.AssistBrake = d.AssistBrake; Settings.AutoAccelerate = d.AutoAccelerate;
-        Settings.Vibration = C(d.Vibration, 0, 1, 1); Settings.Quality = Math.Clamp(d.Quality, 0, 2); Settings.RenderScale = C(d.RenderScale, .5f, 1, 1); Settings.AutoQuality = d.AutoQuality; Settings.Measured = d.Measured; Settings.Fullscreen = d.Fullscreen; Settings.VSync = d.VSync; Settings.MotionBlur = d.MotionBlur; Settings.FilmGrain = d.FilmGrain; Settings.Brightness = C(d.Brightness, .7f, 1.4f, 1); Settings.Difficulty = Math.Clamp(d.Difficulty, 0, Enum.GetValues<Core.Difficulty>().Length - 1);
+        Settings.Vibration = C(d.Vibration, 0, 1, 1); Settings.Quality = Math.Clamp(d.Quality, 0, 2); Settings.RenderScale = C(d.RenderScale, .5f, 1, 1); Settings.AutoQuality = d.AutoQuality; Settings.Measured = d.Measured; Settings.Fullscreen = d.Fullscreen; Settings.VSync = d.VSync; Settings.FrameLimit = Settings.FrameLimits.Contains(d.FrameLimit) ? d.FrameLimit : 0; ToldSimple = d.ToldSimple; Settings.MotionBlur = d.MotionBlur; Settings.FilmGrain = d.FilmGrain; Settings.Brightness = C(d.Brightness, .7f, 1.4f, 1); Settings.Difficulty = Math.Clamp(d.Difficulty, 0, Enum.GetValues<Core.Difficulty>().Length - 1);
     }
     public static bool Save()
     {
         if (ReadOnly) return true;
-        var d = new Dto { FirstRunDone = FirstRunDone, Slot = Slot, Master = Settings.Master, Music = Settings.Music, Sfx = Settings.Sfx, Voice = Settings.Voice, TextScale = Settings.TextScale, Subtitles = Settings.Subtitles, ReducedFlash = Settings.ReducedFlash, ReducedShake = Settings.ReducedShake, ColourSafe = Settings.ColourSafe, AssistSteer = Settings.AssistSteer, AssistBrake = Settings.AssistBrake, AutoAccelerate = Settings.AutoAccelerate, Vibration = Settings.Vibration, Quality = Settings.Quality, RenderScale = Settings.RenderScale, AutoQuality = Settings.AutoQuality, Measured = Settings.Measured, Fullscreen = Settings.Fullscreen, VSync = Settings.VSync, MotionBlur = Settings.MotionBlur, FilmGrain = Settings.FilmGrain, Brightness = Settings.Brightness, Difficulty = Settings.Difficulty };
-        using (var f = FileAccess.Open(Tmp, FileAccess.ModeFlags.Write)) { if (f == null) { GD.PushWarning($"Settings not saved: {FileAccess.GetOpenError()}"); return false; } f.StoreString(JsonSerializer.Serialize(d, Json)); f.Flush(); if (f.GetError() != Error.Ok) return false; }
-        if (FileAccess.FileExists(Path)) DirAccess.RenameAbsolute(Path, Bak); return DirAccess.RenameAbsolute(Tmp, Path) == Error.Ok;
+        var d = new Dto { FirstRunDone = FirstRunDone, Slot = Slot, Master = Settings.Master, Music = Settings.Music, Sfx = Settings.Sfx, Voice = Settings.Voice, TextScale = Settings.TextScale, Subtitles = Settings.Subtitles, ReducedFlash = Settings.ReducedFlash, ReducedShake = Settings.ReducedShake, ColourSafe = Settings.ColourSafe, AssistSteer = Settings.AssistSteer, AssistBrake = Settings.AssistBrake, AutoAccelerate = Settings.AutoAccelerate, Vibration = Settings.Vibration, Quality = Settings.Quality, RenderScale = Settings.RenderScale, AutoQuality = Settings.AutoQuality, Measured = Settings.Measured, Fullscreen = Settings.Fullscreen, VSync = Settings.VSync, FrameLimit = Settings.FrameLimit, ToldSimple = ToldSimple, MotionBlur = Settings.MotionBlur, FilmGrain = Settings.FilmGrain, Brightness = Settings.Brightness, Difficulty = Settings.Difficulty };
+        return UserFile.Save(Path, JsonSerializer.Serialize(d, Json), t => Read(t) != null);
     }
     static readonly JsonSerializerOptions Json = new() { WriteIndented = true };
 
@@ -53,6 +48,7 @@ public static class SettingsFile
     public static void Apply(Window w, bool window = true)
     {
         if (DisplayServer.GetName() == "headless") return;
+        Engine.MaxFps = Settings.FrameLimit;
         DisplayServer.WindowSetVsyncMode(Settings.VSync ? DisplayServer.VSyncMode.Enabled : DisplayServer.VSyncMode.Disabled);
         if (window) { var want = Settings.Fullscreen ? Window.ModeEnum.Fullscreen : Window.ModeEnum.Windowed; if (w.Mode != want) { w.Mode = want; if (want == Window.ModeEnum.Windowed) { var s = DisplayServer.ScreenGetUsableRect(w.CurrentScreen); var z = new Vector2I(Math.Min(1600, s.Size.X * 4 / 5), Math.Min(900, s.Size.Y * 4 / 5)); w.Size = z; w.Position = s.Position + (s.Size - z) / 2; } } }
         BrightView.Ensure(w);

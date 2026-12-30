@@ -9,9 +9,9 @@ public class MetaSaveTests
     /// <summary>Files in memory. FailAt cuts the power at that many writes, renames or deletes from now, tearing a write in half.</summary>
     sealed class Disk : ISaveFiles
     {
-        public Dictionary<string, byte[]> F = []; public int FailAt = -1; public int Ops;
+        public Dictionary<string, byte[]> F = []; public int FailAt = -1; public int Ops; public string Locked = "";
         bool Cut() { Ops++; return FailAt >= 0 && FailAt-- == 0; }
-        public byte[]? Read(string n) => F.TryGetValue(n, out var b) ? (byte[])b.Clone() : null;
+        public byte[]? Read(string n) => n == Locked ? throw new IOException("in use") : F.TryGetValue(n, out var b) ? (byte[])b.Clone() : null;
         public void WriteFlushed(string n, byte[] d) { if (Cut()) { F[n] = d[..(d.Length / 2)]; throw new IOException("power cut"); } F[n] = d; }
         public void Rename(string a, string b) { if (Cut()) throw new IOException("power cut"); F[b] = F[a]; F.Remove(a); }
         public void Delete(string n) { if (Cut()) throw new IOException("power cut"); F.Remove(n); }
@@ -32,6 +32,12 @@ public class MetaSaveTests
         var (d, s) = New(5); d.Break("profile1.json"); var r = s.LoadProfile(1); Assert.Equal((LoadStatus.Restored, 4), (r.Status, r.Value!.Garage.Scrap)); Assert.Contains("restored", r.Message);
         d.Break("profile1.bak1"); Assert.Equal(3, s.LoadProfile(1).Value!.Garage.Scrap); d.F["profile1.bak2"] = []; Assert.Equal(2, s.LoadProfile(1).Value!.Garage.Scrap); d.F["profile1.bak3"] = Encoding.UTF8.GetBytes("{}"); r = s.LoadProfile(1); Assert.Equal(LoadStatus.Lost, r.Status); Assert.Null(r.Value);
     }
+    [Fact] public void ALockedSaveIsNotADamagedOne()
+    {
+        var (d, s) = New(5); var before = d.F.ToDictionary(); d.Locked = "profile1.json"; Assert.Equal(LoadStatus.Busy, s.LoadProfile(1).Status); Assert.False(s.SaveProfile(1, P(9)).Ok); Assert.Equal(before, d.F);
+        d.Locked = "profile1.bak2"; Assert.Equal((LoadStatus.Ok, 5), (s.LoadProfile(1).Status, s.LoadProfile(1).Value!.Garage.Scrap)); d.Locked = ""; Assert.Equal(5, s.LoadProfile(1).Value!.Garage.Scrap);
+    }
+    [Fact] public void DeletingSaysWhenItCould() { var (d, s) = New(2); d.FailAt = 0; Assert.False(s.DeleteProfile(1).Ok); Assert.True(s.DeleteProfile(1).Ok); Assert.Empty(d.F); }
     [Fact] public void EveryFlippedByteIsNoticed()
     {
         var (d, s) = New(2); var good = d.F["profile1.json"]; for (int i = 0; i < good.Length; i++) { var b = (byte[])good.Clone(); b[i] ^= 1; d.F["profile1.json"] = b; var r = s.LoadProfile(1); Assert.NotNull(r.Value); Assert.True(r.Value!.Garage.Scrap == 1 && r.Status == LoadStatus.Restored || r.Value.Garage.Scrap == 2, $"byte {i}"); }

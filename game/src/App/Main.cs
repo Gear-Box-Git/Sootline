@@ -8,7 +8,7 @@ public partial class Main : Node
     LaunchArgs _args = null!; RaceView? _race;
     public override void _Ready()
     {
-        _args = new LaunchArgs(OS.GetCmdlineUserArgs()); GetTree().AutoAcceptQuit = false;
+        CrashLog.Watch(); _args = new LaunchArgs(OS.GetCmdlineUserArgs()); if (!LaunchArgs.Allowed && OS.GetCmdlineUserArgs().Length > 0) GD.Print("Developer switches are ignored in this build."); GetTree().AutoAcceptQuit = false;
         // Staged runs keep a fixed picture and leave the player's files alone. --live lets them measure and adapt like real play.
         SettingsFile.ReadOnly = true; WorldEnv.MayAdapt = _args.Has("live");
         if (ClipStage.Wants(_args)) { AddChild(new ClipStage(_args)); return; }
@@ -35,12 +35,19 @@ public partial class Main : Node
     void Menus()
     {
         // Tests start from known settings and touch nobody's files. --real plays them on the player's own files; tools/walk.sh gives each run a folder of its own.
-        bool walk = _args.Has("walk"), real = !_args.Has("screen") && (!walk || _args.Has("real")); string folder = !real ? walk ? "user://walk-" + _args.Get("slot", "temp") : "user://shots" : "user://saves", screen = _args.Get("screen", "");
+        bool walk = _args.Has("walk"), real = !_args.Has("screen") && (!walk || _args.Has("real")); string folder = !real ? walk ? "user://walk-" + _args.Word("slot", "temp") : "user://shots" : "user://saves", screen = _args.Get("screen", "");
         SettingsFile.ReadOnly = !real; WorldEnv.MayAdapt |= real; string? note = real ? SettingsFile.Load() : null; if (!real) { Settings.Fullscreen = false; Settings.TextScale = _args.Num("textscale", 1); Settings.Difficulty = (int)_args.Num("level", 1); } if (_args.Has("quality")) Settings.Quality = (int)_args.Num("quality", 2);
         SettingsFile.Apply(GetWindow(), real); GetWindow().MinSize = new(960, 540); if (walk && !real) { string d = ProjectSettings.GlobalizePath(folder); if (Directory.Exists(d)) Directory.Delete(d, true); }
-        var f = new Front { Name = "Front", SaveFolder = folder }; AddChild(f); f.Note(note);
+        var f = new Front { Name = "Front", SaveFolder = folder }; AddChild(f); f.Note(note); if (real) { if (PlayerInput.Trouble is { } t) { f.Note(t); PlayerInput.Save(); } f.Note(Simple()); }
         void First() { if (screen.Contains(',')) Album(f, screen.Split(',')); else if (screen != "") { ScreenDemo.Open(f, screen, _args); if (_args.Has("shot")) Picture(); } else if (SettingsFile.FirstRunDone) f.TellNotes(f.Title); else { f.ShowYard(YardShot.Title); f.TellNotes(() => f.Host.Reset(new FirstRunScreen(f.Title))); } }
         f.Host.Reset(new BootScreen(f, First)); if (screen == "boot") Picture(); if (walk) Walker(f);
+    }
+    /// <summary>Godot goes from Direct3D 12 to Vulkan, and from there to OpenGL, which draws this game darker and without some effects. The player is told once. With no OpenGL either, Godot says so itself and closes.</summary>
+    static string? Simple()
+    {
+        if (DisplayServer.GetName() == "headless" || RenderingServer.GetCurrentRenderingMethod() != "gl_compatibility") return null;
+        GD.PushWarning("Neither Direct3D 12 nor Vulkan works here. Drawing the simple picture with OpenGL."); if (SettingsFile.ToldSimple) return null; SettingsFile.ToldSimple = true;
+        return "Neither Direct3D 12 nor Vulkan works on this computer, so the game draws a simpler and darker picture. A newer driver from the maker of your graphics card usually helps. You can play on as it is.";
     }
     async void Walker(Front f) { var w = new Walk(f, _args); AddChild(w); int r = await w.Go(); Leaving.Go(GetTree(), r); }
     /// <summary>Saves the page after it has settled.</summary>

@@ -16,6 +16,8 @@ public static class Settings
     /// <summary>Lets the resolution dip for a while when the picture would slow down. Measured is set once the first launch has picked a quality, or the player has.</summary>
     public static bool AutoQuality = true, Measured;
     public static bool Fullscreen = true, VSync = true, MotionBlur = true, FilmGrain = true;
+    /// <summary>Most pictures a second, or 0 for no limit. It matters with VSync off.</summary>
+    public static int FrameLimit; public static readonly int[] FrameLimits = [0, 60, 120, 144, 240];
     /// <summary>1 = as made. Below is darker, above is lighter. Applied to the whole picture.</summary>
     public static float Brightness = 1f;
     /// <summary>Season and quick race rivals: 0 easy, 1 normal, 2 hard. Same order as Core's Difficulty.</summary>

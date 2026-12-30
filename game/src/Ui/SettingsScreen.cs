@@ -37,6 +37,7 @@ public static class SettingRows
             Slide("Resolution", "Lower is faster. Text always stays sharp.", Settings.RenderScale, .5f, 1, .05f, v => { Settings.RenderScale = v; Settings.Measured = true; Tune(); }),
             Flag("Hold the speed", "Softens the picture for a while when it would slow down, and sharpens it again when there is room.", () => Settings.AutoQuality, v => Settings.AutoQuality = v),
             Flag("Wait for the screen", "No torn frames. Turn it off for the quickest response.", () => Settings.VSync, v => { Settings.VSync = v; Do(false); }),
+            Pick("Frame limit", "The most pictures a second when the game does not wait for the screen. A limit keeps the card cool and quiet.", ["None", "60", "120", "144", "240"], Math.Max(0, Array.IndexOf(Settings.FrameLimits, Settings.FrameLimit)), i => { Settings.FrameLimit = Settings.FrameLimits[i]; Do(false); }),
             Flag("Speed blur", "Smears the edges of the view at speed. The middle stays sharp.", () => Settings.MotionBlur, v => Settings.MotionBlur = v),
             Flag("Film grain", "A little dirt on the lens.", () => Settings.FilmGrain, v => { Settings.FilmGrain = v; Tune(); }),
             Slide("Brightness", "Set it so the dark parts still show some detail.", Settings.Brightness, .7f, 1.4f, .05f, v => Settings.Brightness = v),
