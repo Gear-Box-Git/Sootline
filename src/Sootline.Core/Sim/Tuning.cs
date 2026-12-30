@@ -62,11 +62,11 @@ public static class Tuning
     /// <summary>Metres each pass adds to the fresh rollers and the fresh V behind the skids. The caps bound that sum and the whole surface.</summary>
     public const float WakeFresh = .16f, WakeVee = .3f, FreshCap = 1f, WaveCap = 7f;
     /// <summary>Crest height that wakes work toward while the leader is on lap 1, 2, 3. Each lap drives over what the lap before it built. Troughs are .6 of that deep.</summary>
-    public static readonly float[] RollerHeight = [2.9f, 4.2f, 4.5f];
+    public static readonly float[] RollerHeight = [2.9f, 4.5f, 5f];
     /// <summary>Share of the way there that one pass at racing speed takes the water.</summary>
     public const float RollerTake = .2f;
     /// <summary>How far one pass reaches along and to each side, in metres.</summary>
-    public const float RollerBlur = 12f, RollerWide = 24f;
+    public const float RollerBlur = 12f, RollerWide = 30f;
     /// <summary>Seconds for fresh wake to settle and for deep rollers to surface.</summary>
     public const float FreshSettle = 9f, DeepRise = 18f;
     /// <summary>Metres between roller crests along the course. Long enough to ride at 80 m/s and to leap from one to the next at 114.</summary>
@@ -75,7 +75,7 @@ public static class Tuning
     public const float RollerSets = 700f, RollerCalm = .4f;
     /// <summary>Water within the first distance of a ramp or slipway stays flat. Rollers are full-grown beyond the second.</summary>
     public const float LeeFlat = 40f, LeeFull = 130f;
-    public const float SwellBase = .5f, SwellPerLap = .7f;
+    public const float SwellBase = .5f, SwellPerLap = .9f;
     /// <summary>Water hover: contact range, skid half length, steepest slope felt, softest landing limit (m/s2) and fastest launch (m/s).</summary>
     public const float WaterRange = 2.7f, RideReach = 3.2f, RideSlope = .5f, LandingForce = 95f, MaxLaunch = 16f;
     public const float WallHeight = 7.8f, WallLife = 3.6f, WallHalfWidth = 14f, WallThickness = 5.6f, WallStop = .5f, RampHeight = 3.4f, RampThickness = 16f;

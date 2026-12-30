@@ -91,11 +91,10 @@ public sealed class WaterField
     /// <summary>Surface height in world Y. Combined wave size is capped to keep it fair.</summary>
     public float Height(float x, float z, float t)
     {
-        float g = Grid(x, z) + Swell(x, z, t, SwellAmp);
-        float cap = Tuning.WaveCap;
-        g = cap * MathF.Tanh(g / cap);
-        return BaseY + g + WallHeight(x, z);
+        return BaseY + Roll(x, z, t) + WallHeight(x, z);
     }
+    /// <summary>The hills without anybody's wall, for the camera: a wall is something to look at, not to tip over with.</summary>
+    public float Roll(float x, float z, float t) { float g = Grid(x, z) + Swell(x, z, t, SwellAmp); return Tuning.WaveCap * MathF.Tanh(g / Tuning.WaveCap); }
     public Vector3 Normal(float x, float z, float t)
     {
         const float e = 1.6f;
