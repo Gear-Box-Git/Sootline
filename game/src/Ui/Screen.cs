@@ -82,6 +82,10 @@ public partial class ScrollBox : ScrollContainer
     float _to = -1; int _hold = -1;
     public ScrollBox(Control inside) { HorizontalScrollMode = ScrollMode.Disabled; VerticalScrollMode = ScrollMode.ShowNever; inside.SizeFlagsHorizontal = SizeFlags.ExpandFill; MouseFilter = MouseFilterEnum.Pass; AddChild(inside); }
     public ScrollBox() { }
+    /// <summary>True when some of the text is out of sight.</summary>
+    public bool More => IsInsideTree() && GetVScrollBar().MaxValue > Size.Y + 2;
+    /// <summary>Turns to the next part, and from the end back to the top. For text with nothing in it to focus.</summary>
+    public void Page() { float max = (float)(GetVScrollBar().MaxValue - Size.Y); _to = ScrollVertical >= max - 2 ? 0 : Math.Min(max, ScrollVertical + Size.Y * .8f); Sound.Ui("move"); }
     public override void _Ready() { GetVScrollBar().ValueChanged += _ => QueueRedraw(); Resized += QueueRedraw; }
     public void Ensure(Control c, bool now)
     {

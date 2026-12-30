@@ -5,7 +5,7 @@ public static partial class CourseLibrary
 {
     static Course Haul()
     {
-        var b = new CourseBuilder("haul", "The Long Haul", Place.Haul, "From the first gate to the last light. No laps, no pits, no second try.", closed: false).Storm().Runoff(520);
+        var b = new CourseBuilder("haul", "The Long Haul", Place.Haul, "From the first gate to the last light. No laps, no pits, no turning back.", closed: false).Storm().Runoff(520);
         // The Stacks
         b.Corner(0, 9000, 0, 10, 15).Via(.4f, 10, 15).Corner(0, 7600, 220, 14, 13).Corner(640, 7150, 190, 28, 13).Corner(560, 6300, 170, 20, 13).Corner(-280, 6100, 230, 38, 13)
          .Corner(-420, 5200, 210, 22, 13).Corner(-1450, 4950, 200, 44, 13).Corner(-1700, 3500, 240, 24, 14)

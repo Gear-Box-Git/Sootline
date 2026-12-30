@@ -17,7 +17,7 @@ public static partial class CourseLibrary
         .Mark("craneyard", 1456, 95, 100, 0, "Old Reach").Mark("chimneys", 2333, 95, 70, 0, "Three Widows").Mark("silo", 3319, 75, 44).Mark("pipetunnel", 3525, 0, 34, 0, "The Throat")
         .Seed(11)
         .Build();
-    static Course Stacks2() => new CourseBuilder("stacks2", "Hopper Lane", Place.Stacks, "Tight, blind and mean. Lift, lean on the air-brakes, and take the gallery if you trust it.")
+    static Course Stacks2() => new CourseBuilder("stacks2", "Hopper Lane", Place.Stacks, "Tight, blind and mean. Lift, lean on the air brakes, and take the gallery if you trust it.")
         .Via(.4f, 10, 14).Via(.7f, 10, 14)
         .Corner(0, -330, 110, 16, 12).Corner(-330, -470, 110, 30, 12).Corner(-430, -40, 70, 14, 13).Corner(-760, -110, 76, 28, 13)
         .Corner(-760, -480, 90, 40, 12).Corner(-1110, -430, 95, 34, 12).Via(.3f, 22, 12).Via(.37f, 30, 12).Via(.44f, 21, 12).Corner(-1060, 330, 120, 10, 13).Corner(-580, 230, 80, 24, 12)

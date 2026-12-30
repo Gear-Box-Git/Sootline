@@ -133,7 +133,9 @@ public partial class PadNotice : Control
 public static class Words
 {
     public static string Mode(RaceMode m) => m switch { RaceMode.TimeAttack => "Time attack", RaceMode.Elimination => "Elimination", RaceMode.Teams => "Pairs", RaceMode.Duel => "Duel", RaceMode.Practice => "Practice", _ => "Race" };
-    public static string ModeNote(RaceMode m) => m switch { RaceMode.TimeAttack => "Alone against the clock.", RaceMode.Elimination => "Each time the leader starts a lap, last place is out.", RaceMode.Teams => "Two to a pair. Points count together.", RaceMode.Duel => "Two craft, one lap.", _ => "First over the line." };
+    /// <summary>How a race ended for one craft. In a knockout most never reach a line, so say whether they were still in it.</summary>
+    public static string Fate(ResultRow x, RaceMode m) => x.Finished ? Ui.Clock(x.Time) : !float.IsFinite(x.Time) ? "Out" : m == RaceMode.Elimination ? "Still in" : "Still out";
+    public static string ModeNote(RaceMode m, int people = 1) => m switch { RaceMode.TimeAttack => "Alone against the clock.", RaceMode.Elimination when people > 1 => "Last place goes out every half lap. Whoever is out drives on as salvage and can still collect.", RaceMode.Elimination => "Each time the leader starts a lap, last place is out.", RaceMode.Teams => "Two to a pair. Points count together.", RaceMode.Duel => "Two craft, one lap.", _ => "First over the line." };
     public static string Class(SpeedClass c) => c.ToString(); public static string Place(Place p) => p switch { Core.Place.Works => "The Works", Core.Place.Sump => "The Sump", Core.Place.Haul => "City to sea", _ => "The Stacks" };
     public static string Level(Difficulty d) => d switch { Difficulty.Easy => "Easy", Difficulty.Hard => "Hard", _ => "Normal" };
     public static string LevelNote(Difficulty d) => d switch { Difficulty.Easy => "Rivals miss lines and shots.", Difficulty.Hard => "Rivals make few mistakes. They never get extra speed.", _ => "Rivals drive well and make mistakes." };

@@ -61,6 +61,8 @@ public static class Speech
     static bool He(string id) => id is "doc" or "hob" or "silas" or "quill";
     public static string Subject(string id) => She(id) ? "she" : He(id) ? "he" : "they";
     public static string Object(string id) => She(id) ? "her" : He(id) ? "him" : "them";
+    /// <summary>"her left engine" for Vex and "Vex's left engine", so a name is not said twice in one line. Other things keep their name.</summary>
+    public static string Of(string id, string thing) => thing.StartsWith(Short(id) + "'s ") ? (She(id) ? "her" : He(id) ? "his" : "their") + thing[(Short(id).Length + 2)..] : thing;
     public static string Short(string id) => id == Marl ? "Marl" : Array.Find(Pilots.All, p => p.Id == id)?.Short ?? id;
     public static string Cap(string s) => s.Length == 0 ? s : char.ToUpperInvariant(s[0]) + s[1..];
     public static string Signed(int v) => v > 0 ? "+" + v : v.ToString();

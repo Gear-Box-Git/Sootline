@@ -62,7 +62,7 @@ public partial class PartCard : PanelContainer
     public PartCard(Part p, Garage g, string? foot = null, Part? against = null, float width = 560)
     {
         MouseFilter = MouseFilterEnum.Ignore; AddThemeStyleboxOverride("panel", new StyleBoxFlat { BgColor = Ui.PanelColor, ContentMarginLeft = 30, ContentMarginRight = 30, ContentMarginTop = 20, ContentMarginBottom = 24 }); CustomMinimumSize = new(width, 0);
-        var v = new VBoxContainer(); v.AddThemeConstantOverride("separation", 0); AddChild(v); var name = Big.Head(p.Name, 50, Ui.Amber); name.AutowrapMode = TextServer.AutowrapMode.WordSmart; v.AddChild(name); var then = g.Preview(p).then; var now = against == null ? g.Preview(p).now : g.Preview(against).then;
+        var v = new VBoxContainer(); v.AddThemeConstantOverride("separation", 0); AddChild(v); var name = Big.Head(p.Name, 50, Ui.Amber); name.AutowrapMode = TextServer.AutowrapMode.WordSmart; v.AddChild(name); v.AddChild(Text("Your craft with this part", Ui.Ash)); var then = g.Preview(p).then; var now = against == null ? g.Preview(p).now : g.Preview(against).then;
         for (int i = 0; i < Bars.Names.Length; i++) v.AddChild(new BarRow(Bars.Names[i], now[i], then[i] - now[i]));
         v.AddChild(new Control { CustomMinimumSize = new(0, 12) }); var e = Text(PartList.Effects(p) + ".", Ui.Bone); v.AddChild(e); v.AddChild(Text(foot ?? p.Flavour, Ui.Ash));
     }
