@@ -6,6 +6,9 @@ Read this first when resuming. Newest at the top.
 - Up to eight people race on machines of their own. Games on the same network appear by themselves. Friends elsewhere join with a code. A whole party night works: points, debts, bets, duels, borrowed parts.
 - How it works: `ARCHITECTURE.md`, Playing on several machines.
 - Tested here: races with up to 7 guests, 2 to 110 ms delay one way and 5% loss. Every machine ends with the same race and the same table. Real copies of the game find each other and race in `tools/walk.sh net`.
+- All 503 rule tests pass. `tools/walk.sh` now runs 29 walks. In `net` three real copies race twice and settle a duel, one of them comes in by code, and all see the same tables.
+- `party4` failed once: a knockout on the Long Haul took 342 s and the walk allowed 230. Network play did not cause it: 80 knockouts end at the same second here and on main. The walk now allows 400 s on the Long Haul, which is a six minute run. It passed after that.
+- To look at the pages: `--screen net`, `netlobby`, `netcalling`, `netresults`, `netbacking`, `netspoils`. The last page of a finished duel and the watcher's view were not looked at.
 - The host sends about 140 kB a second with seven guests. A guest sends 4 to 21 kB.
 - Open: never played between two houses. Opening a router and asking a STUN server need a real router. Both were tested against made-up ones only.
 - Open: Windows asks about the firewall when a game is hosted for the first time. Nobody has seen that yet.

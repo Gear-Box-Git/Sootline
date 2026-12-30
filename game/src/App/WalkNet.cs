@@ -15,10 +15,13 @@ public partial class Walk
     {
         bool host = args.Get("role", "host") == "host"; int people = (int)args.Num("people", 2), races = (int)args.Num("races", 2); string name = args.Get("name", host ? "Ann" : "Bob"); _byHand = true; f.Quick = false; SettingsFile.NetName = name; SettingsFile.NetPilot = args.Get("pilot", "seven");
         if (!await To("LAN and internet")) return; await Tap(Act.Accept); await Settle(); if (f.Host.Top is not NetScreen) { _fail = "no page for the network"; return; }
-        if (host) { await Snap("find"); if (!await To("Host a game")) return; await Tap(Act.Accept); await Settle(); if (f.Net.Host == null) { _fail = "the game did not open"; return; } if (!await To("Laps")) return; await Tap(Act.MenuRight); Check("one lap", f.Net.Host.State.Rules.Laps == 1); }
+        if (host) { await Snap("find"); if (!await To("Host a game")) return; await Tap(Act.Accept); await Settle(); if (f.Net.Host == null) { _fail = "the game did not open"; return; } Say("code " + new JoinCode(System.Net.IPAddress.Loopback, f.Net.Host.Port, f.Net.Host.Key)); if (!await To("Laps")) return; await Tap(Act.MenuRight); Check("one lap", f.Net.Host.State.Rules.Laps == 1); }
         else
         {
-            if (!await Until(() => f.Net.Finder?.Games.Count > 0, "a game to be found", 90)) return; await Settle(); await Snap("found"); if (!await To("g" + f.Net.Finder!.Games[0].Id)) return; await Tap(Act.Accept);
+            if (args.Has("code")) { await Settle(); if (!f.Net.Join(args.Get("code", ""))) { _fail = "the code was not understood"; return; } }
+            else {
+                if (!await Until(() => f.Net.Finder?.Games.Count > 0, "a game to be found", 90)) return; await Settle(); await Snap("found"); if (!await To("g" + f.Net.Finder!.Games[0].Id)) return; await Tap(Act.Accept);
+            }
         }
         if (!await Until(() => f.Host.Top is LobbyScreen && f.Net.Room is { } r && r.State.People.Count == people, "the lobby", 90)) return; await Settle(); Check("our name is there", f.Net.Room!.Mine!.Name == name); if (host) await Snap("lobby");
         for (int n = 1; n <= races && _fail == ""; n++)

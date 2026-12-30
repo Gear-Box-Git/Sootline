@@ -24,8 +24,11 @@ one() {
       grep -q "told: Sootline is already running" "$OUT/second.log" && ! ls "$OUT/second/Sootline/saves/"*.json >/dev/null 2>&1 && echo "walk passed second: it closed itself" >>"$OUT/second.log" ;;
     # Three games on one machine find each other and race, in real time because the network does. All of them must have seen the same tables.
     net) live() { XDG_DATA_HOME="$OUT/net-$1" timeout 400 godot --headless --verbose --max-fps 60 --path game -- --quality 0 --walk net --people 3 --name "$1" "${@:2}" >"$OUT/net-$1.log" 2>&1; }
-      live Ann --role host & live Bob --role join --pilot vex & live Cy --role join & wait
-      for n in Bob Cy; do diff <(grep -E "walk (table|at the end|duel:)" "$OUT/net-Ann.log") <(grep -E "walk (table|at the end|duel:)" "$OUT/net-$n.log") >/dev/null || echo "walk FAILED net: $n saw another table than Ann" >>"$OUT/net-$n.log"; done ;;
+      live Ann --role host & live Bob --role join --pilot vex &
+      # The third one comes in by the join code instead of the search.
+      for _ in $(seq 60); do code=$(grep -oP "walk code \K\S+" "$OUT/net-Ann.log") && break; sleep 1; done; live Cy --role join --code "$code" & wait
+      seen() { grep -E "walk (table|at the end|duel:)" "$OUT/net-$1.log" | grep -v " ticks, "; } # Each machine draws its own number of frames, so those lines may differ.
+      for n in Bob Cy; do [ -n "$(seen Ann)" ] && diff <(seen Ann) <(seen $n) >/dev/null || echo "walk FAILED net: $n saw another table than Ann" >>"$OUT/net-$n.log"; done ;;
     controls) play controls controls party --party controls ;;
     *) play "$1" "$1" "$1" ;;
   esac
